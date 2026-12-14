@@ -1,5 +1,7 @@
 # Agent Harness Bench
 
+**[Đối chứng luật ngắn trên 34 lượt Qwen 4](results/published/rules-20261215/REPORT.md)** · Bản thử tốt hơn trên đề mới nhưng giảm điểm hồi quy, Web dùng nhiều token hơn. Giữ luật đang triển khai.
+
 **[100 lượt đo trên Qwen 4](results/published/daily-20261215/REPORT.md)** · Lượt xác nhận đạt 11/12 nếu tính cả phạm vi, giảm 29,5% thời gian và 47,8% token so với harness trước trên cùng 12 đề. Web đạt 3/4 lượt. Báo cáo giữ cả lỗi và lượt hết giờ.
 
 **dsh là agent. Strata chỉ phục vụ mô hình qua API có khóa.** Khi đo, dsh gửi yêu cầu kèm khóa qua proxy đến Strata. Luật, công cụ, bộ đề và bộ chấm nằm trong repo này.

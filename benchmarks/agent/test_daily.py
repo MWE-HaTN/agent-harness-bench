@@ -10,6 +10,22 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_paired_costs_exclude_both_members_when_one_usage_is_missing(self):
+        old = dict(arm="previous", rules_sha256="a", case="task", round=1, calls=[], passed=False,
+                   scope_ok=True, steps=2, seconds=180, total_tokens=None, duplicates=0, unrelated_skills=0,
+                   reviews=0, regression=False, rescued=False, status="timeout")
+        new = dict(old, arm="candidate", rules_sha256="b", seconds=4, total_tokens=40, passed=True, status=0)
+        rows = [old, new, dict(old, round=2, status=0, passed=True, total_tokens=51, seconds=3),
+                dict(new, round=2, passed=False, total_tokens=38)]
+        report = runner.paired_summary(rows)
+        self.assertEqual((report["gains"],report["losses"],report["candidate_faster"]), (1,1,1))
+        self.assertEqual(report["all_attempts"]["previous"]["timeouts"], 1)
+        self.assertEqual(report["matched_usage"]["candidate"]["tokens"], 38)
+        self.assertEqual(report["matched_usage"]["previous"]["tokens"], 51)
+        for bad in (rows[:3], rows+[new], rows[:3]+[dict(rows[3], rules_sha256="c")]):
+            with self.assertRaises(ValueError):
+                runner.paired_summary(bad)
+
     def test_read_sequences_do_not_infer_a_successful_write(self):
         first = {"tool":"read", "input":{"path":"a","offset":0}}
         same = {"tool":"read", "input":{"offset":0,"path":"a"}}
@@ -41,11 +57,13 @@ class DailyBenchTests(unittest.TestCase):
             self.assertFalse(spec["grade"]("DONE", {}, ws))
 
     def test_comparison_loads_fixed_git_revision_without_network(self):
-        with patch.object(runner.subprocess, "check_output", return_value=b"prior\r\n") as git:
+        with patch.object(runner.subprocess, "check_output", side_effect=[b"prior\r\n", b"new\n"]) as git:
             pair = runner.rule_versions()
             self.assertEqual(pair["previous"], b"prior\n")
             self.assertNotEqual(pair["candidate"], pair["previous"])
-            git.assert_called_once_with(["git","show",runner.PREVIOUS + ":harness/SYSTEM.md"], cwd=runner.ROOT)
+            self.assertEqual([c.args[0] for c in git.call_args_list],
+                             [["git","show",sha + ":harness/SYSTEM.md"]
+                              for sha in (runner.PREVIOUS, runner.CANDIDATE)])
         self.assertEqual(set(runner.RULES_PAIR.values()), {runner.POLICIES["scoped"]})
 
     def test_public_daily_evidence(self):

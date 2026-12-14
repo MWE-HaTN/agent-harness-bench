@@ -217,6 +217,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
 
+**Thử rút gọn luật sau vòng 100 lượt.** [34 lượt tiếp theo](../results/published/rules-20261215/REPORT.md) gồm 12 đề hồi quy, 16 lượt đối chứng đảo thứ tự trên bốn bài mới và 6 lượt Web. Đề mới đạt 3/8 → 6/8, bộ cũ giảm 11/12 → 10/12, Web cùng đạt 2/3. Tách hai lượt hết giờ khỏi cả hai phía khi so token. Trên sáu cặp đủ dữ liệu, bản thử ít hơn 23,8% token nhưng chậm hơn 3,71 giây. Một lần nhắc viết lại sau lỗi công cụ lặp nguyên câu đã đúng với chi phí 5.155 token. Giữ luật cũ làm mặc định, lưu hai phiên bản để chạy đối chứng lại.
+
 **Kết quả sau khi áp dụng trên Web.** [12 phiên xác nhận](../results/published/daily-20261215/confirmation.jsonl) đạt đủ đáp án, một lượt bị loại do thử gọi chức năng ngoài phạm vi. So với phiên bản trước, tổng số công cụ đã gọi giữ nguyên 43 lần dù token giảm 47,8%. Hai lần đọc cùng tham số diễn ra sau khi sửa file. Nên tách số lần lặp theo tham số khỏi số lần thao tác thực sự thừa. [Bốn lượt Web](../results/published/daily-20261215/web.jsonl) cho thấy quyền được khôi phục sau lượt không dùng công cụ. Một lượt đọc file đúng nhưng trượt định dạng. [Bảng so sánh và giới hạn](../results/published/daily-20261215/REPORT.md).
 
 **Câu hỏi.** Khi người dùng đã xác định phạm vi, dsh có cần luôn gửi mô tả mọi công cụ cho model và yêu cầu viết lại sau lần gọi thứ ba? Dùng hook `agent/inbox/claimed` để giới hạn các công cụ có sẵn theo lượt, trước lúc dsh dựng ngữ cảnh. Giữ bộ lọc thực thi độc lập. Chỉ đọc yêu cầu trực tiếp từ người dùng để phân loại. Khi kết thúc, gỡ giới hạn của lượt đó.

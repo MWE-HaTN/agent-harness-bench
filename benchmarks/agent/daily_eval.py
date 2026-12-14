@@ -18,15 +18,16 @@ READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
             "brief": "brief", "local": "local", "strict": "strict"}
 PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
+CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 
 
 def rule_versions():
     """Freeze both instructions before the first trial. Only trusted local Git data."""
-    old = subprocess.check_output(["git", "show", PREVIOUS + ":harness/SYSTEM.md"], cwd=ROOT)
-    current = (ROOT / "harness/SYSTEM.md").read_bytes()
-    versions = {key: value.replace(b"\r\n", b"\n") for key, value in
-                (("previous", old), ("candidate", current))}
+    versions = {}
+    for key, commit in (("previous", PREVIOUS), ("candidate", CANDIDATE)):
+        value = subprocess.check_output(["git", "show", commit + ":harness/SYSTEM.md"], cwd=ROOT)
+        versions[key] = value.replace(b"\r\n", b"\n")
     if versions["previous"] == versions["candidate"]:
         raise ValueError("Identical instructions. No A/B comparison possible.")
     return versions
@@ -272,6 +273,39 @@ def comparison(folder):
             "common_usage_subset": summarize([r for r in rows if r["case"] not in incomplete])}
 
 
+def paired_summary(rows):
+    """Compare matching attempts. Keep timeouts for grading and time comparisons."""
+    indexed = {}
+    hashes = {}
+    for row in rows:
+        arm = row["arm"]
+        if arm not in RULES_PAIR:
+            raise ValueError("Expected rules-ab data")
+        if hashes.setdefault(arm, row["rules_sha256"]) != row["rules_sha256"]:
+            raise ValueError("Mixed instruction versions within an arm")
+        pair = indexed.setdefault((row["case"], row["round"]), {})
+        if arm in pair:
+            raise ValueError("Duplicate attempt")
+        pair[arm] = row
+    if not indexed or any(set(p) != set(RULES_PAIR) for p in indexed.values()):
+        raise ValueError("Unpaired attempts")
+    if len(set(hashes.values())) != 2:
+        raise ValueError("Identical instruction versions")
+    wins = losses = faster = 0
+    missing, common = [], []
+    for key, pair in indexed.items():
+        old, new = pair["previous"], pair["candidate"]
+        wins += new["passed"] and not old["passed"]
+        losses += old["passed"] and not new["passed"]
+        faster += new["seconds"] < old["seconds"]
+        if old["total_tokens"] is None or new["total_tokens"] is None:
+            missing.append(key)
+        else:
+            common.extend([old, new])
+    return dict(all_attempts=summarize(rows), pairs=len(indexed), gains=wins, losses=losses,
+                candidate_faster=faster, missing_usage=missing, matched_usage=summarize(common))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
@@ -280,6 +314,7 @@ def main():
                         help="all = historical ten tasks. Run transfer separately.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
+    parser.add_argument("--paired-report", type=Path, help="Compare matched rules-ab attempts offline")
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
@@ -290,9 +325,11 @@ def main():
         for row in progress(args.progress):
             print(json.dumps(row))
         return
-    if args.report:
-        rows = [json.loads(line) for line in args.report.read_text(encoding="utf8").splitlines() if line.strip()]
-        print(json.dumps(summarize(rows), indent=2))
+    if args.report or args.paired_report:
+        path = args.paired_report or args.report
+        rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines() if line.strip()]
+        report = paired_summary(rows) if args.paired_report else summarize(rows)
+        print(json.dumps(report, indent=2))
         return
     if args.rounds < 1 or args.timeout < 1:
         parser.error("rounds and timeout must be positive")
