@@ -17,8 +17,8 @@ dùng muốn nghĩ kỹ hơn ("!!", "nghĩ kỹ") giữa hội thoại dài, pro
 đó thay vì đổi mức. Header X-Auto-Thinking khi đó là "high+nhac-nghi-ky". Mức đã dùng được nhớ theo hội thoại (dấu vân tay
 của system + tin nhắn đầu, trong RAM, tối đa 512 hội thoại); proxy khởi động lại thì hội thoại dài lạ được coi là "high".
 
-Chạy:  python auto_thinking_proxy.py --listen 8088 --upstream http://127.0.0.1:8087
-Thử bộ chọn:  python auto_thinking_proxy.py --explain "câu hỏi"
+Chạy từ gốc repo bằng python harness/proxy.py --listen 8088 --upstream http://127.0.0.1:8087
+Thử bộ chọn bằng python harness/proxy.py --explain "câu hỏi"
 Nhật ký: auto_thinking.log (thời gian, mức, lý do, độ dài; không ghi nội dung câu hỏi).
 
 Cứu câu trả lời (/chat/completions): model đôi khi không đóng phần suy nghĩ nên phần trả lời rỗng (~10% bài chép code ở mức low).

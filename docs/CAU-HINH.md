@@ -103,7 +103,7 @@ Thay `<BENCH_ROOT>` bằng thư mục của bạn.
 
 Có hai bản proxy, đều chỉ dùng thư viện chuẩn của Python và không dùng GPU.
 
-| | [auto_thinking_proxy.py](../benchmarks/auto_thinking_proxy.py) (đang chạy hằng ngày) | [proxy.py](../harness/proxy.py) (bản đã thử, tốt hơn) |
+| | [auto_thinking_proxy.py](../scripts/auto_thinking_proxy.py) (bản cũ, ghi log ở `results/local/`) | [proxy.py](../harness/proxy.py) (bản dùng cho benchmark hiện tại) |
 |---|---|---|
 | Tự chọn mức nghĩ | ✅ | ✅ |
 | Chặn chữ Đông Á lạc vào câu trả lời | `logit_bias` −100 cho token chữ Hán/kana/hangul ([cjk_ban.json](../benchmarks/data/cjk_ban.json)) | Theo bảng chữ ([script_ban.json](../benchmarks/data/script_ban.json)); chỉ mở bảng chữ có trong đầu vào hoặc được nhờ dịch sang |

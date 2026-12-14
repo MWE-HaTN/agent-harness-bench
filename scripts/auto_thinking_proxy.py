@@ -17,8 +17,8 @@ dùng muốn nghĩ kỹ hơn ("!!", "nghĩ kỹ") giữa hội thoại dài, pro
 đó thay vì đổi mức. Header X-Auto-Thinking khi đó là "high+nhac-nghi-ky". Mức đã dùng được nhớ theo hội thoại (dấu vân tay
 của system + tin nhắn đầu, trong RAM, tối đa 512 hội thoại); proxy khởi động lại thì hội thoại dài lạ được coi là "high".
 
-Chạy:  python auto_thinking_proxy.py --listen 8088 --upstream http://127.0.0.1:8087
-Thử bộ chọn:  python auto_thinking_proxy.py --explain "câu hỏi"
+Chạy từ gốc repo bằng python scripts/auto_thinking_proxy.py --listen 8088 --upstream http://127.0.0.1:8087
+Thử bộ chọn bằng python scripts/auto_thinking_proxy.py --explain "câu hỏi"
 Nhật ký: auto_thinking.log (thời gian, mức, lý do, độ dài; không ghi nội dung câu hỏi).
 
 Cứu câu trả lời (/chat/completions): model đôi khi không đóng phần suy nghĩ nên phần trả lời rỗng (~10% bài chép code ở mức low).
@@ -42,7 +42,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-LOG = Path(__file__).resolve().parent / "auto_thinking.log"
+ROOT = Path(__file__).resolve().parents[1]
+LOG = ROOT / "results" / "local" / "auto_thinking.log"
 _log_lock = threading.Lock()
 
 
@@ -207,7 +208,7 @@ def add_nudge(messages: list) -> None:
 # api/scripts/build_cjk_ban.py): model không viết ra được chữ Hán ở cả phần suy nghĩ lẫn phần trả lời. Model vẫn ĐỌC được chữ Hán.
 # Không cấm khi tin nhắn của người dùng trong hội thoại có chữ Hán/kana hoặc nhắc tới tiếng Trung/Nhật/Hán. logit_bias của app (nếu có)
 # được giữ và đè lên danh sách. Header X-CJK-Ban: cam / cho (được phép). Tắt hẳn: --no-cjk-ban.
-CJK_BAN_FILE = Path(__file__).resolve().parent / "data" / "cjk_ban.json"
+CJK_BAN_FILE = ROOT / "benchmarks" / "data" / "cjk_ban.json"
 CJK_BIAS: dict | None = None   # {"id": -100}; nạp ở main()
 CJK_CHAR = re.compile(r"[　-ヿ㐀-䶿一-鿿豈-﫿＀-｠가-힯]")
 CJK_WANT = re.compile(r"tieng (trung|nhat|han|quan thoai|quang dong)|chu (han|nho|kanji)|han tu|\bkanji\b|\bhanzi\b|\bhiragana\b|"
@@ -566,6 +567,7 @@ def main():
             print(choose(q, 0, False), "<-", q[:80].replace("\n", " "))
         return
     u = urlsplit(a.upstream)
+    LOG.parent.mkdir(parents=True, exist_ok=True)
     Proxy.upstream = (u.hostname, u.port or 80)
     srv = QuietServer((a.host, a.listen), Proxy)
     print(f"[auto-thinking] {a.host}:{a.listen} -> {a.upstream} · nhật ký {LOG} · cấm chữ Hán: "
