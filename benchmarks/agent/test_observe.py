@@ -37,6 +37,15 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_focus_is_not_a_review_or_a_user_claim(self):
+        events = sample()
+        self.assertFalse(observe.evaluate(HEADER, events)["focused"])
+        events.insert(3, event("user/message", source={"kind":"file-focus"}, **message("context")))
+        row = observe.evaluate(HEADER, events)
+        self.assertTrue(row["focused"])
+        self.assertTrue(row["verified"])
+        self.assertFalse(row["review"])
+
     def test_proof_and_cost(self):
         events = sample()
         events.insert(6,event("user/message",source={"kind":"agent-guard"}))

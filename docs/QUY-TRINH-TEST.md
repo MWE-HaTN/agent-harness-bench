@@ -190,7 +190,7 @@ Start-Process -FilePath (Resolve-Path -LiteralPath 'results/local/web/index.html
 
 4. Tìm dòng `file-invoice` và nhấn **Xem**. Đối chiếu riêng file, nội dung câu cuối và phạm vi thao tác. Thử `reject` để kiểm tra việc từ chối một giao dịch sai. Mỗi lượt dùng thư mục và phiên mới. Bài đã chấm lưu bằng mã lượt trong `state-checks.json`. Kết quả phản ánh thời điểm kiểm tra. Người sửa file trước khi chấm có thể làm sai lệch điểm. Trình kiểm tra hiện hỗ trợ phiên v4 nén zstd, công cụ file với đường dẫn tương đối bắt đầu bằng tên thư mục thử, skill và run_python. Chỉ thử trên dữ liệu giả lập.
 
-**[Kết quả đo và cách chạy đối chứng](../results/published/state-20261214/REPORT.md)** dùng cùng hàm kiểm tra file. Chạy đối chứng mở các phiên dsh headless riêng, không thêm vào nhật ký web.
+**[Kết quả đo và cách chạy đối chứng](../results/published/focus-20261214/REPORT.md)** dùng cùng hàm kiểm tra file. Ba bài xác nhận có mã `shipping`, `station`, `language`. Chạy đối chứng mở các phiên dsh headless riêng, không thêm vào nhật ký web.
 
 ### Cách thu thập
 

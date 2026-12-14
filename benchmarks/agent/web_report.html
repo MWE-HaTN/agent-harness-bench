@@ -25,7 +25,7 @@ th{color:#536a78;font-size:13px}tr:last-child td{border:0}tbody tr:hover{backgro
 <button onclick="location.reload()">Cập nhật ↻</button></header>
 <p id="intro"></p><p id="errors"></p>
 <p>Trang này đọc các phiên đã kết thúc. Lượt có câu trả lời vẫn cần đối chiếu với yêu cầu và kết quả thực tế.</p>
-<p><a href="../../../results/published/state-20261214/REPORT.md">Kết quả đối chứng trên Qwen 4</a> · <a href="../../../docs/research_harness.md">Nghiên cứu và cách kiểm tra</a></p>
+<p><a href="../../published/focus-20261214/REPORT.md">Đối chứng trên Qwen 4 và bản đang dùng</a> · <a href="../../../docs/research_harness.md">Nghiên cứu và cách kiểm tra</a></p>
 <div class="bar">
 <label>Phạm vi <select id="range"><option value="100">100 lượt gần nhất</option><option value="20">20 lượt gần nhất</option><option value="0">Tất cả</option></select></label>
 <label>Kết quả <select id="filter"><option value="all">Tất cả</option><option value="unknown">Chưa xác minh</option><option value="flag">Có dấu hiệu cần xem</option><option value="gold">Bài chuẩn</option><option value="rated">Đã đánh giá tay</option></select></label>
@@ -95,7 +95,7 @@ function draw(){
  $('skills').textContent=counts(rows.flatMap(r=>r.skills))||'Chưa ghi nhận lời gọi skill trong phạm vi này.'
  for(const r of rows){
   const tr=add($('turns'),'tr','');add(tr,'td',date(r.start))
-  add(tr,'td',r.case||'—')
+  add(tr,'td',(r.case||'—')+(r.focused?' · Gọn':''))
   add(tr,'td',r.verified==null?'Chưa xác minh':r.verified?'Đạt':'Trượt',r.verified==null?'':r.verified?'ok':'warn')
   add(tr,'td',labels[r.feedback]||'—');add(tr,'td',r.calls.length+' / '+r.repeats)
   add(tr,'td',number(r.sec));add(tr,'td',number(r.tokens))

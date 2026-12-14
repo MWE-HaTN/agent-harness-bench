@@ -4,7 +4,7 @@
 
 Mở dsh Web tại [127.0.0.1:3080](http://127.0.0.1:3080) bằng liên kết đăng nhập dsh cấp khi khởi động. Dùng một phiên mới để nhận luật mới nhất.
 
-- dsh Web chạy bằng Node.js. Nó nạp `guard/agent-guard.mjs` và khởi chạy `agent_tools.py` bằng Python Windows qua stdio. Các script hỗ trợ ở [tools/](tools/). Mặc định là `host`, không cần Docker, WSL hoặc SSH.
+- dsh Web chạy bằng Node.js. Nó nạp [guard/web.mjs](guard/web.mjs) để dùng chung guard với CLI và khởi chạy `agent_tools.py` bằng Python Windows qua stdio. Các script hỗ trợ ở [tools/](tools/). Mặc định là `host`, không cần Docker, WSL hoặc SSH.
 - dsh gọi [proxy](proxy.py) cổng 8088. Proxy chuyển tiếp yêu cầu đến Strata trên cổng 8087. Strata chỉ phục vụ model. Cả dsh và Strata đọc `STRATA_API_KEY` từ môi trường khi khởi động. Khóa đăng nhập trang web do dsh quản lý riêng.
 - Bộ đo dùng proxy 8089 riêng. Chạy benchmark không tự đổi chính sách trong phiên web.
 
@@ -126,8 +126,8 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
           AGENT_TOOLS_READER_KEY: '${credential:STRATA_API_KEY}'
           AGENT_TOOLS_READER_MODEL: qwen4-35b-a3b-orca-abliterated
           AGENT_TOOLS_TAG: daily
-    - id: agent-guard
-      name: C:/agent-harness-bench/harness/guard/agent-guard.mjs
+    - id: agent-guard-web
+      name: C:/agent-harness-bench/harness/guard/web.mjs
       config:
         python: C:/Python314/python.exe
         script: C:/agent-harness-bench/harness/guard/fs_guard.py
@@ -137,10 +137,20 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
         nativeWeb: deny
         selfCheck: true
         selfCheckMinTools: 3
+        fileFocus: true
+        log: C:/agent-harness-bench/harness/logs/web-guard.jsonl
 ```
 
 3. Đồng bộ luật bằng `python -X utf8 harness/skill_tools.py deploy` từ gốc repo. Dùng launcher hằng ngày hoặc chỉnh [file mẫu Windows](../configs/run-strata-mau.bat) cho đúng máy. Nếu máy chủ model và proxy đã chạy, mở thư mục dsh và chạy `pnpm dsh web --host 127.0.0.1 --port 3080`.
 4. Chọn model local trong phiên mới và yêu cầu chạy phép tính vô hại bằng `run_python`. Kiểm tra giao diện có gọi công cụ và xem bản ghi `daily` ở `harness/logs/tool-calls.jsonl`.
+
+### Chế độ gọn cho dữ liệu ngoại tuyến
+
+Thay mục `agent-guard` cũ bằng `agent-guard-web` ở trên, giữ chính sách quyền đang dùng. Tránh khai báo cả hai. Kiểm tra sự kiện `web-guard-ready` trong log rồi mở phiên mới. [Cách kiểm tra file](../docs/QUY-TRINH-TEST.md#kiem-file-web) · [Số đo](../results/published/focus-20261214/REPORT.md).
+
+- Với provider `strata-local`, [file-focus.mjs](guard/file-focus.mjs) nhận diện yêu cầu văn bản ngắn, nêu rõ làm offline và thao tác trên JSON, CSV hoặc TSV. Với file đã nêu tên, model có thể dùng `read`, `write`, `edit` và `run_python` trong quyền đã cấp. Nếu có dấu hiệu cần tìm file thì giữ thêm `glob`, `grep`. Mỗi lượt chỉ thu hẹp quyền có sẵn. Lượt khác dùng danh sách công cụ bình thường.
+- Trì hoãn danh mục skill và tăng ngưỡng nhắc kiểm từ 3 lên 7 lần gọi cho lượt phù hợp. Khi có lỗi công cụ được báo hoặc bộ lọc cần can thiệp, ngưỡng trở lại mức cấu hình. Các kiểm tra đường dẫn, shell và Python vẫn chạy. CLI giữ nguyên cấu hình để so sánh lịch sử.
+- Muốn tắt chế độ gọn, đặt `fileFocus: false` trong mục này. Với tác vụ cần nhiều công cụ, nêu rõ công cụ hoặc skill cần dùng. Luật nhận diện có thể bỏ sót yêu cầu hoặc thu hẹp nhầm.
 
 ### Tái lập cấu hình VM cũ khi cần
 
@@ -159,7 +169,7 @@ có hiệu lực ngay; AGENTS.md có hiệu lực từ phiên chat mới.
 | Thêm công cụ MCP | Hàm trong `agent_tools.py` + đăng ký trong bảng `TOOLS` | Khởi động lại dsh web |
 | Code Python được làm gì | `guard/py_policy.py`, `guard/py_runner.py` | Lần gọi sau |
 | Chặn đường dẫn, bí mật | `guard/fs_guard.py` | Lần gọi sau |
-| Hỏi/chặn shell, ra ngoài thư mục, tự kiểm | mục `agent-guard` trong `~/.dsh/profiles/web/cordis.patch.yml` | Khởi động lại dsh web |
+| Hỏi/chặn shell, ra ngoài thư mục, tự kiểm | mục `agent-guard-web` trong `~/.dsh/profiles/web/cordis.patch.yml` | Xác nhận plugin đã nạp trong log và kiểm tra phiên mới |
 | Ngưỡng vòng lặp, giới hạn thời gian | tham số proxy trong `run-qwen4.bat` | Khởi động lại proxy |
 
 **dsh chọn skill thế nào:** danh mục skill trong prompt chỉ gồm **tên + `description`** (tối đa 500 ký tự). Trường

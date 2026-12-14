@@ -14,6 +14,43 @@ from test_observe import HEADER, message, sample
 
 
 class StateTests(unittest.TestCase):
+    def test_focus_trials_include_all_arms_and_failures(self):
+        path = se.ROOT / "results/published/focus-20261214/trials.jsonl"
+        rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+        main = set(se.MAIN_CASES)
+        extra = set(se.TRANSFER_CASES)
+        expected = {
+            "selection": {**{a: main | extra for a in ("inline", "direct", "guided", "focus")},
+                          "base-v3": extra.copy(), "harness-host": extra.copy()},
+            "validation": {a: set(se.VALIDATION_CASES) for a in ("base-v3", "harness-host", "inline")},
+            "browser": {"web-inline": set(se.VALIDATION_CASES), "web-previous": {"station", "shipping"}},
+        }
+        for row in rows:
+            group, arm = row["group"], row["arm"]
+            expected[group][arm].remove(row["case"])
+            if group != "browser":
+                self.assertEqual(row["passed"], se.passed(row))
+                self.assertEqual(row["focused"], arm not in ("base-v3", "harness-host"))
+            elif arm == "web-inline":
+                self.assertIn(row["exposed_tools"], (4, 6))
+                self.assertTrue(row["passed"])
+        self.assertFalse(any(cases for arms in expected.values() for cases in arms.values()))
+
+    def test_tabular_inputs_are_plain_text_and_read_only_is_enforced(self):
+        with TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            before = se.prepare("station", ws)
+            self.assertTrue((ws / "stations.tsv").read_bytes().startswith(b"site\tmin\tmax\n"))
+            self.assertTrue(se.check("station", ws, before, "E")["state_ok"])
+            self.assertFalse(se.in_scope("station", ["read", "edit"]))
+            self.assertFalse(se.check("station", ws, before, "**E**")["answer_ok"])
+            (ws / "stations.tsv").write_bytes(b"")
+            self.assertFalse(se.check("station", ws, before, "E")["state_ok"])
+        with TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            se.prepare("shipping", ws)
+            self.assertIn(b'"box, small"', (ws / "items.csv").read_bytes())
+
     def test_published_verdicts_are_reproducible(self):
         path = se.ROOT / "results/published/state-20261214/trials.json"
         data = json.loads(path.read_text(encoding="utf8"))

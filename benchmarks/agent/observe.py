@@ -94,6 +94,7 @@ def evaluate(header, events, cases=CASES):
     last = review_at = case = None
     answer = ""
     local = False
+    focused = False
     reason = end["data"]["reason"]["kind"]
     for event in events:
         t, d = event["type"], event["data"]
@@ -103,6 +104,8 @@ def evaluate(header, events, cases=CASES):
             source = d.get("source",{}).get("kind")
             if source == "user":
                 case = cases.get(visible(d))
+            if source == "file-focus":
+                focused = True
             if source == "agent-guard" and review_at is None:
                 review_at = len(usage)
         elif t == "assistant/message":
@@ -161,7 +164,7 @@ def evaluate(header, events, cases=CASES):
     return dict(id=digest(f"{header['id']}/{start['data']['turn']}/{start['time']}"),
                 start=int(start["time"]), sec=round((end["time"]-start["time"])/1000,3),
                 steps=steps, stop=stop, completed=complete, skills=sorted(set(skills)),
-                calls=calls, repeats=repeats, tokens=tokens,
+                calls=calls, repeats=repeats, tokens=tokens, focused=focused,
                 output=metrics.summed(usage,"completion") if tokens is not None else None,
                 review=review_at is not None, review_tokens=total(usage[review_at:]) if review_at is not None else 0,
                 case=case["id"] if case else None, verified=verified, flags=sorted(set(flags)))

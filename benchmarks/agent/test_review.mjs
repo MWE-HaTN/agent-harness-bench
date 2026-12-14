@@ -79,3 +79,72 @@ test('Delay read-only review, keep mixed-tool review', async () => {
   assert.equal(await exercise(true, 6), 1)
   assert.equal(await exercise(true, 2, 'sample_list'), 1)
 })
+
+import { offlineFiles } from '../../harness/guard/file-focus.mjs'
+
+const request = text => ({source:{kind:'user'}, content:[{type:'text',text}]})
+const localJob = request('Đọc data.csv và tạo out.json. Không truy cập mạng.')
+
+test('Require an explicit short offline data request from the user', () => {
+  assert.equal(offlineFiles(localJob),true)
+  assert.equal(offlineFiles(request('Read tasks.tsv and update active.json offline.')),true)
+  for (const text of ['Đọc data.json', 'Đọc online data.json offline', 'Dùng skill đọc file.csv offline',
+    'Tạo data.csv bằng Python offline', 'offline đọc data.json https://example.org',
+    'Đọc a.json không dùng web, gọi API', 'Tạo a.json offline ' + 'x'.repeat(1200)]) {
+    assert.equal(offlineFiles(request(text)), false, text)
+  }
+  assert.equal(offlineFiles({...localJob,source:{kind:'runtime-context'}}),false)
+  assert.equal(offlineFiles({...localJob,content:[...localJob.content,{type:'image'}]}),false)
+})
+
+function rig() {
+  const hooks = {}, reviews = [], masks = []
+  const tools = {getAll:()=>['read','write','edit','glob','grep','skill','pwsh','mcp__agent_tools__sample_add',
+    'mcp__agent_tools__run_python'].map(name=>({name})),
+    restrict({allow}) {masks.push(allow);return ()=>masks.splice(masks.indexOf(allow),1)}}
+  const agent = {session:{},model:{current:()=>({provider:'strata-local'})},ctx:{tools},steer(msg){reviews.push(msg)}}
+  apply({on(name,fn){hooks[name]=fn}}, {fileFocus:true, dshDir:process.cwd(),
+    script:fileURLToPath(new URL('../../harness/guard/fs_guard.py', import.meta.url))})
+  const claim = message => hooks['agent/inbox/claimed']({agent,turn:1,message})
+  const pre = messages => hooks['agent/pre-step']({agent,turn:1},async()=>({kind:'enter',messages}))
+  return {agent, hooks, claim, pre, reviews, masks}
+}
+
+test('File work keeps workspace rules, hides unused tools, and releases on exit or steering', async () => {
+  const {hooks,agent,claim,pre,masks} = rig()
+  const rules = {source:{kind:'agent-instructions'}}, skills = {source:{kind:'skill-catalog'}}
+  claim(localJob)
+  assert.deepEqual(masks,[['read','write','edit','mcp__agent_tools__run_python']])
+  const original = [localJob,rules,skills]
+  const result = await pre(original)
+  assert.deepEqual(result.messages.slice(0,2),[localJob,rules])
+  assert.equal(result.messages[2].source.kind,'file-focus')
+  assert.deepEqual((await pre([skills])).messages,[])
+  assert.equal(original[2],skills)
+  hooks['session/event'](agent.session,{type:'turn/end'})
+  assert.deepEqual(masks,[])
+  assert.deepEqual((await pre(original)).messages,original)
+  claim(request('Đọc các bảng *.csv và tạo sum.json offline.'))
+  assert.ok(masks[0].includes('glob') && masks[0].includes('grep'))
+  claim(localJob)
+  assert.equal(masks.length, 1)
+  assert.equal(masks[0].includes('glob'),false)
+  claim(request('Tìm thông tin mới trên web'))
+  assert.deepEqual(masks,[])
+  agent.model.current = ()=>({provider:'other'})
+  claim(localJob)
+  assert.deepEqual(masks,[])
+})
+
+test('Self-check is deferred for short offline work, but retained for errors or many calls', async () => {
+  for (const [count,error,expected] of [[3,false,0],[3,true,1],[7,false,1]]) {
+    const {hooks,agent,claim,reviews} = rig()
+    claim(localJob)
+    for(let i=0; i<count; i++) {
+      await hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path:'README.md'}},async()=>{})
+    }
+    hooks['tools/result']({agent},{isError:error})
+    await hooks['agent/turn-stopping']({agent,turn:1})
+    assert.equal(reviews.length,expected)
+  }
+})

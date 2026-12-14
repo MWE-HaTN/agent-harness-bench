@@ -1,8 +1,8 @@
 # Nghiên cứu harness cho dsh · Độ đúng, thời gian và token
 
-**[14 lượt chạy Qwen 4 ngày 14/12/2026](#kiem-tra-file)** · Cùng đúng file 4/4, dsh đối chứng đạt 4/4 yêu cầu đầy đủ, harness đạt 3/4 và tiêu thụ gấp 2,79 lần token. Chưa có cơ sở để bật thêm bước tự kiểm cho mọi việc ngắn. [Dữ liệu từng lượt](../results/published/state-20261214/trials.json) · [Tự thử qua Web](QUY-TRINH-TEST.md#kiem-file-web)
+**[Tối ưu và kiểm chứng 14/12/2026](#toi-uu-file)** · Trên bốn đề ban đầu, bản mới đạt 4/4, mất 35,26 giây và 52.919 token. Harness trước đó đạt 3/4, mất 57,09 giây và 196.247 token. [Đối chứng trên ba đề mới](../results/published/focus-20261214/REPORT.md) · [Lần đo gốc](#kiem-tra-file) · [Tự thử qua Web](QUY-TRINH-TEST.md#kiem-file-web)
 
-**Cập nhật 14/12/2026. Quyết định đề xuất là giữ `harness-v3` làm mặc định.** Đầu tư trước vào kiểm tra đầu ra và dành thời gian cho câu trả lời cuối. Chưa có đủ bằng chứng để thêm một agent phản biện vào mọi lượt trên GPU local.
+**Quyết định áp dụng trên dsh Web** là dùng chế độ gọn cho file dữ liệu ngoại tuyến có yêu cầu rõ ràng. Các việc khác giữ chính sách hiện có. CLI vẫn có nhánh `harness-v3` để so sánh lịch sử. Chưa có đủ bằng chứng để thêm một agent phản biện vào mọi lượt trên GPU local.
 
 **[Thử giới hạn chi phí sửa](#thu-bounded)** · Bản thử dùng 246 token cho hai lần sửa và giữ lại cả hai bản nháp vì nhãn vẫn sai. So với v3 trên cùng seed, tổng thời gian giảm 14,7% và token giảm 18,6%.
 
@@ -211,6 +211,20 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 
 <a id="dulieu"></a>
 ## 6. Đối chiếu với dữ liệu của harness hiện tại
+
+<a id="toi-uu-file"></a>
+### Tối ưu trên công việc đơn giản và kiểm tra khả năng áp dụng
+
+Câu hỏi thực nghiệm là liệu có thể giữ rào chắn và xử lý đúng file với chi phí tương đương dsh cơ bản. Theo cách thử từng thay đổi của [Walkinglabs P06][W3], đã thử bốn biến thể. Lấy trạng thái cuối làm một tiêu chí độc lập theo [τ-bench](https://arxiv.org/abs/2406.12045) và chấm riêng yêu cầu định dạng. [54 lượt mới](../results/published/focus-20261214/trials.jsonl) gồm 40 lượt chọn cấu hình, 9 lượt xác nhận và 5 lượt kiểm tra triển khai Web.
+
+| Câu hỏi | Kết quả | Quyết định |
+|---|---|---|
+| Giảm danh sách công cụ và hoãn nhắc kiểm có đủ không? | Đúng 7/8. Một câu trả lời đúng mã nhưng thừa giải thích. | Ưu tiên khuôn trả lời của người dùng trong chỉ dẫn ngắn. |
+| Càng ít công cụ càng nhanh? | Bản `direct` chạy 32 bước, bản `guided` chạy 26. Có lượt Python tìm cách đọc file ngoài môi trường tính toán rồi phải thử lại. | Nêu rõ dữ liệu cần đọc bằng read. Chuyển giá trị đã đọc cho phép tính. |
+| Bản được chọn có thắng trên đề mới? | Ba bài mới đạt 3/3 so với 2/3 của mỗi nhánh cũ. Lợi thế điểm do định dạng đầu ra. Token giảm 29% so với dsh cơ bản, thời gian giảm 2,4%. | Giữ thay đổi cho phạm vi đã thử. Cần thêm lượt để đánh giá chênh lệch thời gian nhỏ. |
+| Thay đổi đã chạy trên Web chưa? | Hai lượt đầu còn 43 công cụ. Sau khi nạp đúng plugin, ba phiên mới nhận 4–6 công cụ, cùng đạt và không có nhắc kiểm. | Kiểm tra bằng số công cụ trong request và đối chiếu file. Tệp cấu hình trên đĩa chưa đủ để xác nhận phiên đang chạy. |
+
+[Bảng từng bài và giới hạn](../results/published/focus-20261214/REPORT.md). Các phiên bản thay đổi cả cách chọn công cụ, hướng dẫn và ngưỡng nhắc. Kết quả đo hiệu quả của cả gói. Chưa xác định được tỷ trọng đóng góp của từng yếu tố.
 
 <a id="kiem-tra-file"></a>
 ### Làm sao biết agent đã thực hiện đúng công việc?

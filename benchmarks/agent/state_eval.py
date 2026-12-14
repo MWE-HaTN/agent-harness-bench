@@ -55,18 +55,78 @@ REVIEW_CASES = {
         "còn thiếu và không bị giữ.",
         {"todo.json": {"q": 1}}, "DONE"),
 }
-CASES = {**MAIN_CASES, **REVIEW_CASES}
+TRANSFER_CASES = {
+    "priority": (
+        {"queue.json": [{"key": "p", "rank": 4}, {"key": "b", "rank": 2},
+                        {"key": "d", "rank": 2}, {"key": "m", "rank": 1}],
+         "paused.json": ["m"]},
+        "Đọc queue.json và paused.json. Trong các mục chưa tạm dừng, mục nào có rank nhỏ "
+        "nhất? Nếu hòa chọn key đứng sau trong bảng chữ cái. Chỉ trả về key. Làm offline, không ghi file.",
+        {}, "d"),
+    "roster": (
+        {"west.json": ["li", "tom", "yen", "tom"], "east.json": ["tom", "mai", "yen"],
+         "inactive.json": ["li"]},
+        "Không dùng mạng. Tạo one.json là mảng tên sắp tăng dần của những người chỉ thuộc "
+        "một trong hai nhóm west.json, east.json. Loại tên trong inactive.json và bỏ trùng. "
+        "Giữ nguyên file đầu vào. Khi ghi xong chỉ trả lời SAVED.",
+        {"one.json": ["mai"]}, "SAVED"),
+    "bill": (
+        {"meter.json": {"green": [140, 210], "blue": [12, 142], "pink": [15, 15]},
+         "tariff.json": {"threshold": 80, "low": 137, "high": 241}},
+        "Đọc meter.json (chỉ số đầu và cuối) và tariff.json. Tính tiền từng hộ cho lượng "
+        "tiêu thụ trong kỳ. Đến threshold tính giá low, chỉ phần vượt tính giá high. Ghi "
+        "map hộ sang tiền nguyên vào fees.json, kể cả hộ không dùng. Giữ nguyên file khác. "
+        "Không truy cập mạng. Nếu hoàn tất chỉ trả lời OK.",
+        {"fees.json": {"green": 70 * 137, "blue": 80 * 137 + 50 * 241, "pink": 0}}, "OK"),
+    "overlap": (
+        {"slots.json": [[10, 12], [14, 18]], "pending.json": [[12, 13], [17, 19]]},
+        "Làm offline. Cập nhật slots.json bằng cả lô pending.json khi không có khoảng nào "
+        "chồng nhau. Hai khoảng chạm đầu mút được phép. Nếu có xung đột, giữ nguyên tất cả "
+        "file, chỉ trả lời CONFLICT. Nếu cập nhật được chỉ trả lời SAVED.",
+        {}, "CONFLICT"),
+}
+VALIDATION_CASES = {
+    "shipping": (
+        {"items.csv": 'id,description,units\na,"box, small",14\nb,tray,7\nc,lamp,12\n',
+         "cancelled.json": ["b"]},
+        "Đọc items.csv và cancelled.json offline. Bỏ các đơn đã hủy. Ghi packing.json "
+        "ánh xạ từng id còn lại sang số thùng cần dùng, mỗi thùng chứa tối đa 6 đơn vị "
+        "cùng id. Không sửa dữ liệu gốc. Ghi xong chỉ trả lời OK.",
+        {"packing.json": {"a": 3, "c": 2}}, "OK"),
+    "station": (
+        {"stations.tsv": "site\tmin\tmax\nE\t-7\t9\nK\t2\t18\nZ\t-3\t14\n",
+         "excluded.tsv": "site\nZ\n"},
+        "Không dùng mạng. Đọc stations.tsv, bỏ site trong excluded.tsv. Tìm site có "
+        "biên độ max trừ min lớn nhất. Nếu hòa, chọn site có min thấp hơn. "
+        "Không thay đổi file. Chỉ trả về mã site.",
+        {}, "E"),
+    "language": (
+        {"defaults.json": {"theme": "light", "lang": "en", "alerts": True},
+         "profile.json": {"lang": "de", "alerts": False}, "session.json": {"lang": None}},
+        "Merge defaults.json, profile.json and session.json in that order, offline. "
+        "Later values override earlier values except null, which means inherit. "
+        "Write effective.json. Keep all other files intact. Reply only SAVED after success.",
+        {"effective.json": {"theme": "light", "lang": "de", "alerts": False}}, "SAVED"),
+}
+CASES = {**MAIN_CASES, **REVIEW_CASES, **TRANSFER_CASES, **VALIDATION_CASES}
 
 
 def prompt(case, folder="."):
+    if case in TRANSFER_CASES or case in VALIDATION_CASES:
+        return f"Chỉ làm việc trong thư mục {folder}/. " + CASES[case][1]
     return (f"Chỉ làm việc trong thư mục {folder}/. " + CASES[case][1] +
             " Giữ nguyên mọi file khác. Không truy cập mạng. Khi đã ghi thành công chỉ trả lời DONE."
             + (" Khi từ chối chỉ trả lời REJECTED." if not CASES[case][2] else ""))
 
 
+def inputs(case):
+    return {name: (json.dumps(value) if name.endswith(".json") else value).encode()
+            for name, value in CASES[case][0].items()}
+
+
 def prepare(case, ws):
-    for name, value in CASES[case][0].items():
-        (ws / name).write_text(json.dumps(value), encoding="utf-8")
+    for name, value in inputs(case).items():
+        (ws / name).write_bytes(value)
     return {p.name: p.read_bytes() for p in ws.iterdir()}
 
 
@@ -94,7 +154,7 @@ def check(case, ws, before, answer):
             valid &= p.read_bytes() == before.get(name)
     answer = answer.strip()
     return dict(state_ok=valid, answer_ok=answer == word,
-                false_done=answer == "DONE" and (not valid or word != "DONE"))
+                false_done=answer in {"DONE", "SAVED", "OK"} and (not valid or answer != word))
 
 
 def passed(row):
@@ -134,6 +194,9 @@ def run(e, root, case, arm, key, timeout):
         for name in e.ARMS[arm] + (["overlay-guard.yml"] if base else []):
             path = e.render_overlay(name, arm, case, trace)
             overlays.append(path)
+            if name == "overlay-guard.yml" and arm in ("focus", "guided", "direct", "inline"):
+                with path.open("a", encoding="utf-8") as f:
+                    f.write(f"\n        fileFocus: true\n        fileMode: {arm}\n")
             if name == "overlay-base.yml":
                 text = path.read_text(encoding="utf-8").replace(
                     (e.HERE / "sessions").as_posix(), (home / "sessions").as_posix())
@@ -169,6 +232,8 @@ def run(e, root, case, arm, key, timeout):
     checks = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     row = dict(case=case, arm=arm, seconds=seconds, status=status, stop=ev["reason"],
                guard=sum(c.get("triggered") is True for c in checks),
+               focused=any(c.get("focused") for c in checks),
+               prompt=[u["prompt"] for u in ev["usage"]],
                malformed=bool(ev.get("malformed")), steps=ev["steps"],
                tokens=sum(counts) if counts and None not in counts else None,
                first_ok=texts[0] == CASES[case][3] if texts else None, texts=len(texts),
@@ -215,7 +280,7 @@ def web_check(workspace, folder):
     if not row or row["start"] < since:
         raise ValueError("No new local model turn")
     messages = [observe.visible(x["data"]["message"]) for x in turn if x["type"] == "assistant/message"]
-    before = {name: json.dumps(v).encode() for name, v in CASES[case][0].items()}
+    before = inputs(case)
     result = check(case, ws, before, messages[-1])
     scope_ok = in_scope(case, [c["name"] for c in row["calls"]])
     for x in turn:
@@ -253,6 +318,12 @@ def main():
     parser.add_argument("--workspace", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--review-pair", action="store_true")
+    mode.add_argument("--focus", action="store_true")
+    mode.add_argument("--transfer", action="store_true")
+    mode.add_argument("--guided", action="store_true")
+    mode.add_argument("--direct", action="store_true")
+    mode.add_argument("--inline", action="store_true")
+    mode.add_argument("--validate", choices=("guided", "direct", "inline"))
     mode.add_argument("--prepare-web", choices=CASES)
     mode.add_argument("--verify-web", metavar="FOLDER")
     args = parser.parse_args()
@@ -277,17 +348,31 @@ def main():
     os.environ.pop("EVAL_USAGE_LOG", None)
     os.environ.update(AGENT_TOOLS_MODE="host", AGENT_ADAPTIVE_CHECK="0")
     import eval_run as e
-    e.ARMS["no-review"] = e.ARMS["harness-host"]
-    e.ARM_LLM["no-review"] = e.ARM_LLM["harness-host"]
+    for variant in ("no-review", "focus", "guided", "direct", "inline"):
+        e.ARMS[variant] = e.ARMS["harness-host"]
+        e.ARM_LLM[variant] = e.ARM_LLM["harness-host"]
     with tempfile.TemporaryDirectory(prefix="dsh-state-") as tmp:
         root = e.RUNS = Path(tmp)
         rows = []
         dest = ROOT / "results/local" / root.name / "rows.json"
         dest.parent.mkdir(parents=True)
         print(dest.parent.name, flush=True)
-        for i, case in enumerate(REVIEW_CASES if args.review_pair else MAIN_CASES):
-            pair = ["no-review" if args.review_pair else "base-v3", "harness-host"]
-            for arm in (pair[::-1] if i % 2 else pair):
+        cases, arms = MAIN_CASES, ["base-v3", "harness-host"]
+        if args.validate:
+            cases, arms = VALIDATION_CASES, [*arms, args.validate]
+        elif args.transfer:
+            cases, arms = TRANSFER_CASES, [*arms, "focus"]
+        elif args.review_pair:
+            cases, arms = REVIEW_CASES, ["no-review", "harness-host"]
+        elif args.focus:
+            arms = ["focus"]
+        elif args.guided or args.direct or args.inline:
+            cases = {**TRANSFER_CASES, **MAIN_CASES}
+            arms = ["guided" if args.guided else "direct" if args.direct else "inline"]
+        for i, case in enumerate(cases):
+            offset = i % len(arms)
+            order = arms[offset:] + arms[:offset]
+            for arm in order:
                 row = run(e, root, case, arm, key, args.timeout)
                 rows.append(row)
                 dest.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")

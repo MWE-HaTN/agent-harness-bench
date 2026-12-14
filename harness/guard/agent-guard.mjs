@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest } from './answer-check.mjs'
+import { installFileFocus } from './file-focus.mjs'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false } }
@@ -40,6 +41,7 @@ async function makeUserMessage(dshDir) {
 }
 
 export function apply(ctx, config = {}) {
+  const focused = config.fileFocus === true ? installFileFocus(ctx, config.fileMode ?? 'inline') : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -57,11 +59,14 @@ export function apply(ctx, config = {}) {
       const n = counts.get(agent) ?? 0
       counts.delete(agent)
       // Optional experiment: postpone the extra review for short, read-only lookups.
-      const limit = config.adaptiveCheck && !complex.has(agent) ? Math.max(6, minTools) : minTools
+      const state = focused?.get(agent)
+      const shortFile = state && state.turn === ev.turn && !state.error
+      const limit = shortFile ? Math.max(7, minTools)
+        : config.adaptiveCheck && !complex.has(agent) ? Math.max(6, minTools) : minTools
       complex.delete(agent)
       const targeted = config.contractReview === true && issue && issue !== 'unavailable'
       if (targeted ? issue === 'valid' : n < limit) {
-        note({ triggered: false, n, limit, draftIssue: issue, targeted, selfCheck: 'bỏ qua' })
+        note({ triggered: false, n, limit, focused: !!state, draftIssue: issue, targeted, selfCheck: 'bỏ qua' })
         return
       }
       try {
@@ -71,7 +76,7 @@ export function apply(ctx, config = {}) {
           ? formatRequest(issue, config.answerContract, config.evalId)
           : repairMessage(issue, config.answerContract)
         agent.steer(mk(prompt))
-        note({ triggered: true, n, limit, draftIssue: issue, targeted, selfCheck: `nhắc kiểm (${n} công cụ)` })
+        note({ triggered: true, n, limit, focused: !!state, draftIssue: issue, targeted, selfCheck: `nhắc kiểm (${n} công cụ)` })
       } catch (e) { checked.delete(agent); note({ selfCheck: 'lỗi', error: String(e?.stack || e).slice(0, 400) }) }
     })
   }
@@ -95,7 +100,11 @@ export function apply(ctx, config = {}) {
     if (config.shell) env.AGENT_GUARD_SHELL = config.shell
     if (config.nativeWeb) env.AGENT_GUARD_NATIVE_WEB = config.nativeWeb
     const r = spawnSync(python, ['-X', 'utf8', script], { input: payload, encoding: 'utf8', env, timeout: 15000, windowsHide: true })
-    if (exec.agent && (r.error || r.status !== 0 || r.stdout?.trim())) complex.add(exec.agent)
+    if (exec.agent && (r.error || r.status !== 0 || r.stdout?.trim())) {
+      complex.add(exec.agent)
+      const state = focused?.get(exec.agent)
+      if (state) state.error = true
+    }
     if (r.error || r.status === null) {
       return { kind: 'deny', reason: `Chặn: không chạy được bộ lọc đường dẫn (${r.error?.message ?? 'hết giờ'}); không cho công cụ file chạy khi chưa kiểm được.` }
     }

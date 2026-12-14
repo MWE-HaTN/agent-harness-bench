@@ -4,7 +4,7 @@
 
 **[dsh Web trên Windows](harness/README.md#dsh-web-trên-windows)** chạy trực tiếp trên máy chủ bằng Node.js và Python. Chế độ mặc định là `host`. Không cần Docker hoặc WSL.
 
-**[14 lượt kiểm tra trên Qwen 4](results/published/state-20261214/REPORT.md)** · Hai nhánh chính đều xử lý đúng file ở 4/4 bài. Khi tính cả câu trả lời, dsh đối chứng đạt 4/4, harness đạt 3/4 và dùng gấp 2,79 lần token. [Xem nguyên nhân và giới hạn](docs/research_harness.md#kiem-tra-file).
+**[Tối ưu Qwen 4 trên dsh Web](results/published/focus-20261214/REPORT.md)** · Với ba đề mới về CSV, TSV và JSON, bản gọn đạt 3/3, giảm 31,2% thời gian và 74,8% token so với harness cũ. So với dsh đối chứng, token giảm 29% và thời gian chỉ chênh 0,73 giây. [Phạm vi áp dụng](docs/research_harness.md#toi-uu-file) · [Lần đo ban đầu](results/published/state-20261214/REPORT.md)
 
 **[Tự kiểm tra một bài trên dsh Web](docs/QUY-TRINH-TEST.md#kiem-file-web)** · Dùng dữ liệu thử, đối chiếu file rồi mở `results/local/web/index.html` để xem từng bước. Trang này chỉ đọc kết quả, không phát sinh lượt gọi model.
 
@@ -12,7 +12,7 @@ Bộ 20 đề cũ dùng để kiểm tra hồi quy. Lệnh `trial` so sánh hai 
 
 [Giới hạn bước sửa trên 8 đề](results/published/bounded-20261214/REPORT.md) · [Phân tích chi phí](docs/research_harness.md#thu-bounded) · [Kiểm tra bản nháp](results/published/check-20261214/REPORT.md) · [Thử ngưỡng nhắc](results/published/pilot-20261214/README.md)
 
-Giữ `harness-v3` làm mặc định. Trên 8 đề, bản thử `bounded` dùng ít hơn 18,6% token và giảm 14,7% tổng thời gian. Bản thử đúng 6/8 so với 5/8 của v3. Bài hơn điểm đã đúng ngay từ bản nháp. Hai lần nhắc sửa theo lỗi đều không cứu được bài sai.
+CLI giữ `harness-v3` để so sánh lịch sử. Trên Web, chế độ gọn tự chọn cho yêu cầu xử lý file dữ liệu ngắn có nêu rõ làm ngoại tuyến. Các việc khác tiếp tục dùng cấu hình thông thường.
 
 ## Cấu trúc dự án
 
