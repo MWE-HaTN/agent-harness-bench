@@ -140,6 +140,15 @@ test('Ambiguous inputs, discovery and other files preserve the default catalog',
   assert.ok(!masks[0].includes('glob'))
 })
 
+test('Direct mode retains requested content search and hides unsolicited search', async () => {
+  const {agent, claim, masks, hooks} = rig({dailyFocus:'legacy',listedReads:'direct'})
+  claim(request('Offline. Chỉ đọc a.tsv và b.md. So sánh.'))
+  assert.deepEqual(masks,[['read','mcp__agent_tools__run_python']])
+  assert.equal((await hooks['tools/pre-execute']({agent,name:'grep'},async()=>assert.fail())).kind,'deny')
+  claim(request('Offline. Chỉ đọc a.tsv và b.md. Tìm dòng có mã 731.'))
+  assert.deepEqual(masks,[['read','grep','mcp__agent_tools__run_python']])
+})
+
 function recoveredTrace() {
   const events = [{type:'turn/start',data:{turn:1}},
     {type:'user/message',data:request('Tạo result.json offline. Chỉ trả lời FINISHED.')}]

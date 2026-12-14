@@ -120,8 +120,10 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false) 
     if (!tools?.restrict || !tools.getAll) return
     const direct = (mode === 'direct' || mode === 'inline') && namedInputs(message)
     const files = listedReads && scope === 'read' ? readList(message) : undefined
+    const skipSearch = files && listedReads === 'direct' &&
+      !/\b(?:grep|search|pattern|regex|match|filter|find)\b|tìm|lọc|khớp|biểu thức chính quy/iu.test(message.content[0].text)
     const allow = tools.getAll(agent).map(t => t.name).filter(name => scope
-      ? scopedTools[scope].includes(name) && !(files && name === 'glob')
+      ? scopedTools[scope].includes(name) && !(files && name === 'glob') && !(skipSearch && name === 'grep')
       : fileTools.has(name) && !(direct && (name === 'glob' || name === 'grep')))
     if (!scope && (!allow.includes('read') || !allow.includes('write'))) return
     const dispose = tools.restrict({allow})

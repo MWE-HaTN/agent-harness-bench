@@ -20,7 +20,7 @@ POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable":
 PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
 CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
-LIVE_POLICIES = {**POLICIES, "listed": "legacy"}
+LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy"}
 
 
 def rule_versions(*, working=False):
@@ -161,7 +161,8 @@ def repeat_reads(calls):
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
-             "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm], "listedReads": arm == "listed"}
+             "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
+             "listedReads": "direct" if arm == "bounded" else arm == "listed"}
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
@@ -303,14 +304,15 @@ def comparison(folder):
 
 def paired_summary(rows):
     """Compare matching attempts. Keep timeouts for grading and time comparisons."""
-    policy = {r["arm"] for r in rows} == {"scoped", "listed"}
-    arms = ("scoped", "listed") if policy else ("previous", "candidate")
+    labels = {r["arm"] for r in rows}
+    policy = labels in ({"scoped", "listed"}, {"scoped", "bounded"})
+    arms = ("scoped", "bounded" if "bounded" in labels else "listed") if policy else ("previous", "candidate")
     indexed = {}
     hashes = {}
     for row in rows:
         arm = row["arm"]
         if arm not in arms:
-            raise ValueError("Expected rules-ab or listed-ab data")
+            raise ValueError("Expected rules-ab, listed-ab or bounded-ab data")
         if not policy and hashes.setdefault(arm, row["rules_sha256"]) != row["rules_sha256"]:
             raise ValueError("Mixed instruction versions within an arm")
         pair = indexed.setdefault((row["case"], row["round"]), {})
@@ -339,13 +341,13 @@ def paired_summary(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--arm", choices=[*LIVE_POLICIES, "listed-ab", "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
+    parser.add_argument("--arm", choices=[*LIVE_POLICIES, "listed-ab", "bounded-ab", "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "full", "named", "unseen"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
-    parser.add_argument("--paired-report", type=Path, help="Compare matched rules-ab or listed-ab attempts offline")
+    parser.add_argument("--paired-report", type=Path, help="Compare matching rules-ab, listed-ab or bounded-ab attempts offline")
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
@@ -376,6 +378,7 @@ def main():
         versions = rule_versions(working=args.arm == "working-ab")
     arms = list(versions) or {"pair": ["current", "scoped"], "compare": ["current", "stable"],
             "listed-ab": ["scoped", "listed"],
+            "bounded-ab": ["scoped", "bounded"],
             "ab": ["current", "brief"], "local-ab": ["current", "local"]}.get(args.arm, [args.arm])
     for arm in arms:
         e.ARMS[arm] = e.ARMS["harness-host"]

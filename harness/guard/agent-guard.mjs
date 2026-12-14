@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput } from './answer-check.mjs?output-v1'
-import { installFileFocus } from './file-focus.mjs?scope-v4'
+import { installFileFocus } from './file-focus.mjs?scope-v5'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false } }
@@ -44,7 +44,7 @@ export function apply(ctx, config = {}) {
   const focused = config.fileFocus === true
     ? installFileFocus(ctx, config.fileMode ?? 'inline',
       ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus,
-      config.listedReads === true) : undefined
+      config.listedReads === 'direct' ? 'direct' : config.listedReads === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)

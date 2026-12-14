@@ -69,6 +69,11 @@ class DailyBenchTests(unittest.TestCase):
         records("guard4","replay",6)
         records("format","extended",4)
         listed = records("listed","paired",12)
+        all_cases = cohort | set(cases.EXTENDED)
+        self.assertEqual({r["case"] for r in records("listed","full",16)},all_cases)
+        unseen = records("listed","unseen",6)
+        self.assertEqual({r["case"] for r in unseen},set(cases.UNSEEN))
+        self.assertEqual(runner.paired_summary(unseen)["pairs"],3)
         self.assertEqual(runner.paired_summary(listed)["pairs"],6)
         with self.assertRaises(ValueError):
             runner.paired_summary(listed[1:])
