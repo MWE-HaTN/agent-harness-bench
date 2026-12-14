@@ -2,6 +2,8 @@
 
 **Cập nhật 14/12/2026. Quyết định đề xuất là giữ `harness-v3` làm mặc định.** Đầu tư trước vào kiểm tra đầu ra và dành thời gian cho câu trả lời cuối. Chưa có đủ bằng chứng để thêm một agent phản biện vào mọi lượt trên GPU local.
 
+**[Kết quả mới trên model local](#thu-check)** · Bản thử đúng 6/8, v3 đúng 5/8. Tổng thời gian giảm 8,4% và tổng token giảm 28,6%. Điểm chênh nhau ngay từ bản nháp. Không có lượt nào chuyển từ sai thành đúng sau khi được nhắc.
+
 | Phát hiện tác động đến quyết định | Bước nên thử | Cách biết việc đó có ích |
 |---|---|---|
 | Trong 22 lượt, 5 câu cuối sai cấu trúc và 1 lượt hết giờ. | [Kiểm tra trước khi gửi](#kiemtra), cho sửa tối đa một lần khi có lỗi cụ thể. | Đếm số bài cứu được, số bài đúng bị làm hỏng và chi phí của cả hai lần. |
@@ -350,6 +352,34 @@ Bảng này nhóm các nghiên cứu theo quyết định cần đưa ra. Mỗi 
 | 3 | Báo cáo token chưa cache, tỷ lệ cache có trọng số và chi phí theo công đoạn | `metrics.py`, `trial_report.py` | Tổng các phần khớp số đếm, tách lượt thiếu dữ liệu, báo riêng thời gian tới kết quả hợp lệ |
 | 4 | Đo từng thay đổi trước khi đưa skill vào dùng | `skill_tools.py`, bản sao skill trong thư mục thử | So với bản chuẩn theo từng họ bài, ghi lý do giữ hoặc bỏ và chi phí phát triển |
 | 5 | Chỉ thử nhiều phương án trên nhóm lỗi còn lặp lại | Bộ chạy thử riêng dựa trên `trial.py` | So với giải lại bằng harness cũ ở cùng ngân sách, tính luôn chi phí lựa chọn và tổng hợp |
+
+<a id="thu-check"></a>
+### Thử nghiệm ngày 14/12/2026 · Kiểm tra bản nháp trước khi dsh dừng
+
+**Kết quả đáng chú ý nhất là cả 10 lần nhắc đều giữ nguyên điểm.** Khi chấm lại từng bản nháp, v3 đã đúng 5/8 và `contract` đã đúng 6/8. Ở đề duy nhất khác điểm, `deployments-0`, v3 chọn đúng mã nhưng dẫn sai nguồn cả trước và sau nhắc. Bản thử trả lời đúng ngay và bỏ nhắc. Chênh lệch một bài chưa chứng minh lời nhắc theo lỗi cải thiện khả năng giải bài.
+
+[Báo cáo từng cặp](../results/published/check-20261214/REPORT.md) · [Kế hoạch](../results/published/check-20261214/plan.json) · [Số đo từng lượt](../results/published/check-20261214/trial.jsonl) · [Mã chạy thử](https://github.com/MWE-HaTN/agent-harness-bench/commit/53722d21a35530e9be5a45f21d6db9154c569dd7) · [Cách chấm lại bản nháp](../benchmarks/agent/trial_report.py#L67-L128)
+
+| Chỉ số, tính cả lượt sai | v3 | Kiểm tra theo lỗi |
+|---|---:|---:|
+| Đúng tập mã | 6/8 | 6/8 |
+| Đúng cả mã và nguồn | 5/8 | 6/8 |
+| Lượt nhắc, trong đó cứu được bài sai | 8, cứu 0 | 2, cứu 0 |
+| Tổng giây | 407,8 | 373,6 |
+| Trung vị / lâu nhất, giây | 47,8 / 79,6 | 27,2 / 147,2 |
+| Giây trên mỗi bài đúng | 81,6 | 62,3 |
+| Tổng token / token trên mỗi bài đúng | 664.109 / 132.822 | 473.960 / 78.993 |
+| Token đầu vào đã cache / chưa cache | 544.568 / 64.742 | 360.734 / 63.765 |
+| Token đầu ra, gồm suy luận | 54.799 | 49.461 |
+| Riêng token đầu ra sau nhắc | 14.830 | 24.574 |
+
+**Vì sao tổng token giảm nhiều hơn thời gian?** Trong 190.149 token giảm được, 183.834 là đầu vào đã cache, chiếm 96,7% mức giảm. Đầu vào chưa cache chỉ giảm 977 token. Đầu ra giảm 5.338 token, trong khi phần suy luận tăng 1.342. Không thể dùng tỷ lệ giảm tổng token để dự báo trực tiếp mức tăng tốc trên GPU này.
+
+**Hai bài sai chi phối kết quả.** Trên năm cặp cùng đúng, bản thử nhanh hơn cả năm, tiết kiệm 129,7 giây. Hai bài `missing-0` và `conflict-0` lại tốn thêm tổng cộng 118,9 giây. Nhật ký cục bộ cho thấy cả bốn lượt ở hai bài này đều ghi `THIEF` thay cho `THIEU` ở bản nháp và bản cuối. Hai lời nhắc theo lỗi tốn 24.574 token đầu ra, gần một nửa tổng đầu ra của bản thử. Chỉ đếm số lần nhắc sẽ bỏ qua chi phí này.
+
+**Điều kiện đo.** Dùng `qwen4-35b-a3b-orca-abliterated`, dsh `841f76d3c5`, Strata phục vụ API có khóa. Chạy tuần tự sáu đề CSV và hai đề dịch vụ, seed `14122027`, đảo thứ tự nhánh sau mỗi cặp, một lượt mỗi nhánh, tối đa 180 giây kể cả sửa. Cả hai nhánh đều ghi trạng thái bản nháp. Chỉ `contract` quyết định nhắc dựa trên trạng thái này. Không thay đổi 26 tệp trong mã băm suốt phép đo. Proxy có đủ bộ đếm cho 95 yêu cầu, khớp 79 bước chính của dsh. Không có lượt hết giờ hoặc bị loại vì vượt phạm vi. Bộ lọc chặn một thao tác của v3 và hai của bản thử.
+
+**Quyết định.** Giữ chế độ thử riêng. Đây là dữ liệu mới từ các dạng đề đã biết, mỗi nhánh sinh bản nháp riêng và có thể dùng lại cache. Phần giải thích tự do chưa được chấm. Chưa thể kết luận hiệu quả trên đề mù hoặc công việc hằng ngày. Lần tới nên giữ cùng bản nháp, so lời nhắc hiện tại với yêu cầu chỉ sửa dòng cuối có giới hạn token. Đo số bài cứu được, số bài bị làm sai và chi phí sửa. Giữ nguyên bộ chấm và không tự đổi nhãn sai thành nhãn đúng.
 
 ### Quyết định cần đưa ra trong một lượt dsh
 

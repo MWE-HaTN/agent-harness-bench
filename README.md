@@ -4,7 +4,9 @@
 
 Bộ 20 đề cũ dùng để kiểm tra hồi quy. Lệnh `trial` so sánh hai cách tự kiểm tra trên đề mới, đo cả độ đúng, thời gian và token.
 
-[Kết quả thử trên 11 đề mới](results/published/pilot-20261214/README.md) · Giữ cách tự kiểm tra hiện tại làm mặc định.
+[Kiểm tra bản nháp trên 8 đề](results/published/check-20261214/REPORT.md) · [Phân tích vì sao điểm thay đổi](docs/research_harness.md#thu-check) · [Thử ngưỡng nhắc trên 11 đề](results/published/pilot-20261214/README.md)
+
+Giữ `harness-v3` làm mặc định. Trên 8 đề, bản thử đúng 6 so với 5 của v3. Bài hơn điểm đã đúng ngay từ bản nháp. Hai lần nhắc sửa theo lỗi đều không cứu được bài sai.
 
 ## Cấu trúc dự án
 

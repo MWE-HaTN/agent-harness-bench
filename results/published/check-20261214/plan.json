@@ -1,0 +1,83 @@
+{
+  "suite": "check",
+  "candidate": "contract",
+  "seed": 14122027,
+  "plan": [
+    {
+      "family": "release",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "contract"
+      ]
+    },
+    {
+      "family": "missing",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "contract",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "deployments",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "contract"
+      ]
+    },
+    {
+      "family": "route",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "contract",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "conflict",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "contract"
+      ]
+    },
+    {
+      "family": "policy",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "contract",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "noise",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "contract"
+      ]
+    },
+    {
+      "family": "shipping",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "contract",
+        "harness-v3"
+      ]
+    }
+  ],
+  "fingerprint": "03d9dc68306c829fb4fe2e7f7814aa6ce69b458ffa99eb1ebbb516254e417e0f",
+  "timeout": 180,
+  "model": "qwen4-35b-a3b-orca-abliterated",
+  "reps": 1
+}
