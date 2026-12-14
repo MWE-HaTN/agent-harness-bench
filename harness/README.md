@@ -143,6 +143,8 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
 ```
 
 3. Đồng bộ luật bằng `python -X utf8 harness/skill_tools.py deploy` từ gốc repo. Dùng launcher hằng ngày hoặc chỉnh [file mẫu Windows](../configs/run-strata-mau.bat) cho đúng máy. Nếu máy chủ model và proxy đã chạy, mở thư mục dsh và chạy `pnpm dsh web --host 127.0.0.1 --port 3080`.
+
+   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=4` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
 4. Chọn model local trong phiên mới và yêu cầu chạy phép tính vô hại bằng `run_python`. Kiểm tra giao diện có gọi công cụ và xem bản ghi `daily` ở `harness/logs/tool-calls.jsonl`.
 
 ### Chế độ gọn cho dữ liệu ngoại tuyến

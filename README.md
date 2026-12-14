@@ -1,10 +1,15 @@
 # Agent Harness Bench
 
-**[Guard 4 và 16 lượt kiểm tra trực tiếp](results/published/guard4-20261215/REPORT.md)** · Giữ câu xác nhận khi lỗi đọc file mới đã được xử lý. Đạt 11/12 trên CLI và 3/4 trên Web. Thời gian, token và giới hạn được ghi riêng cho từng bộ.
+**[Đo trên Qwen 4](results/published/format-20261215/REPORT.md)** · Thay đổi cách trình bày mặc định, giữ nguyên kiểm chứng và quyền công cụ. Web đạt 4/4, bộ hồi quy đạt 10/12. Báo cáo có dữ liệu từng phiên và đối chứng xen kẽ.
 
-**[Đối chứng luật ngắn trên 34 lượt Qwen 4](results/published/rules-20261215/REPORT.md)** · Bản thử tốt hơn trên đề mới nhưng giảm điểm hồi quy, Web dùng nhiều token hơn. Giữ luật đang triển khai.
+| Đợt đo | Lượt mới | Nội dung |
+|---|---:|---|
+| [Cách trình bày](results/published/format-20261215/REPORT.md) | 38 | Đúng định dạng, sửa file, dạy học và nghiên cứu |
+| [Guard 4](results/published/guard4-20261215/REPORT.md) | 16 | Tránh nhắc viết lại sau khi tạo thành công file mới |
+| [Rút gọn luật](results/published/rules-20261215/REPORT.md) | 34 | Bản thử và bản cũ trên cùng đề, đảo thứ tự giữa các vòng |
+| [Phạm vi công cụ](results/published/daily-20261215/REPORT.md) | 100 | So sánh bảy chính sách, đo lại trên 12 việc và dsh Web |
 
-**[100 lượt đo trên Qwen 4](results/published/daily-20261215/REPORT.md)** · Lượt xác nhận đạt 11/12 nếu tính cả phạm vi, giảm 29,5% thời gian và 47,8% token so với harness trước trên cùng 12 đề. Web đạt 3/4 lượt. Báo cáo giữ cả lỗi và lượt hết giờ.
+Các đợt có đề lặp. Xem [tổng hợp nghiên cứu](docs/research_harness.md#nghien-cuu-hang-ngay) để biết mục tiêu, giới hạn và lý do chọn cấu hình.
 
 **dsh là agent. Strata chỉ phục vụ mô hình qua API có khóa.** Khi đo, dsh gửi yêu cầu kèm khóa qua proxy đến Strata. Luật, công cụ, bộ đề và bộ chấm nằm trong repo này.
 

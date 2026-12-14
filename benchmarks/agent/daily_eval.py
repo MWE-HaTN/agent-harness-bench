@@ -22,11 +22,14 @@ CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 
 
-def rule_versions():
+def rule_versions(*, working=False):
     """Freeze both instructions before the first trial. Only trusted local Git data."""
     versions = {}
     for key, commit in (("previous", PREVIOUS), ("candidate", CANDIDATE)):
-        value = subprocess.check_output(["git", "show", commit + ":harness/SYSTEM.md"], cwd=ROOT)
+        if working and key == "candidate":
+            value = (ROOT / "harness/SYSTEM.md").read_bytes()
+        else:
+            value = subprocess.check_output(["git", "show", commit + ":harness/SYSTEM.md"], cwd=ROOT)
         versions[key] = value.replace(b"\r\n", b"\n")
     if versions["previous"] == versions["candidate"]:
         raise ValueError("Identical instructions. No A/B comparison possible.")
@@ -314,7 +317,8 @@ def paired_summary(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--arm", choices=[*POLICIES, "pair", "compare", "ab", "local-ab", "rules-ab"], default="current")
+    parser.add_argument("--arm", choices=[*POLICIES, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
+                        default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended"], default="all",
                         help="all = historical ten tasks. Run transfer separately.")
     parser.add_argument("--rounds", type=int, default=1)
@@ -345,8 +349,10 @@ def main():
     os.environ.pop("EVAL_USAGE_LOG", None)
     os.environ.update(AGENT_TOOLS_MODE="host", AGENT_ADAPTIVE_CHECK="0")
     import eval_run as e
-    versions = rule_versions() if args.arm == "rules-ab" else {}
-    arms = {"rules-ab": list(RULES_PAIR), "pair": ["current", "scoped"], "compare": ["current", "stable"],
+    versions = {}
+    if args.arm in ("rules-ab", "working-ab"):
+        versions = rule_versions(working=args.arm == "working-ab")
+    arms = list(versions) or {"pair": ["current", "scoped"], "compare": ["current", "stable"],
             "ab": ["current", "brief"], "local-ab": ["current", "local"]}.get(args.arm, [args.arm])
     for arm in arms:
         e.ARMS[arm] = e.ARMS["harness-host"]

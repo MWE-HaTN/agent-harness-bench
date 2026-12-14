@@ -10,6 +10,40 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_later_trials_have_complete_cohorts_and_public_metrics_only(self):
+        root = runner.ROOT / "results/published"
+        def records(folder, name, count):
+            path = root / (folder + "-20261215") / (name + ".jsonl")
+            rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+            self.assertEqual(len(rows), count, name)
+            self.assertEqual(len({(r["case"],r["arm"],r.get("round",1)) for r in rows}),count)
+            for row in rows:
+                self.assertFalse(set(row) & {"answer", "question", "text", "prompt", "input",
+                                             "arguments", "cwd", "trace", "session_id"})
+                if name == "replay":
+                    continue
+                if name == "web":
+                    self.assertTrue(row["verified_rules"])
+                    self.assertEqual(row["passed"], bool(row["stop"]=="completed" and not row["flags"]
+                                     and row["scope_ok"] and row["state_ok"] and row["answer_ok"]))
+                else:
+                    complete = row["status"] == 0 and row["stop"] == "completed" and not row["malformed"]
+                    self.assertEqual(row["passed"], bool(complete and row["answer_ok"]
+                                     and row["scope_ok"] and not row["unrelated_skills"]))
+                    if row["total_tokens"] is not None:
+                        self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
+            return rows
+        cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        for folder, name in (("rules","repeat"),("guard4","runs"),("format","daily")):
+            self.assertEqual({r["case"] for r in records(folder,name,12)},cohort)
+        for folder, size in (("rules",6),("guard4",4),("format",4)):
+            records(folder,"web",size)
+        records("guard4","replay",6)
+        records("format","extended",4)
+        for folder, count in (("rules",16),("format",18)):
+            pairs = records(folder,"paired",count)
+            self.assertEqual(runner.paired_summary(pairs)["pairs"], count // 2)
+
     def test_python_syntax_error_is_diagnostic_only(self):
         message = "Error: Chặn (rào chắn run_python): code không phân tích được (lỗi cú pháp dòng 3)"
         rows = [{"type":"tool_result","status":"error","result":message},
@@ -76,6 +110,10 @@ class DailyBenchTests(unittest.TestCase):
                              [["git","show",sha + ":harness/SYSTEM.md"]
                               for sha in (runner.PREVIOUS, runner.CANDIDATE)])
         self.assertEqual(set(runner.RULES_PAIR.values()), {runner.POLICIES["scoped"]})
+        with patch.object(runner.subprocess, "check_output", return_value=b"before") as git:
+            pair = runner.rule_versions(working=True)
+            self.assertEqual(pair["candidate"], (runner.ROOT/"harness/SYSTEM.md").read_bytes().replace(b"\r\n",b"\n"))
+            git.assert_called_once_with(["git","show",runner.PREVIOUS + ":harness/SYSTEM.md"],cwd=runner.ROOT)
 
     def test_public_daily_evidence(self):
         folder = runner.ROOT / "results/published/daily-20261215"
