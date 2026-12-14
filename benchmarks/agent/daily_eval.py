@@ -86,6 +86,25 @@ def review_snapshot(events):
     return None, None
 
 
+def cache_accounting(events):
+    """Separate cache hits only if the dsh counters reconcile for every generation."""
+    if sum(e.get("type") == "turn/end" for e in events) != 1:
+        return {}
+    usage = [e["data"].get("usage") or {} for e in events if e.get("type") == "assistant/message"]
+    if not usage or len(usage) != sum(e.get("type") == "step/start" for e in events):
+        return {}
+    new = read = total = 0
+    for item in usage:
+        counts = (item.get("inputTokens"), item.get("outputTokens"), item.get("cacheReadTokens", 0),
+                  item.get("cacheWriteTokens", 0), item.get("totalTokens"))
+        if any(type(n) is not int or n < 0 for n in counts) or sum(counts[:4]) != counts[4]:
+            return {}
+        new += counts[0] + counts[3]
+        read += counts[2]
+        total += counts[4]
+    return dict(main_cache_read=read, main_input_excluding_cache_reads=new, main_total=total)
+
+
 def turn_times(events):
     """Timing only. No response text, tool arguments, timestamps or identifiers."""
     starts = [e["time"] for e in events if e.get("type") == "turn/start"]
@@ -120,6 +139,7 @@ def events_summary(path, times=None):
                 events = [json.loads(line) for line in f if line.strip()]
                 if times is not None:
                     times.update(turn_times(events))
+                    times.update(cache_accounting(events))
                 return *review_snapshot(events), errors, syntax_errors
         except (OSError, ValueError, EOFError, zstd.ZstdError, KeyError, TypeError):
             pass

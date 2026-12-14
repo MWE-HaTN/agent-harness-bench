@@ -139,6 +139,7 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
         selfCheckMinTools: 3
         fileFocus: true
         dailyFocus: legacy
+        listedReads: direct
         log: C:/agent-harness-bench/harness/logs/web-guard.jsonl
 ```
 

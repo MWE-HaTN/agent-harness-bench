@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Đo trên Qwen 4](results/published/format-20261215/REPORT.md)** · Thay đổi cách trình bày mặc định, giữ nguyên kiểm chứng và quyền công cụ. Web đạt 4/4, bộ hồi quy đạt 10/12. Báo cáo có dữ liệu từng phiên và đối chứng xen kẽ.
+**[Đo trên Qwen 4](results/published/listed-20261215/REPORT.md)** · Đã bật đọc trực tiếp trên dsh Web cho yêu cầu offline có danh sách tệp rõ ràng. Web đạt 3/3, một lượt hồi quy đạt 16/16. Tổng thời gian và token tăng so với mốc trước. Xem chi tiết từng phiên và các lượt trượt trong báo cáo.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Giới hạn tệp](results/published/listed-20261215/REPORT.md) | 59 | Hai cách giới hạn tìm kiếm, thời gian sau lần gọi cuối và token đọc từ cache |
 | [Cách trình bày](results/published/format-20261215/REPORT.md) | 38 | Đúng định dạng, sửa file, dạy học và nghiên cứu |
 | [Guard 4](results/published/guard4-20261215/REPORT.md) | 16 | Tránh nhắc viết lại sau khi tạo thành công file mới |
 | [Rút gọn luật](results/published/rules-20261215/REPORT.md) | 34 | Bản thử và bản cũ trên cùng đề, đảo thứ tự giữa các vòng |

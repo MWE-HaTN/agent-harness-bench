@@ -10,6 +10,19 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_cache_counts_require_complete_consistent_steps(self):
+        usage = [{"inputTokens": 21, "outputTokens": 2, "totalTokens": 23},
+                 {"inputTokens": 4, "cacheReadTokens": 22, "outputTokens": 9, "totalTokens": 35}]
+        events = [{"type": "step/start"}, {"type": "assistant/message", "data": {"usage": usage[0]}},
+                  {"type": "step/start"}, {"type": "assistant/message", "data": {"usage": usage[1]}},
+                  {"type": "turn/end"}]
+        self.assertEqual(runner.cache_accounting(events),
+                         dict(main_cache_read=22, main_input_excluding_cache_reads=25, main_total=58))
+        self.assertFalse(runner.cache_accounting(events[:-1]))
+        self.assertFalse(runner.cache_accounting(events[1:]))
+        del usage[1]["cacheReadTokens"]
+        self.assertFalse(runner.cache_accounting(events))
+
     def test_named_file_guard_keeps_other_checks_and_rejects_link_targets(self):
         import runpy
         guard = runpy.run_path(str(runner.ROOT / "harness/guard/fs_guard.py"))
@@ -74,6 +87,19 @@ class DailyBenchTests(unittest.TestCase):
         unseen = records("listed","unseen",6)
         self.assertEqual({r["case"] for r in unseen},set(cases.UNSEEN))
         self.assertEqual(runner.paired_summary(unseen)["pairs"],3)
+        direct = records("listed","bounded",16)
+        self.assertEqual({r["case"] for r in direct},all_cases)
+        for row in direct:
+            if "main_total" in row:
+                self.assertEqual(row["main_total"], row["total_tokens"])
+                self.assertEqual(row["main_input_excluding_cache_reads"] + row["main_cache_read"],
+                                 row["input_tokens"])
+        paired = records("listed","bounded-pairs",6)
+        self.assertEqual(runner.paired_summary(paired)["pairs"],3)
+        self.assertEqual({r["case"] for r in paired}, set(cases.UNSEEN))
+        browser = records("listed","web",3)
+        self.assertEqual({r["case"] for r in browser}, set(cases.UNSEEN))
+        self.assertTrue(all(r["listed"] for r in browser))
         self.assertEqual(runner.paired_summary(listed)["pairs"],6)
         with self.assertRaises(ValueError):
             runner.paired_summary(listed[1:])
