@@ -12,7 +12,7 @@ import { appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { inspectDraft, repairMessage, formatRequest } from './answer-check.mjs'
+import { inspectDraft, repairMessage, formatRequest, recoveredOutput } from './answer-check.mjs?output-v1'
 import { installFileFocus } from './file-focus.mjs?scope-v3'
 
 export const name = 'agent-guard'
@@ -62,7 +62,13 @@ export function apply(ctx, config = {}) {
       counts.delete(agent)
       // Optional experiment: postpone the extra review for short, read-only lookups.
       const state = focused?.get(agent)
-      const shortFile = state && state.turn === ev.turn && !state.error
+      let recovered = false
+      if (config.dailyFocus === 'legacy' && state?.turn === ev.turn && state?.error && !state.scope &&
+          !state.denied && !config.contractReview && n >= minTools && n < 7) {
+        try { recovered = recoveredOutput(agent.session.snapshotEvents(), ev.turn) }
+        catch { /* An incomplete trace retains the existing review policy. */ }
+      }
+      const shortFile = state && state.turn === ev.turn && (!state.error || recovered)
       const limit = shortFile ? Math.max(7, minTools)
         : config.adaptiveCheck && !complex.has(agent) ? Math.max(6, minTools) : minTools
       complex.delete(agent)
@@ -74,7 +80,7 @@ export function apply(ctx, config = {}) {
         return
       }
       if (targeted ? issue === 'valid' : n < limit) {
-        note({ triggered: false, n, limit, focused: !!state, draftIssue: issue, targeted, selfCheck: 'bỏ qua' })
+        note({ triggered: false, n, limit, focused: !!state, draftIssue: issue, targeted, recovered, selfCheck: 'bỏ qua' })
         return
       }
       try {
@@ -92,10 +98,12 @@ export function apply(ctx, config = {}) {
     const scope = focused?.get(exec.agent)
     if ((scope?.scope || scope?.readFence) && !scope.permitted.includes(exec.name)) {
       scope.error = true
+      scope.denied = true
       return {kind:'deny', reason:'Công cụ ngoài phạm vi người dùng đã chọn.'}
     }
     // Offline trials use an explicit tool boundary in every arm, including controls.
     if (Array.isArray(config.trialTools) && !config.trialTools.includes(exec.name)) {
+      if (scope) scope.denied = true
       return {kind:'deny', reason:'Công cụ nằm ngoài phạm vi thử nghiệm.'}
     }
     if (exec.agent) counts.set(exec.agent, (counts.get(exec.agent) ?? 0) + 1)
@@ -120,7 +128,7 @@ export function apply(ctx, config = {}) {
     if (exec.agent && (r.error || r.status !== 0 || r.stdout?.trim())) {
       complex.add(exec.agent)
       const state = focused?.get(exec.agent)
-      if (state) state.error = true
+      if (state) { state.error = true; state.denied = true }
     }
     if (r.error || r.status === null) {
       return { kind: 'deny', reason: `Chặn: không chạy được bộ lọc đường dẫn (${r.error?.message ?? 'hết giờ'}); không cho công cụ file chạy khi chưa kiểm được.` }

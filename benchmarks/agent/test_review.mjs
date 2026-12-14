@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../../harness/guard/agent-guard.mjs'
-import { checkAnswer, formatRequest } from '../../harness/guard/answer-check.mjs'
+import { checkAnswer, formatRequest, recoveredOutput } from '../../harness/guard/answer-check.mjs'
 
 const contract = {prefix:'ĐÁP ÁN', empty:'RONG', missing:'THIEU', count:2,
   files:['A.CSV','B.CSV'], sources:{A01:{id:'M100',file:'A.CSV'},
@@ -109,6 +109,75 @@ function rig(config = {}) {
   const pre = messages => hooks['agent/pre-step']({agent,turn:1},async()=>({kind:'enter',messages}))
   return {agent, hooks, claim, pre, reviews, masks}
 }
+
+function recoveredTrace() {
+  const events = [{type:'turn/start',data:{turn:1}},
+    {type:'user/message',data:request('Tạo result.json offline. Chỉ trả lời FINISHED.')}]
+  function record(type, data) { events.push({type,data:{turn:1,...data}}) }
+  function pair(name,callId,path,error) {
+    record('tool/call',{name,callId,arguments:{file_path:path}})
+    record('tool/result',{message:{toolCallId:callId,isError:!!error,content:[{type:'text',text:error || 'ok'}]}})
+  }
+  pair('read','a','in.csv')
+  pair('read','b','result.json','Error: cannot read "result.json": not found')
+  pair('write','c','result.json')
+  record('assistant/message',{message:{content:[{type:'text',text:'FINISHED'}]}})
+  return events
+}
+
+test('A recovered output probe must be in the same turn, match the write and literal user status', () => {
+  const events = recoveredTrace()
+  assert.equal(recoveredOutput(events,1),true)
+  assert.equal(recoveredOutput(events,2),false)
+  for(const change of [
+    e=>e[1].data.source.kind='skill',
+    e=>e[1].data.content[0].text='Đọc result.json offline.',
+    e=>e[3].data.message.isError=true,
+    e=>e[4].data.arguments.file_path='source.json',
+    e=>e[5].data.message.content[0].text='Error: cannot read "result.json": access denied',
+    e=>e[6].data.arguments.file_path='other.json',
+    e=>e[7].data.message.isError=true,
+    e=>e[8].data.message.content[0].text='not done',
+    e=>e.push({type:'turn/end',data:{turn:1}}),
+    e=>e.splice(7,1),
+  ]) {
+    const copy = structuredClone(events)
+    change(copy)
+    assert.equal(recoveredOutput(copy,1),false)
+  }
+})
+
+test('Only a verified recovery suppresses an otherwise triggered review',async()=>{
+  for(const [change,expected] of [[false,0],[true,1]]) {
+    const {agent, claim, hooks, reviews} = rig({dailyFocus:'legacy'})
+    const events = recoveredTrace()
+    agent.session.snapshotEvents = () => events
+    claim(events[1].data)
+    for (const event of events.filter(e=>e.type==='tool/call')) {
+      const {name,arguments:args}=event.data
+      await hooks['tools/pre-execute']({agent,name,arguments:args}, async()=>{})
+    }
+    hooks['tools/result']({agent},{isError:true})
+    if (change) events[7].data.message.isError=true
+    await hooks['agent/turn-stopping']({agent,turn:1})
+    assert.equal(reviews.length,expected)
+  }
+})
+
+test('An explicit denial never becomes a recovered file operation', async () => {
+  const {agent, claim, hooks, reviews} = rig({dailyFocus:'legacy',trialTools:['read']})
+  const events = recoveredTrace()
+  agent.session.snapshotEvents = () => events
+  claim(events[1].data)
+  const blocked = await hooks['tools/pre-execute']({agent,name:'write'},async()=>assert.fail())
+  assert.equal(blocked.kind,'deny')
+  for (let i=0;i<3;i++) {
+    await hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path:'README.md'}},async()=>{})
+  }
+  hooks['tools/result']({agent},{isError:true})
+  await hooks['agent/turn-stopping']({agent,turn:1})
+  assert.equal(reviews.length,1)
+})
 
 test('Only explicit user constraints select narrow scopes', () => {
   assert.equal(taskScope(request('Offline. Chỉ đọc timeline.log và notes.md.'), 'narrow'), 'named')

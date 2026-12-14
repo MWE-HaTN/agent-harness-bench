@@ -10,6 +10,17 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_python_syntax_error_is_diagnostic_only(self):
+        message = "Error: Chặn (rào chắn run_python): code không phân tích được (lỗi cú pháp dòng 3)"
+        rows = [{"type":"tool_result","status":"error","result":message},
+                {"type":"tool_result","status":"completed","result":message},
+                {"type":"tool_result","status":"error","result":"Error: Chặn (rào chắn run_python): permission"},
+                {"type":"text","status":"error","result":message}]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "events.jsonl"
+            path.write_text("".join(json.dumps(r)+"\n" for r in rows))
+            self.assertEqual(runner.events_summary(path), (None,None,2,1))
+
     def test_paired_costs_exclude_both_members_when_one_usage_is_missing(self):
         old = dict(arm="previous", rules_sha256="a", case="task", round=1, calls=[], passed=False,
                    scope_ok=True, steps=2, seconds=180, total_tokens=None, duplicates=0, unrelated_skills=0,

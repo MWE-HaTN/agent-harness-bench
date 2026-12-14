@@ -83,7 +83,7 @@ def review_snapshot(events):
 
 
 def events_summary(path):
-    errors = 0
+    errors = syntax_errors = 0
     for line in path.read_text(encoding="utf8", errors="replace").split("\n"):
         try:
             row = json.loads(line)
@@ -91,14 +91,18 @@ def events_summary(path):
             continue
         if row.get("type") == "tool_result" and row.get("status") != "completed":
             errors += 1
+            if row.get("status") == "error" and re.match(
+                    r"^Error: Chặn \(rào chắn run_python\): code không phân tích được \(lỗi cú pháp dòng \d+\)",
+                    str(row.get("result", ""))):
+                syntax_errors += 1
     sessions = list(path.parent.rglob("session.v4.jsonl.zstd"))
     if len(sessions) == 1:
         try:
             with zstd.open(sessions[0], "rt", encoding="utf8") as f:
-                return *review_snapshot(json.loads(line) for line in f if line.strip()), errors
+                return *review_snapshot(json.loads(line) for line in f if line.strip()), errors, syntax_errors
         except (OSError, ValueError, EOFError, zstd.ZstdError):
             pass
-    return None, None, errors
+    return None, None, errors, syntax_errors
 
 
 def parse_events(e, path):
@@ -148,7 +152,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     m = e.metrics.measure(ev, trace, None, status_text)
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
-    draft, prior, errors = events_summary(events)
+    draft, prior, errors, syntax_errors = events_summary(events)
     calls = ev["calls"]
     names = [c["tool"] for c in calls]
     signature = [(c["tool"], json.dumps(c["input"], sort_keys=True)) for c in calls]
@@ -172,6 +176,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     return dict(case=case, arm=arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
                 malformed=bool(ev.get("malformed")),
                 steps=ev["steps"], review_tokens=review_tokens, result_errors=errors,
+                python_syntax_errors=syntax_errors,
                 calls=[n.removeprefix("mcp__agent_tools__") for n in names],
                 duplicates=len(signature) - len(set(signature)), skill_count=len(skills),
                 unrelated_skills=unrelated,

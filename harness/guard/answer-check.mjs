@@ -27,6 +27,50 @@ export function checkAnswer(text, contract) {
   return 'valid'
 }
 
+// A failed probe of a new destination is recoverable when the same write
+// subsequently succeeds. Never infer that the contents are correct from this.
+export function recoveredOutput(events, turn) {
+  const pending = new Map()
+  const text = msg => msg?.content?.filter(b => b.type === 'text').map(b => b.text).join('')?.trim()
+  let request, missing, written = false, answer
+  const start = events.findLastIndex(e => e.type === 'turn/start')
+  if (start < 0 || events[start].data?.turn !== turn) return false
+  for (const {type, data} of events.slice(start + 1)) {
+    if (type === 'turn/end' || (data?.turn !== undefined && data.turn !== turn)) return false
+    if (type === 'user/message' && data.source?.kind === 'user') {
+      if (request !== undefined || data.content?.length !== 1) return false
+      request = text(data)
+    } else if (type === 'tool/call') {
+      if (!request || written || pending.has(data.callId)) return false
+      const args = typeof data.arguments === 'string' ? JSON.parse(data.arguments) : data.arguments
+      const path = args?.file_path
+      if (data.name === 'write') {
+        if (!missing || path !== missing || pending.size) return false
+      } else if (!['read','glob','grep','mcp__agent_tools__run_python'].includes(data.name)) return false
+      pending.set(data.callId, {name:data.name, path})
+    } else if (type === 'tool/result') {
+      const msg = data.message
+      const call = pending.get(msg?.toolCallId)
+      if (!call || typeof msg.isError !== 'boolean') return false
+      pending.delete(msg.toolCallId)
+      if (msg.isError) {
+        if (missing || call.name !== 'read' || !call.path ||
+            !/^Error: cannot read "[^"\r\n]+": not found$/i.test(text(msg))) return false
+        missing = call.path
+      } else if (call.name === 'write') written = true
+    } else if (written && type === 'assistant/message') {
+      answer = text(data.message)
+    }
+  }
+  if (!written || !answer || pending.size) return false
+  const filename = missing.split(/[\\/]/).pop()
+  if (!request.match(/[\p{L}\d_-]+\.(?:csv|json|tsv)\b/gu)?.includes(filename)) return false
+  // Compare only a literal status explicitly requested by the user. Never
+  // construct an answer or choose between alternative statuses.
+  const literal = request.match(/(?:[Cc]hỉ trả lời|[Rr]eply only)\s+([A-Z][A-Z0-9_-]{0,31})(?: after success)?[.!]?$/u)
+  return literal?.[1] === answer
+}
+
 export function inspectDraft(agent, turn, contract) {
   if (!contract) return undefined
   try {

@@ -1,5 +1,7 @@
 # Agent Harness Bench
 
+**[Guard 4 và 16 lượt kiểm tra trực tiếp](results/published/guard4-20261215/REPORT.md)** · Giữ câu xác nhận khi lỗi đọc file mới đã được xử lý. Đạt 11/12 trên CLI và 3/4 trên Web. Thời gian, token và giới hạn được ghi riêng cho từng bộ.
+
 **[Đối chứng luật ngắn trên 34 lượt Qwen 4](results/published/rules-20261215/REPORT.md)** · Bản thử tốt hơn trên đề mới nhưng giảm điểm hồi quy, Web dùng nhiều token hơn. Giữ luật đang triển khai.
 
 **[100 lượt đo trên Qwen 4](results/published/daily-20261215/REPORT.md)** · Lượt xác nhận đạt 11/12 nếu tính cả phạm vi, giảm 29,5% thời gian và 47,8% token so với harness trước trên cùng 12 đề. Web đạt 3/4 lượt. Báo cáo giữ cả lỗi và lượt hết giờ.
