@@ -2,6 +2,7 @@
 import ast
 import json
 import re
+from pathlib import Path
 
 NAMES = ("refactor", "lesson", "soc", "evidence", "codec")
 CHALLENGE = ("timeline", "audit", "logic")
@@ -10,6 +11,51 @@ EXTENDED = ("rotation", "migration", "workshop", "selection")
 UNSEEN = ("retention", "signals", "replication")
 PROJECTS = ("calibration", "seminar", "settlement")
 FIELD = ("counter", "sampling")
+TRACES = ("latency_review", "token_review")
+
+
+def trace_case(name, prefix=""):
+    """Real measurements from frozen earlier trials, with no user content or solutions."""
+    source = Path(__file__).resolve().parents[2] / "results/published/catalog-20261215"
+    data = {"latency_review": "index.jsonl", "token_review": "catalog.jsonl"}[name]
+    rows = [json.loads(line) for line in (source / data).read_text(encoding="utf8").splitlines()]
+    jobs = {case: f"J{i:02}" for i, case in enumerate(sorted({r["case"] for r in rows}), 1)}
+    pairs = {}
+    for r in rows:
+        key = jobs[r["case"]]
+        arm = "A" if r["arm"] == "bounded" else "B"
+        pairs.setdefault(key, {})[arm] = r
+    if any(set(pair) != {"A", "B"} for pair in pairs.values()) or len(rows) != len(pairs) * 2:
+        raise ValueError("Historical data must be paired")
+    files = {}
+    if name == "latency_review":
+        for arm in ("A", "B"):
+            files[arm + ".tsv"] = "job\tms\n" + "".join(
+                f"{job}\t{round(pair[arm]['seconds']*1000)}\n" for job, pair in sorted(
+                    pairs.items(), reverse=arm == "B"))
+        files["quality.csv"] = "job,A,B\n" + "".join(
+            f"{job},{int(pair['A']['passed'])},{int(pair['B']['passed'])}\n" for job, pair in pairs.items())
+        valid = {k: v for k, v in pairs.items() if all(x["passed"] for x in v.values())}
+        times = {k: round(v["B"]["seconds"]*1000)-round(v["A"]["seconds"]*1000) for k, v in valid.items()}
+        task = ("Đánh giá hồi quy tốc độ. Chỉ xét job mà cả hai nhánh đạt (1). "
+                "Chỉ trả JSON với slower là danh sách mã job B chậm hơn A theo mã tăng dần, "
+                "delta_ms là tổng thời gian B trừ tổng thời gian A trên toàn bộ cặp đạt.")
+        expected = {"slower": sorted(k for k, v in times.items() if v > 0), "delta_ms": sum(times.values())}
+    else:
+        for arm in ("A", "B"):
+            files[arm + ".csv"] = "job,tokens\n" + "".join(
+                f"{job},{pair[arm]['total_tokens']}\n" for job, pair in pairs.items())
+        files["steps.tsv"] = "job\tA\tB\n" + "".join(
+            f"{job}\t{pair['A']['steps']}\t{pair['B']['steps']}\n" for job, pair in sorted(pairs.items()))
+        eligible = {k: v for k, v in pairs.items() if v["B"]["steps"] <= v["A"]["steps"]
+                    and v["B"]["total_tokens"] < v["A"]["total_tokens"]}
+        task = ("Nghiên cứu hiệu quả harness. Chọn job mà B tốn ít token hơn A và không tăng số bước. "
+                "Chỉ trả JSON gồm jobs (mảng mã tăng dần), saved (tổng số token tiết kiệm của các job đã chọn).")
+        expected = {"jobs": sorted(eligible),
+                    "saved": sum(v["A"]["total_tokens"] - v["B"]["total_tokens"] for v in eligible.values())}
+    files = {prefix + k: v for k, v in files.items()}
+    return ("Offline. Chỉ đọc " + ", ".join(files) + ". " + task, files,
+            lambda text, ws: as_json(text) == expected, set(), set())
 
 
 def field_case(name):
@@ -177,6 +223,8 @@ def lesson_ok(text):
 
 
 def build(name):
+    if name in TRACES:
+        return trace_case(name)
     if name in FIELD:
         return field_case(name)
     if name in PROJECTS:

@@ -186,9 +186,9 @@ test('Compact discovery preserves skill names, unknown metadata and invocation i
 test('Parallel reads share one process only within the same scoped turn', async t => {
   const dir = mkdtempSync(join(tmpdir(),'guard-test-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  for(const batchReads of [false,true]) {
-    const log = join(dir,String(batchReads))
-    const {agent,claim,hooks} = rig({dailyFocus:'legacy', listedReads:'direct', batchReads,log})
+  for(const [mode,expected] of [['base',5],['readWorker',1]]) {
+    const log = join(dir,mode)
+    const {agent,claim,hooks} = rig({dailyFocus:'legacy', listedReads:'direct', [mode]:true,log})
     claim(request('Offline. Chỉ đọc README.md và notes.csv.'))
     const call = file_path => hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path}},async()=>'ok')
     const results=await Promise.all(['README.md','AGENTS.md','README.md','notes.csv'].map(call))
@@ -197,14 +197,15 @@ test('Parallel reads share one process only within the same scoped turn', async 
     await hooks['agent/turn-stopping']({agent,turn:1})
     const row=JSON.parse(readFileSync(log,'utf8').trim())
     assert.equal(row.readGuard.checks,5)
-    assert.equal(row.readGuard.processes,batchReads?2:5)
+    assert.equal(row.readGuard.processes,expected)
     assert.ok(row.readGuard.ms>=0)
     assert.equal(row.error,true)
+    hooks['session/event'](agent.session,{type:'turn/end'})
   }
 })
 
-test('Batch does not cache access or grant changed, cancelled or stale requests', async () => {
-  const {agent,claim,hooks}=rig({dailyFocus:'legacy',listedReads:'direct',batchReads:true})
+test('Worker does not cache access or grant changed, cancelled or stale requests', async () => {
+  const {agent,claim,hooks}=rig({dailyFocus:'legacy',listedReads:'direct',readWorker:true})
   claim(request('Offline. Chỉ đọc README.md.'))
   const args={file_path:'README.md'}
   const abort=new AbortController()
@@ -219,24 +220,60 @@ test('Batch does not cache access or grant changed, cancelled or stale requests'
   claim(request('Offline. Chỉ đọc notes.csv.'))
   assert.equal((await old).kind,'deny')
   assert.equal((await call({file_path:'README.md'})).kind,'deny')
+  hooks['session/event'](agent.session,{type:'turn/end'})
 })
 
-test('Batch preserves ask and fails closed for malformed or incomplete replies', async t => {
+test('Worker preserves ask and fails closed for malformed or incomplete replies', async t => {
   const dir=mkdtempSync(join(tmpdir(),'guard-protocol-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const run=async options=>{
-    const {agent,claim,hooks}=rig({dailyFocus:'legacy',batchReads:true,outside:'ask',...options})
+    const {agent,claim,hooks}=rig({dailyFocus:'legacy',outside:'ask',...options})
     claim(request('Chỉ đọc logs.csv offline.'))
     return Promise.all(['../outside.csv','README.md'].map(file_path=>
       hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path}},async()=>'ok')))
   }
   assert.deepEqual((await run({})).map(r=>r.kind??r),['ask','ok'])
+  assert.deepEqual((await run({readWorker:true})).map(r=>r.kind??r),['ask','ok'])
+  assert.deepEqual((await run({readWorker:true,python:join(dir,'absent.exe')})).map(r=>r.kind),['deny','deny'])
   const script=join(dir,'reply.py')
   for(const reply of ['bad','[]','[{"index":0,"kind":"allow","reason":null}]',
     '[{"index":1,"kind":"allow","reason":null},{"index":0,"kind":"allow","reason":null}]']){
     writeFileSync(script,"print("+JSON.stringify(reply)+")\n")
-    assert.deepEqual((await run({script})).map(r=>r.kind),['deny','deny'])
+    assert.deepEqual((await run({script,readWorker:true})).map(r=>r.kind),['deny','deny'])
   }
+})
+
+test('Calculation becomes available only after a successful read in the active listed turn', async () => {
+  const {agent,claim,hooks,masks} = rig({dailyFocus:'legacy',listedReads:'direct',readFirst:true})
+  const user=request('Offline. Chỉ đọc README.md và amounts.csv.')
+  const calc='mcp__agent_tools__run_python'
+  const check=exec=>hooks['tools/pre-execute'](exec,async()=>true)
+  const read=()=>({agent,token:{},name:'read',arguments:{file_path:'README.md'}})
+  const allowsCalculation=()=>masks.every(mask=>mask.includes(calc))
+  claim(user)
+  assert.equal(allowsCalculation(),false)
+  assert.equal((await check({agent,name:calc,arguments:{code:'print(1)'}})).kind,'deny')
+  const old=read()
+  assert.equal(await check(old),true)
+  claim(user)
+  hooks['tools/result'](old,{isError:false})
+  assert.equal(allowsCalculation(),false)
+  const failed=read()
+  assert.equal(await check(failed),true)
+  hooks['tools/result'](failed,{isError:true})
+  assert.equal(allowsCalculation(),false)
+  const good=read()
+  assert.equal(await check(good),true)
+  hooks['tools/result']({...good},{isError:false})
+  assert.equal(allowsCalculation(),true)
+  assert.equal(await check({agent,name:calc,arguments:{code:'print(1)'}}),true)
+  assert.ok(!masks[0].includes('write'))
+  hooks['session/event'](agent.session,{type:'turn/end'})
+  assert.deepEqual(masks,[])
+  claim(request('Phân tích tĩnh code.py, không chạy mã.'))
+  assert.equal(allowsCalculation(),true)
+  claim(request('Offline. Chỉ đọc *.csv.'))
+  assert.equal(allowsCalculation(),true)
 })
 
 function recoveredTrace() {

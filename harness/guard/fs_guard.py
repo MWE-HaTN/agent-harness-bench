@@ -175,20 +175,20 @@ def evaluate(payload):
 
 
 def main():
+    if sys.argv[1:] == ["--read-stream"]:
+        for line in sys.stdin.buffer:
+            packet = json.loads(line)
+            item = packet["payload"]
+            if item.get("tool_name") != "read" or not isinstance(packet["id"], str):
+                return 2
+            decision, reason = evaluate(item)
+            print(json.dumps({"id": packet["id"], "kind": "allow" if decision is None else decision,
+                              "reason": reason}), flush=True)
+        return 0
     try:
         payload = json.load(sys.stdin.buffer)
     except (ValueError, UnicodeError):
         return 2
-    if sys.argv[1:] == ["--read-batch"]:
-        if (not isinstance(payload, list) or not 1 <= len(payload) <= 32
-                or any(not isinstance(p, dict) or p.get("tool_name") != "read" for p in payload)):
-            return 2
-        replies = []
-        for index, item in enumerate(payload):
-            decision, reason = evaluate(item)
-            replies.append({"index": index, "kind": "allow" if decision is None else decision, "reason": reason})
-        print(json.dumps(replies))
-        return 0
     if not isinstance(payload, dict):
         return 2
     decision, reason = evaluate(payload)

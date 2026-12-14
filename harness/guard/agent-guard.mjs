@@ -13,7 +13,8 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput } from './answer-check.mjs?output-v1'
-import { installFileFocus } from './file-focus.mjs?scope-v7'
+import { installFileFocus } from './file-focus.mjs?scope-v8'
+import { readWorker } from './read-worker.mjs'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false } }
@@ -40,41 +41,12 @@ async function makeUserMessage(dshDir) {
   return (text) => Object.freeze({ id: randomUUID(), role: 'user', content: [{ type: 'text', text }], source: { kind: 'agent-guard' } })
 }
 
-// A batch lasts one event-loop tick and belongs to one focused turn. Only the
-// interpreter startup is shared. Never cache a decision, even for the same file.
-function queueRead(state, payload, run) {
-  return new Promise(resolve => {
-    let batch = state.pendingReads
-    if (!batch || batch.length >= 32) {
-      batch = state.pendingReads = []
-      setImmediate(() => {
-        if (state.pendingReads === batch) delete state.pendingReads
-        let replies
-        try {
-          const result = run('[' + batch.map(r => r.payload).join(',') + ']', true)
-          if (result.status === 0 && !result.error) {
-            const parsed = JSON.parse(result.stdout)
-            if (Array.isArray(parsed) && parsed.length === batch.length &&
-                parsed.every((r, i) => r?.index === i && (r.kind === 'allow' && r.reason === null ||
-                  ['deny', 'ask'].includes(r.kind) && typeof r.reason === 'string' && r.reason.trim()))) {
-              replies = parsed
-            }
-          }
-        } catch { /* No partial authorizations on a protocol failure. */ }
-        batch.forEach((item, i) => item.resolve(replies?.[i] ??
-          {kind:'deny', reason:'Không xác minh được quyền đọc của nhóm tệp.'}))
-      })
-    }
-    batch.push({payload, resolve})
-  })
-}
-
 export function apply(ctx, config = {}) {
   const focused = config.fileFocus === true
     ? installFileFocus(ctx, config.fileMode ?? 'inline',
       ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus,
       config.listedReads === 'direct' ? 'direct' : config.listedReads === true,
-      config.compactCatalog) : undefined
+      config.compactCatalog, config.readFirst === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -108,7 +80,8 @@ export function apply(ctx, config = {}) {
       // response on scoped turns unless the public format checker found a defect.
       if (state?.scope && state.turn === ev.turn && !targeted) {
         note({triggered:false, n, limit, focused:true, scope:state.scope, listed:!!state.files,
-          catalogSaved:state.catalogSaved, readGuard:state.readGuard, error:state.error})
+          catalogSaved:state.catalogSaved, readGuard:state.readGuard,
+          readFirst:state.readFirst, opened:state.readFirst && !state.hold, error:state.error})
         return
       }
       if (targeted ? issue === 'valid' : n < limit) {
@@ -128,7 +101,8 @@ export function apply(ctx, config = {}) {
   }
   ctx.on('tools/pre-execute', async (exec, next) => {
     const scope = focused?.get(exec.agent)
-    if ((scope?.scope || scope?.readFence) && !scope.permitted.includes(exec.name)) {
+    if ((scope?.scope || scope?.readFence) && (!scope.permitted.includes(exec.name) ||
+        (scope.hold && exec.name === 'mcp__agent_tools__run_python'))) {
       scope.error = true
       scope.denied = true
       return {kind:'deny', reason:'Công cụ ngoài phạm vi người dùng đã chọn.'}
@@ -145,9 +119,9 @@ export function apply(ctx, config = {}) {
     function checkInput() {
       const cwd = exec.agent && ctx.workingDirectory ? ctx.workingDirectory.get(exec.agent.session) : undefined
       return JSON.stringify({
-      session_id: exec.agent?.session?.header?.id ?? '', hook_event_name: 'PreToolUse',
-      tool_name: exec.name, tool_input: exec.arguments ?? {}, cwd: cwd ?? process.cwd(),
-      listed_files: scope?.files,
+        session_id: exec.agent?.session?.header?.id ?? '', hook_event_name: 'PreToolUse',
+        tool_name: exec.name, tool_input: exec.arguments ?? {}, cwd: cwd ?? process.cwd(),
+        listed_files: scope?.files,
       })
     }
     let payload
@@ -164,19 +138,16 @@ export function apply(ctx, config = {}) {
       scope.readGuard ??= {checks:0, processes:0, ms:0}
       scope.readGuard.checks++
     }
-    function run(input, batch = false) {
-      const start = performance.now()
-      const args = ['-X', 'utf8', script]
-      if (batch) args.push('--read-batch')
-      const result = spawnSync(python, args, {input, encoding:'utf8', env, timeout:15000, windowsHide:true})
-      if (measure) {
-        scope.readGuard.processes++
-        scope.readGuard.ms += Math.round(performance.now() - start)
+    if (scope?.hold && ['read','grep'].includes(exec.name)) scope.reads.add(exec.token ?? exec)
+    if (measure && config.readWorker === true) {
+      let verdict
+      try {
+        scope.worker ??= readWorker(scope, python, script, env)
+        verdict = await scope.worker.check(payload)
+      } catch {
+        scope.worker?.close()
+        verdict = {kind:'deny',reason:'Không khởi động được bộ lọc đọc tệp.'}
       }
-      return result
-    }
-    if (measure && config.batchReads === true) {
-      const verdict = await queueRead(scope, payload, run)
       if (focused.get(exec.agent) !== scope || exec.signal?.aborted) {
         return {kind:'deny', reason:'Lượt đọc không còn hiệu lực.'}
       }
@@ -188,7 +159,12 @@ export function apply(ctx, config = {}) {
       scope.error = scope.denied = true
       return {kind:verdict.kind, reason:verdict.reason}
     }
-    const r = run(payload)
+    const start = performance.now()
+    const r = spawnSync(python, ['-X', 'utf8', script], {input:payload, encoding:'utf8', env, timeout:15000, windowsHide:true})
+    if (measure) {
+      scope.readGuard.processes++
+      scope.readGuard.ms += Math.round(performance.now() - start)
+    }
     if (exec.agent && (r.error || r.status !== 0 || r.stdout?.trim())) {
       complex.add(exec.agent)
       const state = focused?.get(exec.agent)

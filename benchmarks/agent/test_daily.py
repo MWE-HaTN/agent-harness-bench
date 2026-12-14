@@ -10,6 +10,17 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_read_accounting_keeps_missing_data_and_early_calls_visible(self):
+        info = runner.read_summary([{"calls":["run_python"]*3}, {"calls":["read","read","run_python"],
+            "read_guard":{"checks":2,"processes":1,"ms":56}}, {"calls":["grep","run_python","read"]}])
+        self.assertEqual(info["read_calls"], 3)
+        self.assertEqual(info["observed_checks"], 2)
+        self.assertEqual(info["observed_processes"], 1)
+        self.assertEqual(info["sessions_observed"], 1)
+        self.assertEqual(info["python_before_read_or_grep"], 3)
+        self.assertEqual(info["sessions_python_before_read_or_grep"], 1)
+        self.assertIsNone(runner.read_summary([{"calls":["read"]}])["observed_ms"])
+
     def test_trial_reasoning_selects_explicit_wire_and_preserves_base_profile(self):
         from state_eval import request_no_reasoning
         base = (Path(__file__).parent / "overlay-base.yml").read_text(encoding="utf8")
@@ -105,6 +116,18 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        batch = records("reads", "batch", 12)
+        self.assertEqual(runner.paired_summary(batch)["pairs"], 6)
+        self.assertEqual(runner.paired_summary(records("reads","worker-pairs",6))["pairs"], 3)
+        measurements = [json.loads(line) for line in (root / "reads-20261215/costs.jsonl").read_text().splitlines()]
+        self.assertEqual(len(measurements), 36)
+        self.assertEqual({(r["round"], r["arm"], r["count"]) for r in measurements},
+                         {(n,arm,k) for n in range(1,7) for arm in ("worker","bounded") for k in (1,5,8)})
+        for row in measurements:
+            self.assertEqual(set(row), {"round","arm","count","ms","processes"})
+            self.assertGreater(row["ms"], 0)
+            self.assertLessEqual(row["processes"], row["count"])
+            self.assertGreater(row["processes"], 0)
         discovery = records("catalog", "catalog", 10) + records("catalog", "projects", 6)
         plain = records("catalog", "plain", 16)
         self.assertEqual({r["case"] for r in plain}, cohort | set(cases.EXTENDED))
@@ -413,7 +436,7 @@ class DailyBenchTests(unittest.TestCase):
 
     def test_only_task_inputs_are_created(self):
         for name in (cases.NAMES + cases.CHALLENGE + cases.TRANSFER + cases.EXTENDED +
-                     cases.UNSEEN + cases.PROJECTS + cases.FIELD):
+                     cases.UNSEEN + cases.PROJECTS + cases.FIELD + cases.TRACES):
             with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
                 ws = Path(tmp)
                 spec = runner.daily(name)
@@ -421,6 +444,21 @@ class DailyBenchTests(unittest.TestCase):
                 self.assertEqual(set(files), set(cases.build(name)[1]))
                 self.assertFalse(spec["grade"]("", {}, ws))
                 self.assertNotIn("mcp__agent_tools__sample_add",spec["tools"])
+
+    def test_real_trace_projections_share_only_measured_fields(self):
+        answers = {"latency_review":{"slower":["J01","J05","J06"],"delta_ms":9490},
+                   "token_review":{"jobs":["J01","J03","J04","J05"],"saved":48361}}
+        for name in cases.TRACES:
+            for prefix in ("", "bench-42-"):
+                question, files, grade, writes, skills = cases.trace_case(name, prefix)
+                self.assertEqual(len(files), 3)
+                self.assertFalse(writes or skills)
+                for path, text in files.items():
+                    self.assertTrue(path.startswith(prefix) and path in question)
+                    for line in text.splitlines()[1:]:
+                        self.assertRegex(line, r"^J[0-9]{2}(?:[,\t][0-9]+){1,2}$")
+                self.assertTrue(grade(json.dumps(answers[name]), None))
+                self.assertFalse(grade(json.dumps({**answers[name], "other":1}), None))
 
     def test_shared_workspace_uses_unique_inputs_and_same_grades(self):
         expected = {"signals": '["r3","r4"]', "retention": '["A1","A3"]',

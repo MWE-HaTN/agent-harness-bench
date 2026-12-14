@@ -125,7 +125,7 @@ function compactCatalog(messages, state) {
   })
 }
 
-export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false) {
+export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -133,6 +133,8 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (state) {
       active.delete(agent)
       owners.delete(agent.session)
+      state.worker?.close()
+      state.hold?.()
       state.dispose()
     }
   }
@@ -157,7 +159,14 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     // can execute, without changing the tool catalog of the measured policy.
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
-    active.set(agent, {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, catalogSaved:0})
+    const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, catalogSaved:0}
+    const compute = 'mcp__agent_tools__run_python'
+    if (readFirst && files && allow.includes('read') && allow.includes(compute)) {
+      state.readFirst = true
+      state.reads = new Set()
+      state.hold = tools.restrict({allow:allow.filter(t => t !== compute)})
+    }
+    active.set(agent, state)
     owners.set(agent.session, agent)
   })
   // Only defer the catalog. Preserve instructions and explicit skill invocations.
@@ -189,6 +198,12 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
   ctx.on('tools/result', (exec, result) => {
     const state = active.get(exec.agent)
     if (state && result.isError) state.error = true
+    // A completion from a previous turn must not lift the current restriction.
+    if (state?.hold && state.reads.delete(exec.token ?? exec) && !result.isError && !exec.signal?.aborted) {
+      state.hold()
+      delete state.hold
+      state.reads.clear()
+    }
   })
   ctx.on('session/event', (session, event) => {
     if (event.type === 'turn/end') release(owners.get(session))

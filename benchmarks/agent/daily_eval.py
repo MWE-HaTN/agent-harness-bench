@@ -21,10 +21,11 @@ PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
 CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
-                 "plain": "legacy", "index": "legacy", "batch": "legacy"}
+                 "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
-               "index-ab": ["bounded", "index"], "batch-ab": ["bounded", "batch"]}
+               "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
+               "staged-ab": ["worker", "staged"]}
 
 
 def rule_versions(*, working=False):
@@ -214,8 +215,8 @@ def repeat_reads(calls):
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
-             "listedReads": "direct" if arm in ("bounded", "compact", "plain", "index", "batch") else arm == "listed",
-             "batchReads": arm == "batch",
+             "listedReads": "direct" if arm in ("bounded", "compact", "plain", "index", "worker", "staged") else arm == "listed",
+             "readWorker": arm in ("worker", "staged"), "readFirst": arm == "staged",
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
     def setup(ws):
         if rules is not None:
@@ -252,6 +253,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
                               "cached_tokens", "blocked", "tool_errors", "reviews")}
     return dict(case=case, arm=arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
                 read_guard=next((r["readGuard"] for r in audit if r.get("readGuard")), None),
+                read_first=any(r.get("readFirst") for r in audit), opened=any(r.get("opened") for r in audit),
                 catalog_chars_saved=max((r.get("catalogSaved", 0) for r in audit), default=0) if route else None,
                 listed=any(r.get("listed") for r in audit), **times,
                 malformed=bool(ev.get("malformed")),
@@ -286,6 +288,28 @@ def generation_summary(group):
                 max_recorded_output_tokens=max((s["output"] for s in steps), default=None))
 
 
+def read_summary(group):
+    """Count actual guard checks separately from requested reads and model calls."""
+    reads = early = early_sessions = 0
+    logs = []
+    for row in group:
+        calls = row["calls"]
+        reads += calls.count("read")
+        # Tool call order alone cannot prove the first read succeeded or that
+        # two calls belong to separate steps. Keep this a diagnostic only.
+        stop = next((i for i, name in enumerate(calls) if name in ("read", "grep")), len(calls))
+        before = calls[:stop].count("run_python")
+        early += before
+        early_sessions += before > 0
+        if row.get("read_guard"):
+            logs.append(row["read_guard"])
+    return dict(read_calls=reads, observed_checks=sum(g["checks"] for g in logs) if logs else None,
+                observed_processes=sum(g["processes"] for g in logs) if logs else None,
+                observed_ms=sum(g["ms"] for g in logs) if logs else None,
+                sessions_observed=len(logs), python_before_read_or_grep=early,
+                sessions_python_before_read_or_grep=early_sessions)
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -296,6 +320,7 @@ def summarize(rows):
         total = sum(tokens) if None not in tokens else None
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
                            generations=generation_summary(group),
+                           reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
                            seconds=round(sum(r["seconds"] for r in group), 2),
@@ -326,7 +351,7 @@ def progress(run_id):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED
-        if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
+        if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
         with path.open(encoding="utf8", errors="replace") as stream:
@@ -394,7 +419,7 @@ def comparison(folder):
 def paired_summary(rows):
     """Compare matching attempts. Keep timeouts for grading and time comparisons."""
     labels = {r["arm"] for r in rows}
-    policy = next((pair for pair in EXPERIMENTS.values() if labels == set(pair)), None)
+    policy = next((pair for pair in [*EXPERIMENTS.values(), ["bounded", "batch"]] if labels == set(pair)), None)
     arms = policy or ("previous", "candidate")
     indexed = {}
     hashes = {}
@@ -438,7 +463,7 @@ def main():
     parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
-                        "full", "named", "unseen", "catalog", "projects", "static-check"], default="all",
+                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -488,6 +513,7 @@ def main():
                  "full": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED,
                  "named": ("soc", "evidence", "ledger", "rotation", "selection", "audit"),
                  "unseen": daily_cases.UNSEEN,
+                 "workflow": daily_cases.UNSEEN + daily_cases.TRACES,
                  "catalog": ("refactor", "codec", "migration") + ARCHIVE,
                  "projects": daily_cases.PROJECTS,
                  "static-check": ("codec",) + ARCHIVE[::-1] + ("calibration", "seminar") + daily_cases.FIELD,
