@@ -169,15 +169,33 @@ Trong phép đo này, **dsh là agent**. Strata chỉ phục vụ mô hình qua 
 
 | Tùy chọn | Số đề mỗi nhánh | Mục đích |
 |---|---:|---|
+| `--suite check` | 8 | So ngưỡng mặc định với kiểm tra cấu trúc và tham chiếu, gồm 6 đề CSV và 2 đề về triển khai dịch vụ |
 | `--suite pilot` | 9 | Thử nhanh 6 dạng thông thường và 3 dạng có dữ kiện thiếu, mâu thuẫn hoặc nhiễu |
 | `--suite dev` | 30 | 6 dạng bài, mỗi dạng 5 biến thể |
 | `--suite robust` | 15 | 3 dạng dữ liệu bất thường, mỗi dạng 5 biến thể |
 | `--suite holdout` | 30 | 6 dạng khác để dành đo sau khi đóng băng, dùng seed mới |
 | `--suite workflows` | 10 | Tình huống mô phỏng từ nhật ký, cấu hình, mã nguồn ngắn, chứng từ và thông báo đa ngôn ngữ |
 
-Ngoài `workflows`, mỗi đề ghép ba tệp CSV theo mã và trích dẫn dòng làm bằng chứng. Đề được tạo bằng chương trình. Các biến thể chung dạng không phải những quan sát độc lập. Bộ để dành vẫn dùng chung trình tạo và cùng tác giả. Muốn kiểm tra mù độc lập cần nguồn đề khác. Không dùng kết quả của bộ để dành để sửa luật rồi báo lại điểm trên cùng bộ.
+Ngoài `workflows` và hai đề dịch vụ của `check`, mỗi đề ghép ba tệp CSV theo mã và trích dẫn dòng làm bằng chứng. Đề được tạo bằng chương trình. Các biến thể chung dạng không phải những quan sát độc lập. Bộ để dành vẫn dùng chung trình tạo và cùng tác giả. Muốn kiểm tra mù độc lập cần nguồn đề khác. Không dùng kết quả của bộ để dành để sửa luật rồi báo lại điểm trên cùng bộ.
 
 Mặc định mỗi nhánh làm mỗi đề đúng một lần. Chỉ định `--limit 2` để thử hai đề, `--seed 14122026` để tái lập **đầu vào**, hoặc `--reps 3` để đo độ ổn định trên cả ba lần. Seed không cố định cách model sinh câu trả lời. Trình chạy đảo thứ tự hai nhánh sau mỗi cặp. Tệp `plan.json` lưu mã kiểm tra của bộ đo trước khi chạy. Các lượt hỏng vẫn được ghi lại.
+
+### Kiểm tra trước khi dsh dừng
+
+Chạy `python -X utf8 run_bench.py trial --suite check --seed 14122027` sau khi bật proxy. Bỏ `--seed` để sinh dữ liệu khác. Hai nhánh nhận cùng đầu vào. Cả hai đều ghi mã lỗi của bản nháp vào nhật ký.
+
+- **harness-v3** nhắc kiểm lại một lần khi đã gọi ít nhất ba công cụ, kể cả khi dòng cuối hợp lệ.
+- **contract** chỉ nhắc sửa một lần nếu phát hiện sai cấu trúc, mã lạ, nguồn lặp, sai số nguồn hoặc tham chiếu không thuộc mã được nêu. Khi không đọc được bản nháp, dsh dùng ngưỡng của v3.
+- [Bảng tham chiếu](../benchmarks/agent/trial.py) lấy từ mã, tên tệp và định danh dòng trong dữ liệu đầu vào. [Bộ kiểm tra](../harness/guard/answer-check.mjs) không nhận đáp án hoặc điều kiện chọn mã. Một dòng hợp lệ vẫn có thể chọn nhầm mã, thiếu mã hoặc kết luận sai rằng danh sách rỗng.
+- Các bộ khác so ngưỡng mặc định với `adaptive`. Cấu hình dùng hằng ngày không tự bật `contract`.
+
+Báo cáo mặc định lưu trạng thái cấu trúc trước và sau nhắc. Để chấm lại nội dung bản nháp của một phiên `check` đã hoàn tất, dùng đường dẫn in sau chữ `Workspace` lúc bắt đầu và thư mục chứa `plan.json` của đúng phiên đó.
+
+```powershell
+python -X utf8 benchmarks/agent/trial_report.py "<thư mục check>" --usage "<thư mục model>/usage.jsonl" --workspace "<workspace dsh của phiên>"
+```
+
+Lệnh chỉ chạy bộ chấm cục bộ. Nó bỏ qua bước có gọi công cụ, đối chiếu văn bản bước cuối với kết quả dsh và chỉ ghi điểm khi tách được chính xác số bản nháp. Giữ nhật ký dsh và cấu hình phiên trên máy.
 
 ### Cách đọc số liệu
 

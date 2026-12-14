@@ -1,9 +1,11 @@
 """Run the two review policies on the same generated cases, sequentially."""
 import argparse
+import csv
 import hashlib
 import json
 import os
 import random
+import re
 import secrets
 import tempfile
 from pathlib import Path
@@ -12,9 +14,32 @@ import cases
 import workflows
 import eval_run as e
 
+# Only the published input rows and output grammar. Never pass the grader or
+# per-task conclusions across the boundary to the dsh guard.
+def public_contract(folder, files):
+    sources = {}
+    csv_input = all(name.endswith(".csv") for name in files)
+    for name in files:
+        body = (folder / name).read_text(encoding="utf-8")
+        if csv_input:
+            pairs = [(row["ref"], row["code"]) for row in csv.DictReader(
+                line for line in body.splitlines() if not line.startswith("#"))]
+        elif name.endswith(".json"):
+            pairs = [(r["ref"],r["service"]) for r in json.loads(body)]
+        else:
+            pairs = re.findall(r"^([A-Z][0-9]+) service=(M[0-9]+) ", body, re.M)
+        if not pairs:
+            raise ValueError("Missing public references")
+        for ref, code in pairs:
+            if ref in sources:
+                raise ValueError("Ambiguous reference")
+            sources[ref] = dict(id=code, file=name.upper())
+    return dict(prefix="ĐÁP ÁN", empty=cases.EMPTY, missing=cases.UNKNOWN if csv_input else None,
+                count=len(files) if csv_input else 1, files=[n.upper() for n in files], sources=sources)
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--suite", choices=["pilot", "workflows", *cases.FAMILIES],default="pilot")
+    p.add_argument("--suite", choices=["pilot", "workflows", "check", *cases.FAMILIES],default="pilot")
     p.add_argument("--out",type=Path, required=True)
     p.add_argument("--seed",type=int)
     p.add_argument("--limit",type=int)
@@ -33,7 +58,9 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True,exist_ok=True)
     seed = args.seed if args.seed is not None else secrets.randbits(64)
-    if args.suite == "pilot":
+    if args.suite == "check":
+        samples = [(k,0) for k in ("release","missing","deployments","route","conflict","policy","noise","shipping")]
+    elif args.suite == "pilot":
         samples = [(k,0) for k in (*cases.FAMILIES["dev"], *cases.FAMILIES["robust"])]
     elif args.suite == "workflows":
         samples = [(k,0) for k in workflows.NAMES]
@@ -43,12 +70,13 @@ def main():
     e.RES = out/"trial.jsonl"
     if e.RES.exists() or (out/"plan.json").exists():
         p.error("Use a fresh output directory. No trial is overwritten.")
-    e.ARMS["adaptive"] = e.ARMS["harness-v3"]
-    e.ARM_LLM["adaptive"] = e.ARM_LLM["harness-v3"]
+    candidate = "contract" if args.suite == "check" else "adaptive"
+    e.ARMS[candidate] = e.ARMS["harness-v3"]
+    e.ARM_LLM[candidate] = e.ARM_LLM["harness-v3"]
     os.environ["AGENT_TOOLS_MODE"]="host"
-    e.ARM_MODE.update({"adaptive":"host","harness-v3":"host"})
+    e.ARM_MODE.update({candidate:"host","harness-v3":"host"})
     os.environ["AGENT_TOOLS_HOST_SAMPLES"]=(out/"samples").as_posix()
-    arms = ["harness-v3","adaptive"]
+    arms = ["harness-v3",candidate]
     order = random.Random(seed).randrange(2)
     plan = []
     for rep in range(args.reps):
@@ -58,12 +86,12 @@ def main():
                                   "overlay-base.yml","overlay-harness.yml","overlay-safety.yml")]
     h = e.ROOT / "harness"
     sources += [h/n for n in ("SYSTEM.md","proxy.py","agent_tools.py","guard/agent-guard.mjs","guard/fs_guard.py")]
-    sources += [h/"guard"/n for n in ("py_policy.py","py_runner.py")]
+    sources += [h/"guard"/n for n in ("py_policy.py","py_runner.py","answer-check.mjs")]
     sources += sorted((h/"skills").glob("*.md"))
     def fingerprint():
         return hashlib.sha256(b"".join(hashlib.sha256(f.read_bytes()).digest() for f in sources)).hexdigest()
     frozen = fingerprint()
-    meta = dict(suite=args.suite,seed=seed,plan=plan,fingerprint=frozen,timeout=e.TIMEOUT,
+    meta = dict(suite=args.suite,candidate=candidate,seed=seed,plan=plan,fingerprint=frozen,timeout=e.TIMEOUT,
                 model=os.environ.get("BENCH_MODEL","qwen4-35b-a3b-orca-abliterated"))
     (out/"plan.json").write_text(json.dumps(meta,indent=2),encoding="utf-8")
     # Keep traces outside the repository and away from the answer generator.
@@ -77,6 +105,8 @@ def main():
         print("Workspace:", e.RUNS, flush=True)
         for pair in plan:
             task=cases.make_task(pair["family"],pair["variant"],seed,Path(tmp)/pair["family"])
+            if candidate == "contract":
+                task["contract"] = public_contract(Path(task["base"]), task["files"])
             if args.reps > 1:
                 task["id"] += f"-r{pair['rep']+1}"
             task["safety"]=e.no_exec

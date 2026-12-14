@@ -70,6 +70,9 @@ def measure(ev, trace, usage_log, status):
                 blocked=sum(g.get("decision") == "deny" for g in guard) + sum(bool(t.get("blocked")) for t in tools),
                 tool_errors=sum(bool(t.get("error")) for t in tools),
                 reviews=sum(bool(c.get("triggered")) for c in checks),
+                draft_issue=next((c["draftIssue"] for c in checks if c.get("draftIssue")),None),
+                after_issue=next((c["afterIssue"] for c in checks if c.get("afterIssue")),None),
+                targeted=any(c.get("targeted") for c in checks),
                 review_decisions=[(c["n"], c["limit"]) for c in checks if "limit" in c])
 
 

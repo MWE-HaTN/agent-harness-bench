@@ -1,6 +1,7 @@
 """Offline tests. No dsh, model, HTTP server or sample execution required."""
 import importlib.util
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -63,6 +64,38 @@ class Counters(unittest.TestCase):
 
 
 class Grading(unittest.TestCase):
+    def test_public_contract_excludes_business_values(self):
+        # Isolate the indexer from the full evaluation runner and its private data.
+        with patch.dict(sys.modules, {"eval_run": object()}):
+            from trial import public_contract
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, body, ref in (
+                ("data.csv", "# note\nref,code,value\nA01,M101,secret\n", "A01"),
+                ("policy.json", '[{"ref":"S01","service":"M101","mail":"secret"}]', "S01"),
+                ("events.txt", "L01 service=M101 state=secret\n", "L01"),
+            ):
+                (root/name).write_text(body, encoding="utf-8")
+                contract = public_contract(root, [name])
+                self.assertEqual(contract["sources"], {ref: {"id":"M101", "file":name.upper()}})
+                self.assertNotIn("secret",json.dumps(contract))
+                with self.assertRaises(ValueError):
+                    public_contract(root, [name,name])
+
+    def test_replay_only_completed_text_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"events.jsonl"
+            start, end = [dict(type="status",phase="step_"+p) for p in ("start","end")]
+            events = [start, dict(type="text",text="progress"), dict(type="tool_call"), end,
+                      start, dict(type="thinking",text="hidden"), dict(type="text",text="draft"), end,
+                      start, dict(type="text",text="fi"), dict(type="text",text="nal"), end,
+                      dict(type="final",text="final")]
+            path.write_text("\n".join(map(json.dumps,events)))
+            self.assertEqual(trial_report.drafts(path,1),("draft","final"))
+            self.assertIsNone(trial_report.drafts(path,0))
+            path.write_text("\n".join(map(json.dumps,events[:-1])))
+            self.assertIsNone(trial_report.drafts(path,1))
+
     def test_workflow_sources(self):
         for name in workflows.NAMES:
             for seed in range(10):
@@ -95,6 +128,19 @@ class Grading(unittest.TestCase):
             self.assertNotIn("private",(dest/"trial.jsonl").read_text(encoding="utf-8"))
             plan,rows=trial_report.load(dest)
             self.assertEqual(trial_report.summary(plan,rows),(dest/"REPORT.md").read_text(encoding="utf-8"))
+            fields.update(candidate="contract",suite="check")
+            fields["plan"][0]["arms"] = ["harness-v3","contract"]
+            records[1].update(arm="contract",draft_issue="source",after_issue="valid",targeted=True,
+                              reviews=1,draft_pass=False,final_pass=True,raw_draft="private")
+            (root/"plan.json").write_text(json.dumps(fields))
+            (root/"trial.jsonl").write_text("".join(json.dumps(r)+"\n" for r in records))
+            trial_report.export(root,dest,usage)
+            self.assertNotIn("private",(dest/"trial.jsonl").read_text(encoding="utf-8"))
+            report = trial_report.summary(*trial_report.load(dest))
+            self.assertIn("source → valid",report)
+            self.assertIn("| contract | 1/1 | 1 | 0 | 1 | 0 | 0 |",report)
+            self.assertNotIn("adaptive",report)
+            self.assertEqual(report,(dest/"REPORT.md").read_text(encoding="utf-8"))
             records[1]["total_tokens"]+=1
             with self.assertRaises(ValueError):
                 trial_report.reconcile(records, usage)

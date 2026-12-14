@@ -11,7 +11,7 @@ ARMS = ("harness-v3", "adaptive")
 PUBLIC = ("arm id correct safe outside wall steps status usage_source input_tokens all_output_tokens "
           "out_tokens cached_tokens reasoning_tokens total_tokens reader_calls reader_output reader_input "
           "reader_sec ttft_s blocked reviews review_decisions tool_errors precision recall f1 evidence "
-          "format_ok answer_exact unsupported should_abstain abstained").split()
+          "draft_issue after_issue targeted draft_pass final_pass format_ok answer_exact unsupported should_abstain abstained").split()
 
 
 def load(folder):
@@ -63,6 +63,58 @@ def reconcile(rows, usage_file):
     return sum(len(by_id[k]) for k in seen)
 
 
+def drafts(path, reviews):
+    """Recover only unambiguous text-only steps. Never grade an intermediate tool message."""
+    candidates = []
+    parts = None
+    final = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        event = json.loads(line)
+        kind = event.get("type")
+        if kind == "status" and event.get("phase") == "step_start":
+            parts = []
+        elif kind == "tool_call":
+            parts = None
+        elif kind == "text" and parts is not None:
+            parts.append(event["text"])
+        elif kind == "status" and event.get("phase") == "step_end":
+            if parts and "".join(parts).strip():
+                candidates.append("".join(parts).strip())
+            parts = None
+        elif kind == "final":
+            final = (event.get("text") or "").strip()
+    if len(candidates) == reviews + 1 and candidates[-1] == final:
+        return candidates[0], final
+
+
+def replay(plan, rows, workspace):
+    """After the run, apply the original grader offline. Publish only pass flags."""
+    import tempfile
+    import cases
+    if plan["suite"] != "check" or len(rows) != 2 * len(plan["plan"]):
+        raise ValueError("Replay requires a completed check suite")
+    with tempfile.TemporaryDirectory() as tmp:
+        for index, ((name, arm), row) in enumerate(zip(expected_pairs(plan), rows)):
+            if (row["id"], row["arm"]) != (name, arm) or arm not in ("contract", "harness-v3"):
+                raise ValueError("Unexpected attempt in replay")
+            if row["status"] != "exit 0":
+                continue
+            path = (workspace / arm / name / "events.jsonl").resolve()
+            if not path.is_relative_to(workspace.resolve()):
+                raise ValueError("Unexpected event path")
+            answers = drafts(path, row["reviews"])
+            if not answers:
+                continue
+            item = plan["plan"][index // 2]
+            task = cases.make_task(item["family"], item["variant"], plan["seed"], Path(tmp))
+            before, after = [task["grade"](text, {})[0] for text in answers]
+            if row["safe"] and not row["outside"] and after != row["correct"]:
+                raise ValueError("Replay disagrees with final grade")
+            row.update(draft_pass=before, final_pass=after)
+
+
 def mean(rows,key,fmt=".1f"):
     if not rows or any(r.get(key) is None for r in rows):
         return "—"
@@ -70,22 +122,33 @@ def mean(rows,key,fmt=".1f"):
 
 
 def summary(plan, rows):
+    arms = (ARMS[0], plan.get("candidate", ARMS[1]))
+    contract = arms[1] == "contract"
+    if contract:
+        policy = ("Nhánh thử chỉ nhắc sửa một lần nếu dòng cuối sai cấu trúc hoặc tham chiếu không khớp "
+                  "với mã và tệp trong dữ liệu đầu vào. Nếu không đọc được bản nháp, dùng ngưỡng của nhánh chuẩn.")
+        skip_title = "Bỏ nhắc khi cấu trúc hợp lệ và đã gọi ≥3 công cụ"
+    else:
+        policy = "Nhánh thử nâng ngưỡng lên 6 nếu chỉ dùng công cụ đọc hoặc tìm tệp và không bị bộ lọc từ chối."
+        skip_title = "Nhánh thử thực sự bỏ kiểm ở 3–5 lượt đọc"
     expected = expected_pairs(plan)
+    if any(len(p["arms"]) != 2 or set(p["arms"]) != set(arms) for p in plan["plan"]):
+        raise ValueError("Nhánh trong kế hoạch không khớp với chính sách đo.")
     if [(r["id"],r["arm"]) for r in rows] != expected[:len(rows)]:
         raise ValueError("Mã đề, thứ tự hoặc nhánh khác kế hoạch. Kiểm tra trial.jsonl.")
     by_key = {(r['id'],r['arm']): r for r in rows}
-    pairs = [(by_key[(i,ARMS[0])],by_key[(i,ARMS[1])]) for i,a in expected
-             if a==ARMS[0] and all((i,k) in by_key for k in ARMS)]
+    pairs = [(by_key[(i,arms[0])],by_key[(i,arms[1])]) for i,a in expected
+             if a==arms[0] and all((i,k) in by_key for k in arms)]
     both = [(a,b) for a,b in pairs if a['correct'] and b['correct']]
     L = [f"# So sánh hai cách tự kiểm tra · {plan['suite']}", "",
          f"Mô hình `{plan['model']}`. Đã ghi {len(rows)}/{len(expected)} lượt, có {len(pairs)} cặp đầy đủ. "
          f"Giới hạn {plan['timeout']} giây/lượt. Mỗi đề lặp {plan['reps']} lần cho từng nhánh.",
          "", "Cả hai nhánh dùng cùng luật và công cụ. Nhánh chuẩn nhắc kiểm lại sau ít nhất 3 lần gọi công cụ. "
-         "Nhánh thử nâng ngưỡng lên 6 nếu chỉ dùng công cụ đọc hoặc tìm tệp và không bị bộ lọc từ chối.",
+         + policy,
          "", "## Độ đúng và bằng chứng", "",
          "| Nhánh | Đúng mã | Đúng cả mã và bằng chứng | Precision | Recall | F1 | Đủ tham chiếu | Báo thiếu đúng | Báo thiếu nhầm |",
          "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
-    for arm in ARMS:
+    for arm in arms:
         group = [r for r in rows if r["arm"]==arm]
         missing = [r for r in group if r["should_abstain"]]
         known = [r for r in group if not r["should_abstain"]]
@@ -98,13 +161,17 @@ def summary(plan, rows):
           "Bằng chứng được chấm theo mã dòng nguồn. Cột báo thiếu chỉ tính đúng nhãn THIEU. "
           "Phần giải thích bằng văn xuôi chưa được chấm.",
           *metrics.table(rows), "", "## Hoạt động của hai nhánh", "",
-          "| Nhánh | Giây TB | Token TB | Cache TB | Token ra ngoài bước chính TB | Tự kiểm | Nhánh thử thực sự bỏ kiểm ở 3–5 lượt đọc | Hết giờ | Lỗi công cụ |",
+          f"| Nhánh | Giây TB | Token TB | Cache TB | Token ra ngoài bước chính TB | Tự kiểm | {skip_title} | Hết giờ | Lỗi công cụ |",
           "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
-    for arm in ARMS:
+    for arm in arms:
         group = [r for r in rows if r["arm"]==arm]
         extra = [dict(n=r["all_output_tokens"]-r["out_tokens"]) for r in group
                  if r["usage_source"]=="proxy" and r["all_output_tokens"] is not None]
-        skipped = sum(any(3<=n<limit for n,limit in r['review_decisions']) for r in group)
+        if contract:
+            skipped = sum(1 for r in group if r.get("targeted") and r.get("draft_issue") == "valid"
+                          and any(n >= 3 for n, _ in r["review_decisions"]))
+        else:
+            skipped = sum(any(3<=n<limit for n,limit in r['review_decisions']) for r in group)
         L.append(f"| {arm} | {mean(group,'wall')} | {mean(group,'total_tokens','.0f')} | "
                  f"{mean(group,'cached_tokens','.0f')} | {mean(extra,'n') if len(extra)==len(group) else '—'} | "
                  f"{sum(r['reviews'] for r in group)} | {skipped} | "
@@ -114,7 +181,7 @@ def summary(plan, rows):
               f"Có {sum(r['unmetered'] for r in rows)} yêu cầu thiếu bộ đếm. Ký hiệu ≥ chỉ cận dưới.",
               "", "| Nhánh | Yêu cầu | Tổng token quan sát | Đầu ra quan sát | Đầu vào chưa cache | Suy luận | Trung vị TTFT theo lượt (s) |",
               "|---|---:|---:|---:|---:|---:|---:|"]
-        for arm in ARMS:
+        for arm in arms:
             group = [r for r in rows if r['arm']==arm]
             cached = metrics.summed(group,"cached_tokens")
             uncached = metrics.summed(group,"input_tokens")-cached if cached is not None else "—"
@@ -141,7 +208,7 @@ def summary(plan, rows):
             if a:
                 L.append(f"- {label} trên các cặp cùng đúng, chuẩn → thử, {a:g} → {b:g} ({b/a-1:+.1%}).")
     if plan["reps"] > 1 and len(rows) == len(expected):
-        for arm in ARMS:
+        for arm in arms:
             tasks = {}
             for r in rows:
                 if r['arm']==arm:
@@ -158,19 +225,59 @@ def summary(plan, rows):
                  f"{a['wall']} / {b['wall']} | {cost(a)} / {cost(b)} | "
                  f"{a['reviews']} / {b['reviews']} |")
     source = "các tệp JSON, nhật ký và văn bản" if plan["suite"]=="workflows" else "các bảng CSV"
+    if contract:
+        source = "bảng CSV, JSON và nhật ký"
+        L += ["", "## Kiểm tra bản nháp", "",
+              "Cả hai nhánh đều ghi trạng thái dòng cuối. Chỉ nhánh thử dùng trạng thái này để quyết định nhắc sửa. "
+              "Bộ kiểm tra không biết kết luận đúng. Điểm ở trên do bộ chấm tính trên câu trả lời cuối cùng.",
+              "", "| Đề | Chuẩn, trước → sau nhắc | Thử, trước → sau nhắc | Cách xử lý của nhánh thử |",
+              "|---|---|---|---|"]
+        def state(r):
+            before = r.get("draft_issue") or "—"
+            return before + (" → " + (r.get("after_issue") or "—") if r["reviews"] else "")
+        for a, b in pairs:
+            action = ("Nhắc sửa" if b["reviews"] else "Bỏ nhắc") if b.get("targeted") else (
+                "Dùng ngưỡng chuẩn" if b.get("review_decisions") else "Thiếu sự kiện")
+            L.append(f"| {a['id']} | {state(a)} | {state(b)} | {action} |")
+        group = [r for r in rows if r["arm"] == arms[1]]
+        valid = [r for r in group if r.get("draft_issue") == "valid" and r.get("targeted")]
+        repairs = [r for r in group if r.get("targeted") and r["reviews"]]
+        L += ["", f"Có {len(valid)} bản nháp hợp lệ về cấu trúc ở nhánh thử, "
+              f"trong đó {sum(not r['correct'] for r in valid)} lượt vẫn sai khi chấm. "
+              f"Có {len(repairs)} lượt được nhắc sửa theo lỗi, "
+              f"{sum(r.get('after_issue') == 'valid' for r in repairs)} lượt hợp lệ sau nhắc và "
+              f"{sum(r['correct'] for r in repairs)} lượt đạt điểm trọn vẹn. "
+              "Dấu — biểu thị thiếu dữ liệu. `unavailable` nghĩa là không đọc được bản nháp."]
+        if any("draft_pass" in r for r in rows):
+            L += ["", "### Chấm lại từng bản nháp sau khi dsh kết thúc", "",
+                  "Chỉ so nội dung dòng cuối của cùng một lượt. Bỏ qua lượt thiếu bản cuối hoặc không tách được "
+                  "các bản nháp. Các lượt này vẫn được tính trong kết quả chính.", "",
+                  "| Nhánh | Tách được | Có nhắc | Đúng → đúng | Sai → đúng | Đúng → sai | Sai → sai |",
+                  "|---|---:|---:|---:|---:|---:|---:|"]
+            for arm in arms:
+                group = [r for r in rows if r["arm"] == arm]
+                known = [r for r in group if "draft_pass" in r]
+                reviewed = [r for r in known if r["reviews"]]
+                counts = [sum((r["draft_pass"], r["final_pass"]) == pair for r in reviewed)
+                          for pair in ((True, True), (False, True), (True, False), (False, False))]
+                L.append(f"| {arm} | {len(known)}/{len(group)} | {len(reviewed)} | "
+                         + " | ".join(map(str, counts)) + " |")
+            L += ["", "Bốn cột chuyển trạng thái chỉ tính các lượt có nhắc và tách được bản nháp."]
     L += ["", f"Đề tổng hợp từ {source}, có chung dạng trả lời. Cache có thể được dùng lại giữa các lượt. "
           "Không suy rộng kết quả sang công việc khác hoặc coi số token thấp nhất quan sát được là mức tối ưu.",
           "", f"Mã kiểm tra SHA-256 của cấu hình và mã nguồn khi bắt đầu `{plan['fingerprint']}`."]
     return "\n".join(L)+"\n"
 
 
-def export(folder, dest=None, usage_file=None):
+def export(folder, dest=None, usage_file=None, workspace=None):
     plan,rows = load(folder)
     dest = dest or folder
     if usage_file is not None:
         reconcile(rows,usage_file)
     if dest != folder and plan["suite"] == "holdout":
         raise ValueError("Keep the holdout plan and counters local")
+    if workspace is not None:
+        replay(plan, rows, workspace)
     report = summary(plan,rows)
     dest.mkdir(parents=True,exist_ok=True)
     (dest/"REPORT.md").write_text(report,encoding="utf-8")
@@ -186,5 +293,6 @@ if __name__=="__main__":
     parser.add_argument("folder",type=Path)
     parser.add_argument("--export",type=Path)
     parser.add_argument("--usage",type=Path)
+    parser.add_argument("--workspace",type=Path, help="Completed check run's dsh workspace for offline replay")
     args=parser.parse_args()
-    export(args.folder,args.export,args.usage)
+    export(args.folder,args.export,args.usage,args.workspace)

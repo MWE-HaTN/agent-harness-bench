@@ -25,7 +25,7 @@
 
 Các số liệu thí điểm có từ kho cũ ở mốc `385f9fa9b`. Các liên kết nội bộ trỏ tới [cấu trúc hiện tại](https://github.com/MWE-HaTN/agent-harness-bench/tree/d66e2cf268be86faed8d37babdd96f0338d3dc7f), sau khi tách `results/local/` và `results/published/`.
 
-Ba agent lần lượt nghiên cứu ba repo, mỗi agent phụ trách một repo. Agent thứ tư khảo sát các công trình khác. Phần tổng hợp đối chiếu lại các kết quả chính với mã và bảng gốc. Chưa chạy ba dự án ngoài trên máy local. Các số liệu bên ngoài là kết quả tác giả công bố. Hai phép kiểm tra trực tiếp ở mục 6.5 dùng dữ liệu cũ và đầu ra giả, không gọi model. Các đề xuất ở mục 8 chưa triển khai.
+Ba agent lần lượt nghiên cứu ba repo, mỗi agent phụ trách một repo. Agent thứ tư khảo sát các công trình khác. Phần tổng hợp đối chiếu lại các kết quả chính với mã và bảng gốc. Chưa chạy ba dự án ngoài trên máy local. Các số liệu bên ngoài là kết quả tác giả công bố. Hai phép kiểm tra trực tiếp ở mục 6.5 dùng dữ liệu cũ và đầu ra giả, không gọi model. Đã triển khai bản thử cho ưu tiên 1 ở mục 8 trong bộ `check`.
 
 <a id="sosanh"></a>
 ## 2. Bảng so sánh chi tiết
@@ -341,7 +341,7 @@ Bảng này nhóm các nghiên cứu theo quyết định cần đưa ra. Mỗi 
 <a id="kehoach"></a>
 ## 8. Đề xuất thử nghiệm theo thứ tự ưu tiên
 
-Các mục dưới đây là đề xuất nghiên cứu tiếp theo. Chưa thay đổi cơ chế chạy của dsh.
+Ưu tiên 1 đã có [bộ kiểm tra](../harness/guard/answer-check.mjs) và [lệnh chạy thử](QUY-TRINH-TEST.md#kiểm-tra-trước-khi-dsh-dừng). Những mục còn lại là kế hoạch. Cấu hình dsh mặc định vẫn dùng ngưỡng ba lần gọi công cụ.
 
 | Ưu tiên | Thay đổi cụ thể | Nơi thử trong repo | Đo để quyết định |
 |---|---|---|---|
@@ -363,9 +363,9 @@ Các mục dưới đây là đề xuất nghiên cứu tiếp theo. Chưa thay 
 | Thời gian sắp hết | Dừng mở bước mới khi phần còn lại chỉ đủ cho việc chốt. | Ước lượng thời gian chốt bằng P90 trên tập phát triển, ghi thời điểm gọi công cụ cuối và lúc nhận kết quả cuối. |
 | Cùng lỗi xuất hiện trên nhiều đề khác nhau | Tạo đề xuất sửa skill kèm ít nhất một ca phản ví dụ, thử ngoài phiên người dùng. | Chỉ đưa vào dùng sau khi so sánh với bản chuẩn. Giữ nguyên quyền và lớp kiểm soát. |
 
-### Thử nghiệm đầu tiên nên làm
+### Cách kiểm định thay đổi trước khi bật mặc định
 
-1. **Chốt tiêu chí trước khi chạy.** Nhánh A giữ nguyên v3. B thêm kiểm tra cú pháp chỉ để ghi nhận. C dùng cùng kiểm tra và cho sửa tối đa một lần khi sai. So A–B để đo chi phí kiểm tra, B–C để đo lợi ích của sửa. Bộ chạy hiện có hai nhánh cố định theo [trial.py][D26]. Cần bổ sung cấu hình trước khi thực hiện phép thử này. [Kế hoạch và mã băm][D7] [Lệnh đo từng bộ][D20]
+1. **Chốt tiêu chí trước khi chạy.** Nhánh A giữ nguyên v3. B thêm kiểm tra cú pháp chỉ để ghi nhận. C dùng cùng kiểm tra và cho sửa tối đa một lần khi sai. So A–B để đo chi phí kiểm tra, B–C để đo lợi ích của sửa. Bộ [check][D26] đã so B–C. B dùng cách quyết định của v3 và ghi thêm trạng thái bản nháp. C đồng thời bỏ lời nhắc chung khi cấu trúc hợp lệ. Phép đo này chưa tách được chi phí ghi nhận A–B và tác dụng riêng của từng thay đổi trong C. [Kế hoạch và mã băm][D7] [Lệnh đo từng bộ][D20]
 2. **Chặn rò đáp án.** Bộ kiểm tra chỉ đọc quy tắc công khai của đề, ví dụ mẫu dòng cuối, nhãn cho phép và tham chiếu bị lặp. Không truyền `expected`, lời giải mẫu, điểm hoặc tọa độ dòng đúng cho model. Giữ cả đầu ra ban đầu và đầu ra sau sửa, không tự thay nhãn gần giống.
 3. **Đo trên dữ liệu phát triển.** Dùng 30 đề phát triển và 15 đề dữ liệu bất thường. Chạy thêm 10 tình huống mô phỏng để kiểm tra ngoài CSV. Chín đề pilot là tập con của các họ bài trên. Nếu dùng lại cùng seed, không cộng chúng thành chín đề độc lập. Giữ nguyên thời hạn cho cả lượt kể cả lần sửa. [Kiến trúc dsh và kết nối Strata][D1] [Kế hoạch và mã băm][D7]
 4. **Kiểm định trên đề chưa dùng để chỉnh.** Chọn một ứng viên và khóa cấu hình. So với bản chuẩn trên 30 đề để dành, một lần mỗi nhánh theo thứ tự cân bằng. Khóa thư viện kinh nghiệm trong lượt đo này. Có thể dùng 20 đề cũ để kiểm tra hồi quy riêng. Đề do người độc lập cung cấp sẽ giúp kiểm tra những giả định chung của trình sinh.
@@ -448,20 +448,20 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [D1]: ../docs/QUY-TRINH-TEST.md#L161-L188
 [D2]: ../harness/README.md#L14-L28
 [D3]: ../benchmarks/agent/KET-QUA-CHAY-LAP-20261214.md#L1-L24
-[D4]: ../harness/guard/agent-guard.mjs#L44-L67
+[D4]: ../harness/guard/agent-guard.mjs#L44-L75
 [D5]: ../harness/proxy.py#L292-L344
 [D6]: ../harness/skill_tools.py#L184-L255
-[D7]: ../benchmarks/agent/trial.py#L30-L94
+[D7]: ../benchmarks/agent/trial.py#L58-L96
 [D8]: ../benchmarks/agent/cases.py#L114-L153
-[D9]: ../benchmarks/agent/metrics.py#L33-L76
+[D9]: ../benchmarks/agent/metrics.py#L33-L78
 [D10]: ../benchmarks/agent/trial_report.py#L29-L63
 [D11]: ../results/published/pilot-20261214/trial.jsonl
 [D12]: ../results/published/pilot-20261214/REPORT.md
 [D13]: ../results/published/pilot-20261214/workflows/REPORT.md
 [D14]: ../results/published/pilot-20261214/README.md
 [D15]: ../benchmarks/agent/overlay-guard.yml
-[D16]: ../benchmarks/agent/eval_run.py#L462-L514
-[D17]: ../benchmarks/agent/trial_report.py#L148-L183
+[D16]: ../benchmarks/agent/eval_run.py#L464-L516
+[D17]: ../benchmarks/agent/trial_report.py#L272-L289
 [D18]: ../harness/SYSTEM.md
 [D19]: ../benchmarks/agent/overlay-base.yml
 [D20]: ../run_bench.py#L99-L124
@@ -506,4 +506,4 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [D23]: ../results/published/pilot-20261214/workflows/trial.jsonl
 [D24]: ../results/published/pilot-20261214/plan.json
 [D25]: ../benchmarks/agent/cases.py#L114-L137
-[D26]: ../benchmarks/agent/trial.py#L78-L96
+[D26]: ../benchmarks/agent/trial.py#L71-L123

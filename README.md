@@ -63,12 +63,13 @@ python -X utf8 run_bench.py quick
 
 | Muốn đo | Lệnh sau khi bật proxy |
 |---|---|
-| Thử hai cách tự kiểm tra trên 9 đề mới | `python -X utf8 run_bench.py trial` |
+| Kiểm tra cấu trúc và tham chiếu trước khi dsh dừng trên 8 đề | `python -X utf8 run_bench.py trial --suite check --seed 14122027` |
+| Thử hai ngưỡng tự kiểm tra trên 9 đề mới | `python -X utf8 run_bench.py trial` |
 | So dsh gốc và harness trên 20 đề cũ | `python -X utf8 run_bench.py agent` |
 | Chỉ gọi API | `python -X utf8 scripts/doctor.py --api-only` rồi `python -X utf8 run_bench.py api` |
 
 Mở **`results/local/<model>/SO-SANH.md`** để xem kết quả. Khi có lỗi, xem `doctor.md`, `agent.log` hoặc `api.log` trong cùng thư mục.
 
-Riêng `trial` lưu từng lần chạy vào thư mục mới `pilot-<thời điểm>/REPORT.md`. Xem [cách đo và đọc kết quả](docs/QUY-TRINH-TEST.md#thu-hai-cach-tu-kiem-tra).
+Riêng `trial` lưu từng lần chạy vào thư mục mới `<tên bộ>-<thời điểm>/REPORT.md`. Xem [cách đo và đọc kết quả](docs/QUY-TRINH-TEST.md#thu-hai-cach-tu-kiem-tra).
 
 [Chi tiết harness](harness/README.md) · [Cách chấm](docs/QUY-TRINH-TEST.md) · [Cấu hình máy gốc](docs/CAU-HINH.md) · [Kết quả tham chiếu](results/published/TONG-HOP.md) · [Giấy phép MIT](LICENSE)

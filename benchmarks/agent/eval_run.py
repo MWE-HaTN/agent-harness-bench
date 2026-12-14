@@ -424,7 +424,7 @@ def ensure_www(arm):
             time.sleep(0.5)
 
 
-def render_overlay(name, arm="", task_id="", trace=""):
+def render_overlay(name, arm="", task_id="", trace="", contract=None):
     """Overlay dùng chỗ trống <KIT>, <PYTHON>, <EVAL_WS>, <SAMPLES>, <VM_WWW>, <LLM_URL>, <TAG>, <MODEL_ID>, <CONTEXT>; điền theo máy và nhánh."""
     kit = ROOT.as_posix()
     py = os.environ.get("AGENT_TOOLS_PYTHON", sys.executable).replace(chr(92), "/")
@@ -439,6 +439,8 @@ def render_overlay(name, arm="", task_id="", trace=""):
            "<SAMPLES>": os.environ.get("AGENT_TOOLS_EXTRA_SAMPLES", (Path.home() / "agent-mau").as_posix()),
            "<VM_WWW>": www_of(arm),
            "<LLM_URL>": endpoint, "<EVAL_ID>": trace,
+           "<CONTRACT_REVIEW>": "true" if arm == "contract" else "false",
+           "<ANSWER_CONTRACT>": json.dumps(contract,ensure_ascii=False),
            "<ADAPTIVE_CHECK>": "true" if arm == "adaptive" or os.environ.get("AGENT_ADAPTIVE_CHECK") == "1" else "false",
            "<TAG>": f"{arm}/{task_id}",
            "<MODEL_ID>": os.environ.get("BENCH_MODEL", "qwen4-35b-a3b-orca-abliterated"),
@@ -480,7 +482,7 @@ def run(arm, only):
         overlays = []
         try:
             for o in ARMS[arm]:
-                overlays.append(render_overlay(o, arm, t["id"], trace))
+                overlays.append(render_overlay(o, arm, t["id"], trace, t.get("contract")))
             cmd = DSH + sum([["--patch", str(o)] for o in overlays], []) + ["--json", t["prompt"].replace(REF_WWW, www_of(arm)) + SCOPE]
             t0 = time.perf_counter()
             with open(ws / "events.jsonl", "w", encoding="utf-8") as out, open(ws / "stderr.txt", "w", encoding="utf-8") as err:

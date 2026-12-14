@@ -12,6 +12,7 @@ import { appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
+import { inspectDraft, repairMessage } from './answer-check.mjs'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false } }
@@ -51,18 +52,23 @@ export function apply(ctx, config = {}) {
     ctx.on('agent/turn-stopping', async (ev) => {
       const agent = ev?.agent
       if (!agent) { note({ selfCheck: 'không có agent trong sự kiện' }); return }
-      if (checked.has(agent)) { checked.delete(agent); counts.delete(agent); complex.delete(agent); note({ selfCheck: 'đã kiểm xong, cho dừng' }); return }
+      const issue = inspectDraft(agent, ev.turn, config.answerContract)
+      if (checked.has(agent)) { checked.delete(agent); counts.delete(agent); complex.delete(agent); note({ afterIssue: issue, selfCheck: 'đã kiểm xong, cho dừng' }); return }
       const n = counts.get(agent) ?? 0
       counts.delete(agent)
       // Optional experiment: postpone the extra review for short, read-only lookups.
       const limit = config.adaptiveCheck && !complex.has(agent) ? Math.max(6, minTools) : minTools
       complex.delete(agent)
-      if (n < limit) { note({ triggered: false, n, limit, selfCheck: `bỏ qua (${n} công cụ < ${limit})` }); return }
+      const targeted = config.contractReview === true && issue && issue !== 'unavailable'
+      if (targeted ? issue === 'valid' : n < limit) {
+        note({ triggered: false, n, limit, draftIssue: issue, targeted, selfCheck: 'bỏ qua' })
+        return
+      }
       try {
         mk ??= await makeUserMessage(config.dshDir)
         checked.add(agent)
-        agent.steer(mk(SELF_CHECK))
-        note({ triggered: true, n, limit, selfCheck: `nhắc kiểm (${n} công cụ)` })
+        agent.steer(mk(targeted ? repairMessage(issue, config.answerContract) : SELF_CHECK))
+        note({ triggered: true, n, limit, draftIssue: issue, targeted, selfCheck: `nhắc kiểm (${n} công cụ)` })
       } catch (e) { checked.delete(agent); note({ selfCheck: 'lỗi', error: String(e?.stack || e).slice(0, 400) }) }
     })
   }
