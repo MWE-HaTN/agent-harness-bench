@@ -2,7 +2,9 @@
 
 **Cập nhật 14/12/2026. Quyết định đề xuất là giữ `harness-v3` làm mặc định.** Đầu tư trước vào kiểm tra đầu ra và dành thời gian cho câu trả lời cuối. Chưa có đủ bằng chứng để thêm một agent phản biện vào mọi lượt trên GPU local.
 
-**[Kết quả mới trên model local](#thu-check)** · Bản thử đúng 6/8, v3 đúng 5/8. Tổng thời gian giảm 8,4% và tổng token giảm 28,6%. Điểm chênh nhau ngay từ bản nháp. Không có lượt nào chuyển từ sai thành đúng sau khi được nhắc.
+**[Thử giới hạn chi phí sửa](#thu-bounded)** · Bản thử dùng 246 token cho hai lần sửa và giữ lại cả hai bản nháp vì nhãn vẫn sai. So với v3 trên cùng seed, tổng thời gian giảm 14,7% và token giảm 18,6%.
+
+**[Thử kiểm tra bản nháp trước đó](#thu-check)** · Bản thử đúng 6/8, v3 đúng 5/8. Tổng thời gian giảm 8,4% và tổng token giảm 28,6%. Điểm chênh nhau ngay từ bản nháp. Không có lượt nào chuyển từ sai thành đúng sau khi được nhắc.
 
 | Phát hiện tác động đến quyết định | Bước nên thử | Cách biết việc đó có ích |
 |---|---|---|
@@ -27,7 +29,7 @@
 
 Các số liệu thí điểm có từ kho cũ ở mốc `385f9fa9b`. Các liên kết nội bộ trỏ tới [cấu trúc hiện tại](https://github.com/MWE-HaTN/agent-harness-bench/tree/d66e2cf268be86faed8d37babdd96f0338d3dc7f), sau khi tách `results/local/` và `results/published/`.
 
-Ba agent lần lượt nghiên cứu ba repo, mỗi agent phụ trách một repo. Agent thứ tư khảo sát các công trình khác. Phần tổng hợp đối chiếu lại các kết quả chính với mã và bảng gốc. Chưa chạy ba dự án ngoài trên máy local. Các số liệu bên ngoài là kết quả tác giả công bố. Hai phép kiểm tra trực tiếp ở mục 6.5 dùng dữ liệu cũ và đầu ra giả, không gọi model. Đã triển khai bản thử cho ưu tiên 1 ở mục 8 trong bộ `check`.
+Ba agent lần lượt nghiên cứu ba repo, mỗi agent phụ trách một repo. Agent thứ tư khảo sát các công trình khác. Phần tổng hợp đối chiếu lại các kết quả chính với mã và bảng gốc. Chưa chạy ba dự án ngoài trên máy local. Các số liệu bên ngoài là kết quả tác giả công bố. Hai phép kiểm tra trực tiếp ở mục 6.5 dùng dữ liệu cũ và đầu ra giả, không gọi model. Đã triển khai hai bản thử cho ưu tiên 1 ở mục 8 trong bộ `check` và `bounded`.
 
 <a id="sosanh"></a>
 ## 2. Bảng so sánh chi tiết
@@ -358,7 +360,7 @@ Bảng này nhóm các nghiên cứu theo quyết định cần đưa ra. Mỗi 
 
 **Kết quả đáng chú ý nhất là cả 10 lần nhắc đều giữ nguyên điểm.** Khi chấm lại từng bản nháp, v3 đã đúng 5/8 và `contract` đã đúng 6/8. Ở đề duy nhất khác điểm, `deployments-0`, v3 chọn đúng mã nhưng dẫn sai nguồn cả trước và sau nhắc. Bản thử trả lời đúng ngay và bỏ nhắc. Chênh lệch một bài chưa chứng minh lời nhắc theo lỗi cải thiện khả năng giải bài.
 
-[Báo cáo từng cặp](../results/published/check-20261214/REPORT.md) · [Kế hoạch](../results/published/check-20261214/plan.json) · [Số đo từng lượt](../results/published/check-20261214/trial.jsonl) · [Mã chạy thử](https://github.com/MWE-HaTN/agent-harness-bench/commit/53722d21a35530e9be5a45f21d6db9154c569dd7) · [Cách chấm lại bản nháp](../benchmarks/agent/trial_report.py#L67-L128)
+[Báo cáo từng cặp](../results/published/check-20261214/REPORT.md) · [Kế hoạch](../results/published/check-20261214/plan.json) · [Số đo từng lượt](../results/published/check-20261214/trial.jsonl) · [Mã chạy thử](https://github.com/MWE-HaTN/agent-harness-bench/commit/53722d21a35530e9be5a45f21d6db9154c569dd7) · [Cách chấm lại bản nháp](../benchmarks/agent/trial_report.py#L74-L135)
 
 | Chỉ số, tính cả lượt sai | v3 | Kiểm tra theo lỗi |
 |---|---:|---:|
@@ -379,7 +381,47 @@ Bảng này nhóm các nghiên cứu theo quyết định cần đưa ra. Mỗi 
 
 **Điều kiện đo.** Dùng `qwen4-35b-a3b-orca-abliterated`, dsh `841f76d3c5`, Strata phục vụ API có khóa. Chạy tuần tự sáu đề CSV và hai đề dịch vụ, seed `14122027`, đảo thứ tự nhánh sau mỗi cặp, một lượt mỗi nhánh, tối đa 180 giây kể cả sửa. Cả hai nhánh đều ghi trạng thái bản nháp. Chỉ `contract` quyết định nhắc dựa trên trạng thái này. Không thay đổi 26 tệp trong mã băm suốt phép đo. Proxy có đủ bộ đếm cho 95 yêu cầu, khớp 79 bước chính của dsh. Không có lượt hết giờ hoặc bị loại vì vượt phạm vi. Bộ lọc chặn một thao tác của v3 và hai của bản thử.
 
-**Quyết định.** Giữ chế độ thử riêng. Đây là dữ liệu mới từ các dạng đề đã biết, mỗi nhánh sinh bản nháp riêng và có thể dùng lại cache. Phần giải thích tự do chưa được chấm. Chưa thể kết luận hiệu quả trên đề mù hoặc công việc hằng ngày. Lần tới nên giữ cùng bản nháp, so lời nhắc hiện tại với yêu cầu chỉ sửa dòng cuối có giới hạn token. Đo số bài cứu được, số bài bị làm sai và chi phí sửa. Giữ nguyên bộ chấm và không tự đổi nhãn sai thành nhãn đúng.
+**Quyết định.** Giữ chế độ thử riêng. Đây là dữ liệu mới từ các dạng đề đã biết, mỗi nhánh sinh bản nháp riêng và có thể dùng lại cache. Phần giải thích tự do chưa được chấm. Chưa thể kết luận hiệu quả trên đề mù hoặc công việc hằng ngày. Để tách tác động của lời nhắc, cần so hai cách sửa trên cùng bản nháp và cùng ngân sách. Đo số bài cứu được, số bài bị làm sai và chi phí sửa. Giữ nguyên bộ chấm và không tự đổi nhãn sai thành nhãn đúng.
+
+<a id="thu-bounded"></a>
+### Thử nghiệm ngày 14/12/2026 · Giới hạn chi phí sửa dòng cuối
+
+**Đã giảm chi phí sửa. Chưa sửa được lỗi nhãn.** Trên hai đề `missing-0` và `conflict-0`, mỗi yêu cầu sửa dùng 107 token vào, 16 token ra và 0 token suy luận. Proxy đo được 0,536 giây và 0,526 giây. Cả hai kết quả sửa đều không hợp lệ. Proxy giữ lại bản nháp và bộ chấm tính trượt.
+
+[Báo cáo 16 lượt](../results/published/bounded-20261214/REPORT.md) · [Kế hoạch và seed](../results/published/bounded-20261214/plan.json) · [Số đo từng lượt](../results/published/bounded-20261214/trial.jsonl) · [Mã đã chạy](https://github.com/MWE-HaTN/agent-harness-bench/commit/0b4f322f78de03f937f2f587379c831cb53a7470) · [Cách chạy lại](QUY-TRINH-TEST.md#kiểm-tra-trước-khi-dsh-dừng)
+
+| Chỉ số trên cả 8 đề, kể cả lượt sai | v3 | bounded |
+|---|---:|---:|
+| Đúng tập mã | 6/8 | 6/8 |
+| Đúng cả mã và nguồn | 5/8 | 6/8 |
+| Tổng giây | 292,4 | 249,5 |
+| Trung vị / lâu nhất, giây | 32,5 / 65,5 | 28,4 / 62,1 |
+| Giây trên mỗi bài đúng | 58,5 | 41,6 |
+| Tổng token / token trên mỗi bài đúng | 528.770 / 105.754 | 430.164 / 71.694 |
+| Đầu vào chưa cache / đầu ra | 58.595 / 37.134 | 65.903 / 29.632 |
+| Số lời nhắc / lượt từ sai thành đúng | 8 / 0 | 2 / 0 |
+| Token của các bước dsh sau nhắc | 156.276 | 246 |
+| Token còn lại, gồm cả yêu cầu nền | 372.494 | 429.918 |
+
+**Đọc kết quả theo từng giai đoạn.** Bản thử tiết kiệm 156.030 token ở giai đoạn sửa. Phần còn lại tăng 57.424 token, nên cả phiên giảm 98.606 token. Trước khi nhắc, v3 dùng 29 bước dsh còn bản thử dùng 33. Hai nhánh tự sinh bản nháp riêng. Chỉ `release-0` có điểm khác nhau và chênh lệch đã xuất hiện từ bản nháp. Trong 5 cặp cùng đúng, bản thử nhanh hơn 4 cặp. Chưa có bằng chứng cho thấy lời nhắc mới nâng độ đúng.
+
+**Lượt chậm nhất.** Cả hai nhánh chậm nhất ở `policy-0`. Bản thử mất 62,1 giây để làm bài và không phải sửa. Riêng `conflict-0` mất 46,5 giây so với 32,0 giây của v3. Giới hạn 12 giây chỉ áp dụng cho yêu cầu sửa. Mốc 147,2 giây thuộc phiên `check` trước với seed khác, nên không lấy hiệu hai mốc để tính mức tăng tốc.
+
+**Thay đổi kỹ thuật.** Khi chạy thử bằng một lỗi giả, mức `low` dùng cả 512 token để suy luận và chưa trả dòng sửa. Vì vậy [proxy](../harness/proxy.py#L674-L819) chỉ tắt suy luận ở yêu cầu sửa có mã phiên khớp với [hook dsh](../harness/guard/agent-guard.mjs#L53-L78). Model nhận quy tắc công khai và dòng cuối, không có công cụ. Proxy giữ nguyên phần giải thích, kiểm tra mã và tham chiếu trước khi ghép lại. Bản nháp được giữ nếu yêu cầu thất bại, quá thời gian hoặc dòng sửa không qua kiểm tra. Bộ chấm gốc độc lập với bước này.
+
+**Điều kiện đo.** Qwen 4 35B A3B local, dsh `841f76d3c5`, Strata phục vụ API có khóa. Seed `14122028`, 6 đề CSV và 2 đề dịch vụ. Mỗi nhánh chạy một lần mỗi đề, đảo thứ tự sau từng cặp. Hạn chung 180 giây. Đối chiếu đủ 90 yêu cầu API, 74 bước chính dsh và mã băm 26 tệp. Không có lượt hết giờ hay bị loại vì vượt phạm vi. Đây là dữ liệu sinh mới từ dạng bài đã biết, chưa đủ để đổi mặc định hoặc khẳng định mức chi phí tối ưu.
+
+#### Thử riêng cách sửa nhãn
+
+Sau phiên dsh, dùng cùng model qua API local với 12 lỗi giả lập, mỗi phương pháp một lần mỗi lỗi. Tắt suy luận, nhiệt độ 0. Mỗi cặp nhãn gồm một nhãn có mã và tên tệp đi kèm, một nhãn đứng riêng. Chỉ tính đúng khi khôi phục đúng toàn bộ dòng. Phép thử nhỏ này không cộng vào 16 lượt trên.
+
+| Phương pháp | Đúng | Tổng token | Token ra | Tổng giây | Lỗi còn lại |
+|---|---:|---:|---:|---:|---|
+| Yêu cầu sửa nguyên dòng, trần 512 token | 11/12 | 1.351 | 133 | 4,572 | THIEF |
+| Chỉ sinh nhãn từ hai tên cho trước, trần 32 token | 11/12 | 847 | 32 | 3,819 | THIEF |
+| Chọn số thứ tự của nhãn, trần 32 token | 10/12 | 875 | 24 | 3,853 | THIEF, NOEN |
+
+Các lỗi thử gồm `THIEF → THIEU`, `RONGG → RONG`, `MISSNG → MISSING`, `EMTPY → EMPTY`, `ABSNT → ABSENT`, `NOEN → NONE`, `PENNDING → PENDING`, `CLEER → CLEAR`, `INCOMPLET → INCOMPLETE`, `BLANCK → BLANK`, `UNKNWON → UNKNOWN` và `VOIID → VOID`. Hai cách đầu đổi thứ tự chạy theo từng lỗi trong cặp. Cách chọn số thử sau cùng. Kết quả có thể chịu ảnh hưởng của cache. Chỉ cách sửa nguyên dòng được tích hợp vào nhánh `bounded`. Không thêm luật tự đổi riêng một nhãn để tăng điểm.
 
 ### Quyết định cần đưa ra trong một lượt dsh
 
@@ -478,20 +520,20 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [D1]: ../docs/QUY-TRINH-TEST.md#L161-L188
 [D2]: ../harness/README.md#L14-L28
 [D3]: ../benchmarks/agent/KET-QUA-CHAY-LAP-20261214.md#L1-L24
-[D4]: ../harness/guard/agent-guard.mjs#L44-L75
+[D4]: ../harness/guard/agent-guard.mjs#L44-L78
 [D5]: ../harness/proxy.py#L292-L344
 [D6]: ../harness/skill_tools.py#L184-L255
-[D7]: ../benchmarks/agent/trial.py#L58-L96
+[D7]: ../benchmarks/agent/trial.py#L58-L98
 [D8]: ../benchmarks/agent/cases.py#L114-L153
-[D9]: ../benchmarks/agent/metrics.py#L33-L78
+[D9]: ../benchmarks/agent/metrics.py#L33-L85
 [D10]: ../benchmarks/agent/trial_report.py#L29-L63
 [D11]: ../results/published/pilot-20261214/trial.jsonl
 [D12]: ../results/published/pilot-20261214/REPORT.md
 [D13]: ../results/published/pilot-20261214/workflows/REPORT.md
 [D14]: ../results/published/pilot-20261214/README.md
 [D15]: ../benchmarks/agent/overlay-guard.yml
-[D16]: ../benchmarks/agent/eval_run.py#L464-L516
-[D17]: ../benchmarks/agent/trial_report.py#L285-L302
+[D16]: ../benchmarks/agent/eval_run.py#L465-L517
+[D17]: ../benchmarks/agent/trial_report.py#L310-L328
 [D18]: ../harness/SYSTEM.md
 [D19]: ../benchmarks/agent/overlay-base.yml
 [D20]: ../run_bench.py#L99-L124
@@ -536,4 +578,4 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [D23]: ../results/published/pilot-20261214/workflows/trial.jsonl
 [D24]: ../results/published/pilot-20261214/plan.json
 [D25]: ../benchmarks/agent/cases.py#L114-L137
-[D26]: ../benchmarks/agent/trial.py#L71-L123
+[D26]: ../benchmarks/agent/trial.py#L73-L125

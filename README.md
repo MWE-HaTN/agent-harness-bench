@@ -4,9 +4,9 @@
 
 Bộ 20 đề cũ dùng để kiểm tra hồi quy. Lệnh `trial` so sánh hai cách tự kiểm tra trên đề mới, đo cả độ đúng, thời gian và token.
 
-[Kiểm tra bản nháp trên 8 đề](results/published/check-20261214/REPORT.md) · [Phân tích vì sao điểm thay đổi](docs/research_harness.md#thu-check) · [Thử ngưỡng nhắc trên 11 đề](results/published/pilot-20261214/README.md)
+[Giới hạn bước sửa trên 8 đề](results/published/bounded-20261214/REPORT.md) · [Phân tích chi phí](docs/research_harness.md#thu-bounded) · [Kiểm tra bản nháp](results/published/check-20261214/REPORT.md) · [Thử ngưỡng nhắc](results/published/pilot-20261214/README.md)
 
-Giữ `harness-v3` làm mặc định. Trên 8 đề, bản thử đúng 6 so với 5 của v3. Bài hơn điểm đã đúng ngay từ bản nháp. Hai lần nhắc sửa theo lỗi đều không cứu được bài sai.
+Giữ `harness-v3` làm mặc định. Trên 8 đề, bản thử `bounded` dùng ít hơn 18,6% token và giảm 14,7% tổng thời gian. Bản thử đúng 6/8 so với 5/8 của v3. Bài hơn điểm đã đúng ngay từ bản nháp. Hai lần nhắc sửa theo lỗi đều không cứu được bài sai.
 
 ## Cấu trúc dự án
 

@@ -1,0 +1,83 @@
+{
+  "suite": "bounded",
+  "candidate": "bounded",
+  "seed": 14122028,
+  "plan": [
+    {
+      "family": "release",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "bounded",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "missing",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "bounded"
+      ]
+    },
+    {
+      "family": "deployments",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "bounded",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "route",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "bounded"
+      ]
+    },
+    {
+      "family": "conflict",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "bounded",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "policy",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "bounded"
+      ]
+    },
+    {
+      "family": "noise",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "bounded",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "shipping",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "bounded"
+      ]
+    }
+  ],
+  "fingerprint": "2612deb05df50f338a174f40d782817099d77fba9dd69da13c576a2989282ba3",
+  "timeout": 180,
+  "model": "qwen4-35b-a3b-orca-abliterated",
+  "reps": 1
+}
