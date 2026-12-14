@@ -172,6 +172,12 @@ test('Compact discovery preserves skill names, unknown metadata and invocation i
   const base = rig({dailyFocus:'legacy'})
   base.claim(user)
   assert.equal((await base.pre([rules,catalog])).messages[1],catalog)
+  const staticOnly = rig({dailyFocus:'legacy',compactCatalog:'static'})
+  staticOnly.claim(user)
+  assert.equal((await staticOnly.pre([rules,catalog])).messages[1].content[0].text,result.messages[2].content[0].text)
+  staticOnly.claim(request('Offline. Sửa parser.ts, không chạy mã.'))
+  assert.ok(staticOnly.masks[0].includes('edit'))
+  assert.equal((await staticOnly.pre([rules,catalog])).messages[1],catalog)
 })
 
 function recoveredTrace() {

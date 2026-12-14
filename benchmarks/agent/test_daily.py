@@ -31,6 +31,14 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.step_counters(events[:-1]), {})
         self.assertEqual(runner.step_counters([events[0]] + events), {})
         self.assertEqual(runner.step_counters(events[1:]), {})
+        info = runner.step_counters(events)
+        info["steps"] = 1
+        sample = runner.generation_summary([info, {"steps":1}, dict(info, steps=2)])
+        self.assertEqual(sample["recorded_steps"], 1)
+        self.assertEqual(sample["missing_sessions"], 2)
+        self.assertEqual(sample["steps_with_reasoning_block"], 1)
+        self.assertEqual(sample["longest_recorded_step_ms"], 80)
+        self.assertIsNone(runner.generation_summary([{}])["steps_with_reasoning_block"])
 
     def test_cache_counts_require_complete_consistent_steps(self):
         usage = [{"inputTokens": 21, "outputTokens": 2, "totalTokens": 23},
@@ -98,9 +106,26 @@ class DailyBenchTests(unittest.TestCase):
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
         discovery = records("catalog", "catalog", 10) + records("catalog", "projects", 6)
+        plain = records("catalog", "plain", 16)
+        self.assertEqual({r["case"] for r in plain}, cohort | set(cases.EXTENDED))
+        short = records("catalog", "plain-projects", 3)
+        self.assertEqual({r["case"] for r in short}, set(cases.PROJECTS))
+        check = records("catalog", "index", 14)
+        report = runner.paired_summary(check)
+        self.assertEqual(report["pairs"], 7)
+        self.assertEqual(report["both_passed_pairs"], 5)
+        self.assertEqual(len(report["missing_usage"]), 1)
+        self.assertEqual({r["case"] for r in check}, set(runner.ARCHIVE + ("codec","calibration","seminar") + cases.FIELD))
+        for task in {r["case"] for r in check} - set(cases.FIELD):
+            first = [r["arm"] == "bounded" for r in discovery if r["case"] == task]
+            second = [r["arm"] == "bounded" for r in check if r["case"] == task]
+            self.assertEqual(first, second[::-1])
         self.assertEqual(runner.paired_summary(discovery)["pairs"],8)
-        for row in discovery:
-            self.assertEqual(row["catalog_chars_saved"] > 0, row["arm"] == "compact")
+        for row in discovery + plain + short + check:
+            if row["route"] is None:
+                self.assertIsNone(row["catalog_chars_saved"])
+            else:
+                self.assertEqual(row["catalog_chars_saved"] > 0, row["arm"] in ("compact", "index"))
             if "generations" in row:
                 self.assertEqual(len(row["generations"]), row["steps"])
                 self.assertEqual(sum(step["prompt"] + step["output"] for step in row["generations"]),
@@ -167,6 +192,13 @@ class DailyBenchTests(unittest.TestCase):
         report = runner.paired_summary(rows)
         self.assertEqual((report["gains"],report["losses"],report["candidate_faster"]), (1,1,1))
         self.assertEqual(report["all_attempts"]["previous"]["timeouts"], 1)
+        self.assertEqual(report["both_passed_pairs"], 0)
+        self.assertEqual(report["both_passed"], {})
+        mixed = runner.paired_summary(rows + [dict(r, round=3, passed=True, seconds=t, status=0)
+                                             for r, t in zip(rows[:2], (4, 3))])
+        self.assertEqual(mixed["both_passed_pairs"], 1)
+        self.assertEqual(mixed["candidate_faster_when_both_pass"], 1)
+        self.assertIsNone(mixed["both_passed"]["previous"]["tokens"])
         self.assertEqual(report["matched_usage"]["candidate"]["tokens"], 38)
         self.assertEqual(report["matched_usage"]["previous"]["tokens"], 51)
         for bad in (rows[:3], rows+[new], rows[:3]+[dict(rows[3], rules_sha256="c")]):
@@ -302,6 +334,17 @@ class DailyBenchTests(unittest.TestCase):
                                                         steps=0,tools=["read"],finished=False)])
             with self.assertRaises(ValueError):
                 runner.progress("../elsewhere")
+            with patch.object(runner, "ROOT", Path(tmp).resolve()):
+                saved = Path(tmp) / "results/local" / key / "rows.jsonl"
+                saved.parent.mkdir(parents=True)
+                result = dict(case="soc", round=1, arm="scoped", status="timeout",
+                              passed=False, text="private")
+                saved.write_text(json.dumps(dict(result, round=2)) + "\n" + json.dumps(result))
+                self.assertFalse(runner.progress(key)[0]["finished"])
+                with saved.open("a") as stream:
+                    stream.write("\n")
+                self.assertEqual(runner.progress(key), [dict(case="soc",round=1,arm="scoped",
+                    steps=0,tools=["read"],finished=True,status="timeout",passed=False)])
 
     def test_summary_keeps_failures_and_unknown_usage(self):
         row = dict(arm="x", case="case", calls=["read"], passed=True, scope_ok=True, steps=2,
@@ -369,7 +412,8 @@ class DailyBenchTests(unittest.TestCase):
         self.assertTrue(cases.counterexample('{"a": 2, "b": 3, "rule":"Nếu tích chẵn thì ít nhất một số chẵn."}'))
 
     def test_only_task_inputs_are_created(self):
-        for name in cases.NAMES + cases.CHALLENGE + cases.TRANSFER + cases.EXTENDED + cases.UNSEEN + cases.PROJECTS:
+        for name in (cases.NAMES + cases.CHALLENGE + cases.TRANSFER + cases.EXTENDED +
+                     cases.UNSEEN + cases.PROJECTS + cases.FIELD):
             with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
                 ws = Path(tmp)
                 spec = runner.daily(name)
@@ -391,6 +435,11 @@ class DailyBenchTests(unittest.TestCase):
                 self.assertFalse(grade("OK " + expected[name], None))
 
     def test_new_project_tasks_are_graded_without_executing_code(self):
+        grades = {k: runner.daily(k)["grade"] for k in cases.FIELD}
+        self.assertTrue(grades["counter"]('{"F":262,"M":9,"S":37}', {}, None))
+        self.assertFalse(grades["counter"]('{"F":262,"M":9,"S":37,"Z":0}', {}, None))
+        self.assertTrue(grades["sampling"]('{"rule":"A","p50":30,"p90":84}', {}, None))
+        self.assertFalse(grades["sampling"]('{"rule":"B","p50":30,"p90":84}', {}, None))
         grade = runner.daily("calibration")["grade"]
         values = []
         level = 4

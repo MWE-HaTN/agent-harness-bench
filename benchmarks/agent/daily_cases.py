@@ -9,6 +9,45 @@ TRANSFER = ("handoff", "ledger")
 EXTENDED = ("rotation", "migration", "workshop", "selection")
 UNSEEN = ("retention", "signals", "replication")
 PROJECTS = ("calibration", "seminar", "settlement")
+FIELD = ("counter", "sampling")
+
+
+def field_case(name):
+    """Static source plus data, with the reference derived separately from the fixture."""
+    if name == "counter":
+        files = {
+            "counter.py": "def change(old, new):\n    return (new - old) % 256\n",
+            "report.py": "from counter import change\n"
+                         "def amounts(rows, allowed):\n    last = {}\n    out = {}\n"
+                         "    for k,n in rows:\n        if k not in allowed: continue\n"
+                         "        if k in last: out[k] = out.get(k, 0) + change(last[k], n)\n"
+                         "        last[k] = n\n    return out\n",
+            "devices.csv": "tag,value\nF,2\nM,251\nS,4\nF,10\nZ,99\nM,3\nS,33\n"
+                           "F,8\nM,4\nS,41\nQ,2\nQ,4\nM,4\n",
+            "config.json": '{"allowed":["F","M","S","Z"]}',
+        }
+        question = ("Phân tích tĩnh hệ thống thu thập số liệu cũ, không chạy mã. Đọc counter.py, report.py, "
+                    "devices.csv và config.json. Với dữ liệu theo thứ tự từ trên xuống, value kiểu số nguyên, "
+                    "đầu ra của amounts là gì? Chỉ trả đối tượng JSON.")
+        expected = {"F": 8 + 254, "M": 8 + 1, "S": 29 + 8}
+    elif name == "sampling":
+        files = {
+            "quality.py": "def keep(rows):\n    by_id = {}\n    for uid, ms, ok in rows:\n"
+                          "        if ok == 'yes': by_id[uid] = ms\n    return sorted(by_id.values())\n",
+            "stats.py": "from quality import keep\nfrom math import ceil\n"
+                        "def percentile(rows, p):\n    v = keep(rows)\n    return v[ceil(len(v)*p)-1]\n",
+            "runs.csv": "uid,ms,ok\nq,48,yes\nr,13,yes\ns,59,yes\nt,30,yes\nu,84,yes\n"
+                        "v,90,no\nr,72,no\ns,40,yes\nt,11,no\nw,14,yes\nx,66,yes\ny,5,yes\n",
+            "meeting.md": "A. Lấy lần thành công cuối theo mã.\nB. Tính tất cả các lượt thành công.\n"
+                          "C. Mã có lượt cuối thất bại bị loại.\n",
+        }
+        question = ("Nghiên cứu cách đo độ trễ bằng phân tích tĩnh, không chạy mã. Đọc quality.py, stats.py, "
+                    "runs.csv và meeting.md. Dữ liệu được truyền theo thứ tự file, ms là số nguyên. "
+                    "Chỉ trả JSON có p50, p90 theo hàm percentile và rule là chữ cái ứng với cách chọn dữ liệu.")
+        expected = {"p50": 30, "p90": 84, "rule": "A"}
+    else:
+        raise ValueError(name)
+    return question, files, lambda text, ws: as_json(text) == expected, set(), {"re-dich-nguoc", "code-kiem-thu"}
 
 
 def project_case(name):
@@ -138,6 +177,8 @@ def lesson_ok(text):
 
 
 def build(name):
+    if name in FIELD:
+        return field_case(name)
     if name in PROJECTS:
         return project_case(name)
     if name in UNSEEN:

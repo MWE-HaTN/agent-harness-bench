@@ -166,9 +166,10 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (decision.kind !== 'enter' || !active.has(agent) || active.get(agent).turn !== turn) return decision
     const state = active.get(agent)
     const {scope, allow} = state
-    const messages = allow.includes('skill')
-      ? compact ? compactCatalog(decision.messages, state) : [...decision.messages]
-      : decision.messages.filter(m => m.source?.kind !== 'skill-catalog')
+    const shorten = compact === true || (compact === 'static' && scope === 'static')
+    const messages = !allow.includes('skill')
+      ? decision.messages.filter(m => m.source?.kind !== 'skill-catalog')
+      : shorten ? compactCatalog(decision.messages, state) : [...decision.messages]
     if (scope && (daily === 'brief' || daily === 'local') && messages.some(m => m.source?.kind === 'user') &&
         !messages.some(m => m.source?.kind === 'file-focus')) {
       const read = daily === 'local' && (scope === 'static' || scope === 'read')

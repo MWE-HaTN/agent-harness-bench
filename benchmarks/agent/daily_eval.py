@@ -20,9 +20,11 @@ POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable":
 PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
 CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
-LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy", "plain": "legacy"}
+LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
+                 "plain": "legacy", "index": "legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
-               "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"]}
+               "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
+               "index-ab": ["bounded", "index"]}
 
 
 def rule_versions(*, working=False):
@@ -212,8 +214,8 @@ def repeat_reads(calls):
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
-             "listedReads": "direct" if arm in ("bounded", "compact", "plain") else arm == "listed",
-             "compactCatalog": arm == "compact"}
+             "listedReads": "direct" if arm in ("bounded", "compact", "plain", "index") else arm == "listed",
+             "compactCatalog": "static" if arm == "index" else arm == "compact"}
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
@@ -270,6 +272,18 @@ def longest_streak(calls):
     return longest
 
 
+def generation_summary(group):
+    """Never count unrecorded model calls as zero effort."""
+    complete = [row for row in group if row.get("generations") and len(row["generations"]) == row["steps"]]
+    steps = [s for row in complete for s in row["generations"]]
+    marked = [s for s in steps if type(s.get("reasoning_block")) is bool]
+    return dict(recorded_sessions=len(complete), missing_sessions=len(group) - len(complete),
+                recorded_steps=len(steps), steps_with_block_metadata=len(marked),
+                steps_with_reasoning_block=sum(s["reasoning_block"] for s in marked) if marked else None,
+                longest_recorded_step_ms=max((s["model_ms"] for s in steps), default=None),
+                max_recorded_output_tokens=max((s["output"] for s in steps), default=None))
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -279,6 +293,8 @@ def summarize(rows):
         tokens = [r["total_tokens"] for r in group]
         total = sum(tokens) if None not in tokens else None
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
+                           generations=generation_summary(group),
+                           seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
                            seconds=round(sum(r["seconds"] for r in group), 2),
                            tokens=total, tokens_per_success=round(total/wins, 1) if total is not None and wins else None,
@@ -308,7 +324,7 @@ def progress(run_id):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED
-        if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
+        if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
         with path.open(encoding="utf8", errors="replace") as stream:
@@ -328,6 +344,25 @@ def progress(run_id):
                 if ev.get("type") == "final":
                     row["finished"] = True
         output.append(row)
+    # A timeout or process error can end a trial without a final stream event.
+    # A persisted, completed grade belongs to the exact round, arm and case.
+    grades = ROOT / "results/local" / run_id / "rows.jsonl"
+    if grades.is_file() and grades.resolve() == grades:
+        index = {(r["round"], r["arm"], r["case"]): r for r in output}
+        with grades.open(encoding="utf8", errors="replace") as stream:
+            for line in stream:
+                if not line.endswith("\n"):
+                    continue
+                try:
+                    saved = json.loads(line)
+                    row = index.get((saved["round"], saved["arm"], saved["case"]))
+                    if row is None or type(saved["passed"]) is not bool:
+                        continue
+                    status = saved["status"]
+                    if type(status) is int or status == "timeout":
+                        row.update(finished=True, status=status, passed=saved["passed"])
+                except (ValueError, KeyError, TypeError):
+                    continue
     return output
 
 
@@ -375,18 +410,23 @@ def paired_summary(rows):
         raise ValueError("Unpaired attempts")
     if not policy and len(set(hashes.values())) != 2:
         raise ValueError("Identical instruction versions")
-    wins = losses = faster = 0
-    missing, common = [], []
+    wins = losses = faster = faster_when_both_pass = 0
+    missing, common, passed = [], [], []
     for key, pair in indexed.items():
         old, new = pair[arms[0]], pair[arms[1]]
         wins += new["passed"] and not old["passed"]
         losses += old["passed"] and not new["passed"]
         faster += new["seconds"] < old["seconds"]
+        if old["passed"] and new["passed"]:
+            passed.extend([old, new])
+            faster_when_both_pass += new["seconds"] < old["seconds"]
         if old["total_tokens"] is None or new["total_tokens"] is None:
             missing.append(key)
         else:
             common.extend([old, new])
     return dict(all_attempts=summarize(rows), pairs=len(indexed), gains=wins, losses=losses,
+                both_passed=summarize(passed), both_passed_pairs=len(passed) // 2,
+                candidate_faster_when_both_pass=faster_when_both_pass,
                 candidate_faster=faster, missing_usage=missing, matched_usage=summarize(common))
 
 
@@ -395,7 +435,8 @@ def main():
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
-    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "full", "named", "unseen", "catalog", "projects"], default="all",
+    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
+                        "full", "named", "unseen", "catalog", "projects", "static-check"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -447,6 +488,7 @@ def main():
                  "unseen": daily_cases.UNSEEN,
                  "catalog": ("refactor", "codec", "migration") + ARCHIVE,
                  "projects": daily_cases.PROJECTS,
+                 "static-check": ("codec",) + ARCHIVE[::-1] + ("calibration", "seminar") + daily_cases.FIELD,
                  "all": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE}[args.suite]
         for rep in range(args.rounds):
             e.RUNS = root / str(rep + 1)

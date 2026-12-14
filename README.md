@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Đo trên Qwen 4](results/published/listed-20261215/REPORT.md)** · Đã bật đọc trực tiếp trên dsh Web cho yêu cầu offline có danh sách tệp rõ ràng. Web đạt 3/3, một lượt hồi quy đạt 16/16. Tổng thời gian và token tăng so với mốc trước. Xem chi tiết từng phiên và các lượt trượt trong báo cáo.
+**[Đo trên Qwen 4](results/published/catalog-20261215/REPORT.md)** · Giữ [Guard 6 trên dsh Web](results/published/listed-20261215/REPORT.md). Trong lần kiểm tra lại, rút gọn danh sách skill khi đọc mã giảm 15,9% token nhưng tăng 14,1% thời gian trên năm cặp cùng đúng. Tắt suy luận dài chỉ đạt 7/16. Xem điểm từng phiên và lý do chọn cấu hình trong báo cáo.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Danh sách skill và suy luận](results/published/catalog-20261215/REPORT.md) | 49 | Rút gọn mô tả, thử tắt suy luận, đo từng bước và kiểm tra lại trên bài mới |
 | [Giới hạn tệp](results/published/listed-20261215/REPORT.md) | 59 | Hai cách giới hạn tìm kiếm, thời gian sau lần gọi cuối và token đọc từ cache |
 | [Cách trình bày](results/published/format-20261215/REPORT.md) | 38 | Đúng định dạng, sửa file, dạy học và nghiên cứu |
 | [Guard 4](results/published/guard4-20261215/REPORT.md) | 16 | Tránh nhắc viết lại sau khi tạo thành công file mới |
