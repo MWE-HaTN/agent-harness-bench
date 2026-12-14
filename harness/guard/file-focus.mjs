@@ -99,7 +99,33 @@ function readList(message) {
   return files
 }
 
-export function installFileFocus(ctx, mode, daily = false, listedReads = false) {
+// Omit only redundant discovery prose. Keep names, catalog metadata,
+// tool definitions, direct invocations and loaded skill instructions intact.
+function compactCatalog(messages, state) {
+  const described = new Set()
+  for (const message of messages) {
+    if (message.source?.kind !== 'agent-instructions') continue
+    for (const block of message.content ?? []) {
+      if (block.type !== 'text') continue
+      for (const match of block.text.matchAll(/`([a-z][a-z0-9_-]+)` \([^()\n]{5,}\)/g)) described.add(match[1])
+    }
+  }
+  if (!described.size) return [...messages]
+  return messages.map(message => {
+    const src = message.source
+    if (src?.kind !== 'skill-catalog' || src.form !== 'catalog' || src.incomplete || src.update ||
+        !Array.isArray(src.entries) || message.content?.length !== 1 || message.content[0].type !== 'text') return message
+    const entries = new Map(src.entries.map(e => [e.name, e.description]))
+    const original = message.content[0]
+    const text = original.text.replace(/^- `([a-z][a-z0-9_-]+)`: (.+)$/gm, (line, name, detail) =>
+      described.has(name) && entries.get(name) === detail ? '- `' + name + '`' : line)
+    if (text === original.text) return message
+    state.catalogSaved += original.text.length - text.length
+    return {...message, content: [{...original, text}]}
+  })
+}
+
+export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -131,15 +157,18 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false) 
     // can execute, without changing the tool catalog of the measured policy.
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
-    active.set(agent, {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files})
+    active.set(agent, {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, catalogSaved:0})
     owners.set(agent.session, agent)
   })
   // Only defer the catalog. Preserve instructions and explicit skill invocations.
   ctx.on('agent/pre-step', async ({agent, turn}, next) => {
     const decision = await next()
     if (decision.kind !== 'enter' || !active.has(agent) || active.get(agent).turn !== turn) return decision
-    const {scope, allow} = active.get(agent)
-    const messages = decision.messages.filter(m => allow.includes('skill') || m.source?.kind !== 'skill-catalog')
+    const state = active.get(agent)
+    const {scope, allow} = state
+    const messages = allow.includes('skill')
+      ? compact ? compactCatalog(decision.messages, state) : [...decision.messages]
+      : decision.messages.filter(m => m.source?.kind !== 'skill-catalog')
     if (scope && (daily === 'brief' || daily === 'local') && messages.some(m => m.source?.kind === 'user') &&
         !messages.some(m => m.source?.kind === 'file-focus')) {
       const read = daily === 'local' && (scope === 'static' || scope === 'read')

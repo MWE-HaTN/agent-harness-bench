@@ -149,6 +149,31 @@ test('Direct mode retains requested content search and hides unsolicited search'
   assert.deepEqual(masks,[['read','grep','mcp__agent_tools__run_python']])
 })
 
+test('Compact discovery preserves skill names, unknown metadata and invocation instructions', async () => {
+  const user = request('Phân tích tĩnh parser.ts, không chạy code.')
+  const rules = {...request('`abc-test` (đã mô tả) và `other`'),source:{kind:'agent-instructions'}}
+  const invoke = {...request('skill instructions'),source:{kind:'skill-invocation'}}
+  const catalog = {...request('intro\n- `abc-test`: duplicate text\n- `other`: keep this\nend'),
+    source:{kind:'skill-catalog',form:'catalog',entries:[
+      {name:'abc-test',description:'duplicate text'},{name:'other',description:'keep this'}]}}
+  const {claim, pre, masks} = rig({dailyFocus:'legacy',compactCatalog:true})
+  claim(user)
+  const result=await pre([rules,user,catalog,invoke])
+  assert.equal(result.messages[2].content[0].text,'intro\n- `abc-test`\n- `other`: keep this\nend')
+  assert.equal(result.messages[2].source,catalog.source)
+  assert.equal(result.messages[3],invoke)
+  assert.ok(masks[0].includes('skill'))
+  for (const flag of ['incomplete','update']) {
+    const changed={...catalog,source:{...catalog.source,[flag]:true}}
+    assert.equal((await pre([rules,user,changed])).messages[2],changed)
+  }
+  assert.equal((await pre([request(rules.content[0].text),catalog])).messages[1],catalog)
+  assert.ok(catalog.content[0].text.includes('duplicate text'))
+  const base = rig({dailyFocus:'legacy'})
+  base.claim(user)
+  assert.equal((await base.pre([rules,catalog])).messages[1],catalog)
+})
+
 function recoveredTrace() {
   const events = [{type:'turn/start',data:{turn:1}},
     {type:'user/message',data:request('Tạo result.json offline. Chỉ trả lời FINISHED.')}]

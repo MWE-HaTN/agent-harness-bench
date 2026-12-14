@@ -10,6 +10,28 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_trial_reasoning_selects_explicit_wire_and_preserves_base_profile(self):
+        from state_eval import request_no_reasoning
+        base = (Path(__file__).parent / "overlay-base.yml").read_text(encoding="utf8")
+        variant = request_no_reasoning(base)
+        self.assertIn('reasoning: "off"', variant)
+        self.assertIn('"off": "none"', variant)
+        self.assertEqual([s for s in variant.splitlines() if 'reasoning' not in s], base.splitlines())
+        with self.assertRaises(ValueError):
+            request_no_reasoning(base + base)
+
+    def test_step_counters_reject_incomplete_data_and_exclude_text(self):
+        events = [{"type":"step/start", "time":20},
+                  {"type":"assistant/message", "time":100, "data":{
+                      "usage":{"totalTokens":20, "outputTokens":5},
+                      "message":{"content":[{"type":"reasoning","text":"private"}]}}},
+                  {"type":"turn/end"}]
+        self.assertEqual(runner.step_counters(events), {"generations":[
+            dict(prompt=15, output=5, model_ms=80, reasoning_block=True)]})
+        self.assertEqual(runner.step_counters(events[:-1]), {})
+        self.assertEqual(runner.step_counters([events[0]] + events), {})
+        self.assertEqual(runner.step_counters(events[1:]), {})
+
     def test_cache_counts_require_complete_consistent_steps(self):
         usage = [{"inputTokens": 21, "outputTokens": 2, "totalTokens": 23},
                  {"inputTokens": 4, "cacheReadTokens": 22, "outputTokens": 9, "totalTokens": 35}]
@@ -75,6 +97,16 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        discovery = records("catalog", "catalog", 10) + records("catalog", "projects", 6)
+        self.assertEqual(runner.paired_summary(discovery)["pairs"],8)
+        for row in discovery:
+            self.assertEqual(row["catalog_chars_saved"] > 0, row["arm"] == "compact")
+            if "generations" in row:
+                self.assertEqual(len(row["generations"]), row["steps"])
+                self.assertEqual(sum(step["prompt"] + step["output"] for step in row["generations"]),
+                                 row["main_total"])
+                for step in row["generations"]:
+                    self.assertLessEqual(set(step), {"prompt", "output", "model_ms", "reasoning_block"})
         for folder, name in (("rules","repeat"),("guard4","runs"),("format","daily")):
             self.assertEqual({r["case"] for r in records(folder,name,12)},cohort)
         for folder, size in (("rules",6),("guard4",4),("format",4)):
@@ -337,7 +369,7 @@ class DailyBenchTests(unittest.TestCase):
         self.assertTrue(cases.counterexample('{"a": 2, "b": 3, "rule":"Nếu tích chẵn thì ít nhất một số chẵn."}'))
 
     def test_only_task_inputs_are_created(self):
-        for name in cases.NAMES + cases.CHALLENGE + cases.TRANSFER + cases.EXTENDED + cases.UNSEEN:
+        for name in cases.NAMES + cases.CHALLENGE + cases.TRANSFER + cases.EXTENDED + cases.UNSEEN + cases.PROJECTS:
             with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
                 ws = Path(tmp)
                 spec = runner.daily(name)
@@ -357,3 +389,31 @@ class DailyBenchTests(unittest.TestCase):
                 self.assertFalse(writes or skills)
                 self.assertTrue(grade(expected[name], None))
                 self.assertFalse(grade("OK " + expected[name], None))
+
+    def test_new_project_tasks_are_graded_without_executing_code(self):
+        grade = runner.daily("calibration")["grade"]
+        values = []
+        level = 4
+        for delta in (3, -2, 9, -15, 4, 1, -128, 127):
+            level += delta
+            if level >= 0:
+                values.append(level - 3)
+        self.assertTrue(grade(json.dumps(values), {}, None))
+        self.assertFalse(grade(json.dumps(values[:-1]), {}, None))
+        grade = runner.daily("seminar")["grade"]
+        explanation = dict(claim="B", first=[[5,7],[5,7]], second=[[5,7,9],[1]])
+        self.assertTrue(grade(json.dumps(explanation), {}, None))
+        self.assertFalse(grade(json.dumps({**explanation, "claim":"C"}), {}, None))
+        spec = runner.daily("settlement")
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            spec["setup"](ws)
+            self.assertFalse(spec["grade"]("DONE", {}, ws))
+            for name in spec["writes"]:
+                path = ws / name
+                text = path.read_text().replace("due(", "amount_due(").replace("import due", "import amount_due")
+                path.write_text(text)
+            self.assertTrue(spec["grade"]("DONE", {}, ws))
+            path = ws / "document.py"
+            path.write_text(path.read_text().replace('"due"', '"amount_due"'))
+            self.assertFalse(spec["grade"]("DONE", {}, ws))

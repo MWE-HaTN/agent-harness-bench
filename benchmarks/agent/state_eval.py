@@ -170,7 +170,17 @@ def in_scope(case, tools):
     return all(tool in allowed for tool in tools)
 
 
-def execute(e, root, case, arm, key, timeout, setup, question, guard=None):
+def request_no_reasoning(overlay):
+    """Set the pi-ai wire value explicitly in this trial's temporary profile only."""
+    api = "        api: openai-completions\n"
+    model = "            contextWindow: "
+    if overlay.count(api) != 1 or overlay.count(model) != 1:
+        raise ValueError("Expected a single OpenAI completions route and a single model")
+    return overlay.replace(api, api + '        reasoning: "off"\n').replace(
+        model, '            reasoningEfforts: {"off": "none", "high": "high"}\n' + model)
+
+
+def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no_reasoning=False):
     """One fresh workspace, session directory, tool store and dsh process per attempt."""
     base = arm == "base-v3"
     ws = root / arm / case
@@ -205,6 +215,8 @@ def execute(e, root, case, arm, key, timeout, setup, question, guard=None):
             if name == "overlay-base.yml":
                 text = path.read_text(encoding="utf-8").replace(
                     (e.HERE / "sessions").as_posix(), (home / "sessions").as_posix())
+                if no_reasoning:
+                    text = request_no_reasoning(text)
                 if base:
                     text += "\n- id: tool-web\n  name: '@deepseek-ai/dsh-tool-web'\n  disabled: true\n"
                 path.write_text(text, encoding="utf-8")

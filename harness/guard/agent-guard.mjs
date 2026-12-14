@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput } from './answer-check.mjs?output-v1'
-import { installFileFocus } from './file-focus.mjs?scope-v5'
+import { installFileFocus } from './file-focus.mjs?scope-v6'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false } }
@@ -44,7 +44,8 @@ export function apply(ctx, config = {}) {
   const focused = config.fileFocus === true
     ? installFileFocus(ctx, config.fileMode ?? 'inline',
       ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus,
-      config.listedReads === 'direct' ? 'direct' : config.listedReads === true) : undefined
+      config.listedReads === 'direct' ? 'direct' : config.listedReads === true,
+      config.compactCatalog === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -77,7 +78,8 @@ export function apply(ctx, config = {}) {
       // A tool count is not proof of an error. Preserve the user's requested
       // response on scoped turns unless the public format checker found a defect.
       if (state?.scope && state.turn === ev.turn && !targeted) {
-        note({triggered:false, n, limit, focused:true, scope:state.scope, listed:!!state.files, error:state.error})
+        note({triggered:false, n, limit, focused:true, scope:state.scope, listed:!!state.files,
+          catalogSaved:state.catalogSaved, error:state.error})
         return
       }
       if (targeted ? issue === 'valid' : n < limit) {

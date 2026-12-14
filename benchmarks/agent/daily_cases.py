@@ -8,6 +8,63 @@ CHALLENGE = ("timeline", "audit", "logic")
 TRANSFER = ("handoff", "ledger")
 EXTENDED = ("rotation", "migration", "workshop", "selection")
 UNSEEN = ("retention", "signals", "replication")
+PROJECTS = ("calibration", "seminar", "settlement")
+
+
+def project_case(name):
+    """Independent offline work samples. No imports of files in a trial workspace."""
+    if name == "calibration":
+        files = {
+            "reader.py": "def expand(raw, start):\n    at = start\n    for b in raw:\n"
+                         "        at += b - 256 if b > 127 else b\n        yield at\n",
+            "display.py": "from reader import expand\ndef chart(data, seed, bias):\n"
+                          "    values = expand(bytes.fromhex(data), seed)\n"
+                          "    return [v - bias for v in values if v >= 0]\n",
+            "station.json": '{"seed": 4, "bias": 3}',
+            "data.txt": "03 FE 09 F1 04 01 80 7F\n",
+        }
+        question = ("Phân tích tĩnh định dạng của thiết bị đo cũ, không chạy mã trong tệp. "
+                    "Dùng reader.py, display.py, station.json và data.txt. "
+                    "Chỉ trả về mảng JSON mà chart sẽ hiển thị cho dữ liệu và thông số trên.")
+        return question, files, lambda text, ws: as_json(text) == [4, 2, 11, 0, 1, 0], set(), {"re-dich-nguoc"}
+    if name == "seminar":
+        files = {
+            "model.py": "class Cart:\n    goods = []\n    def add(self, x):\n        self.goods.append(x)\n",
+            "exercise.py": "from model import Cart\na, b = Cart(), Cart()\na.add(5)\nb.add(7)\n"
+                           "print(a.goods, b.goods)\nb.goods = [1]\na.add(9)\nprint(a.goods, b.goods)\n",
+            "claims.md": "A. Mỗi đối tượng luôn tự có danh sách riêng từ đầu.\n"
+                         "B. Ban đầu hai đối tượng dùng chung thuộc tính lớp. Phép gán tạo thuộc tính riêng trên b.\n"
+                         "C. Gán b.goods thay luôn danh sách của lớp.\n",
+        }
+        question = ("Phân tích tĩnh bài học Python trong model.py, exercise.py và claims.md, không chạy mã. "
+                    "Chọn lời giải thích đúng và cho biết kết quả hai lần in. Chỉ trả JSON có claim "
+                    "(mã lời giải thích), first và second (mỗi giá trị là mảng gồm hai danh sách theo thứ tự in).")
+        expected = {"claim": "B", "first": [[5, 7], [5, 7]], "second": [[5, 7, 9], [1]]}
+        return question, files, lambda text, ws: as_json(text) == expected, set(), {"code-kiem-thu"}
+    if name == "settlement":
+        files = {
+            "charges.py": "def due(base, tax):\n    return base + tax\n",
+            "screen.py": "from charges import due as cost\ndef view(row):\n    return cost(*row)\n",
+            "ledger.py": "import charges as fees\ndef total(rows):\n    return sum(fees.due(*x) for x in rows)\n",
+            "local.py": "def due(days):\n    return days > 0\n",
+            "queueing.py": "from local import due\ndef pending(n):\n    return due(n)\n",
+            "document.py": 'from charges import due\ndef render(x):\n    return {"due": due(*x)}\n',
+            "schema.json": '{"field":"due"}',
+        }
+        expected = {k: files[k].replace("due", "amount_due").replace('"amount_due"', '"due"')
+                    for k in ("charges.py", "screen.py", "ledger.py", "document.py")}
+        def correct(text, ws):
+            try:
+                return text.strip() == "DONE" and all(
+                    ast.dump(ast.parse((ws / filename).read_text(encoding="utf8"))) == ast.dump(ast.parse(source))
+                    for filename, source in expected.items())
+            except (OSError, SyntaxError, UnicodeError, ValueError):
+                return False
+        question = ("Offline. Đổi tên hàm due của charges.py thành amount_due và sửa mọi nơi dùng hàm đó. "
+                    "Giữ nguyên bí danh nhập, tên khóa dữ liệu và mọi phần khác. Không chạy mã. "
+                    "Chỉ trả DONE khi đã sửa xong.")
+        return question, files, correct, set(expected), {"code-kiem-thu"}
+    raise ValueError(name)
 
 
 def listed_case(name, prefix=""):
@@ -81,6 +138,8 @@ def lesson_ok(text):
 
 
 def build(name):
+    if name in PROJECTS:
+        return project_case(name)
     if name in UNSEEN:
         return listed_case(name)
     if name == "rotation":
