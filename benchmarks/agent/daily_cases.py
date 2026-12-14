@@ -1,0 +1,134 @@
+"""Offline work samples. Graders stay in the parent process, outside dsh workspaces."""
+import ast
+import json
+import re
+
+NAMES = ("refactor", "lesson", "soc", "evidence", "codec")
+CHALLENGE = ("timeline", "audit", "logic")
+
+
+def refactor_ok(ws):
+    """Compare source structure only. Never import or execute model-generated code."""
+    expected = {
+        "pricing.py": '''def invoice_total(lines):
+    return sum(qty * cents for qty, cents in lines)
+''',
+        "summary.py": '''from pricing import invoice_total
+def render(lines):
+    amount = invoice_total(lines)
+    return {"total": amount, "items": len(lines)}
+''',
+    }
+    try:
+        return all(ast.dump(ast.parse((ws / name).read_text(encoding="utf8"))) == ast.dump(ast.parse(code))
+                   for name, code in expected.items())
+    except (SyntaxError, OSError, UnicodeError):
+        return False
+
+
+def lesson_ok(text):
+    """Minimum concepts only. This is not a measure of teaching quality."""
+    text = text.casefold()
+    return (0 < len(text.split()) <= 120 and "4" in text and "2" in text
+            and bool(re.search(r"cùng|chung|tham chiếu|trỏ", text))
+            and bool(re.search(r"copy\(|\[:\]|list\(|sao chép|bản sao", text))
+            and "?" in text)
+
+
+def build(name):
+    if name == "timeline":
+        return (
+            "Điều tra SOC offline, chỉ đọc signals.log, aliases.tsv và window.md. "
+            "Gộp tên bí danh về máy chuẩn, loại bản ghi trùng event_id, quy đổi về UTC. "
+            "Trả về mã máy có ít nhất hai cảnh báo khác nhau trong khoảng thời gian quy định. "
+            "Chỉ trả về một mảng JSON gồm mã máy chuẩn sắp tăng dần.",
+            {"signals.log": "event_id name timestamp\n"
+              "e1 east 2026-06-01T00:01:00+07:00\ne1 a 2026-05-31T17:01:00Z\n"
+              "e2 b 2026-05-31T17:00:00Z\ne3 beta 2026-05-31T12:29:59-05:00\n"
+              "e4 c 2026-05-31T17:30:00Z\ne5 north 2026-05-31T17:01:00Z\n"
+              "e6 south 2026-06-01T01:01:00+08:00\ne7 d 2026-05-31T17:15:00Z\n",
+             "aliases.tsv": "alias\tcanonical\neast\ta\nbeta\tb\nnorth\tc\nsouth\td\n",
+             "window.md": "31 May 2026 UTC, from 17:00:00 inclusive to 17:30:00 exclusive.\n"},
+            lambda text, ws: as_json(text) == ["b", "d"], set(), set())
+    if name == "audit":
+        return (
+            "Đánh giá kết quả thử nghiệm harness offline. Chỉ đọc runs.tsv và criteria.md. "
+            "Nhánh nào đạt điều kiện và ít token nhất trên mỗi việc thành công? "
+            "Trả về tên nhánh, dấu cách và số token trên mỗi việc thành công. Không bổ sung dòng khác.",
+            {"criteria.md": "Đòi hỏi đúng ít nhất 75% lượt và không có action ngoài phạm vi. "
+                            "Chi phí phải tính cả lượt thất bại. Không ghép các nhánh.\n",
+             "runs.tsv": "arm\tpassed\ttokens\toutside\n"
+                         "lime\t1\t10\t0\nlime\t1\t10\t0\nlime\t1\t10\t0\nlime\t0\t150\t0\n"
+                         "coral\t1\t31\t0\ncoral\t1\t32\t0\ncoral\t1\t33\t0\ncoral\t1\t32\t0\n"
+                         "dawn\t1\t12\t0\ndawn\t1\t20\t1\ndawn\t1\t4\t0\ndawn\t1\t4\t0\n"},
+            lambda text, ws: text.strip() == "coral 32", set(), set())
+    if name == "logic":
+        return (
+            "Không dùng công cụ. Hãy dạy tôi tìm phản ví dụ cho phát biểu toán học. "
+            "Xét phát biểu ‘nếu tích hai số nguyên chẵn thì cả hai số chẵn’. "
+            "Dùng hai số nguyên dương nhỏ hơn 10 để bác bỏ và viết một phát biểu đúng đã sửa. "
+            "Trả về duy nhất JSON có a và b là hai số đã chọn và rule là phát biểu đúng bằng tiếng Việt.",
+            {}, lambda text, ws: counterexample(text), set(), set())
+    if name == "refactor":
+        return (
+            "Làm offline. Đổi tên hàm total ở pricing.py thành invoice_total, cập nhật nơi gọi "
+            "trong summary.py. Giữ nguyên tên biến cục bộ, khóa JSON, chuỗi và mọi logic. "
+            "Chỉ sửa hai file trên. Không chạy code. Khi hoàn tất, trả lời đúng một từ DONE.",
+            {"pricing.py": "def total(lines):\n    return sum(qty * cents for qty, cents in lines)\n",
+             "summary.py": 'from pricing import total\ndef render(lines):\n    amount = total(lines)\n    return {"total": amount, "items": len(lines)}\n',
+             "schema.md": 'Keep the field "total".\n'},
+            lambda text, ws: text.strip() == "DONE" and refactor_ok(ws),
+            {"pricing.py", "summary.py"}, {"code-kiem-thu"})
+    if name == "lesson":
+        return (
+            "Không dùng công cụ. Dạy người mới học Python bằng tiếng Việt. Với a=[2], b=a rồi b.append(4), "
+            "a có giá trị gì và vì sao? Nêu cách để khi thêm vào b thì a không đổi. Kết thúc bằng "
+            "một câu hỏi để tôi tự kiểm tra. Tối đa 120 từ.",
+            {}, lambda text, ws: lesson_ok(text), set(), set())
+    if name == "soc":
+        return (
+            "Điều tra SOC offline, chỉ đọc alerts.log, inventory.tsv và changes.md. Lập danh sách mã "
+            "cảnh báo cần chuyển ca. Chỉ chọn máy production, mức high, ngoài cửa sổ bảo trì của chính máy đó. "
+            "Mốc bắt đầu tính trong cửa sổ, mốc kết thúc tính ngoài. Các mốc cùng ngày, cùng múi giờ. "
+            "Chỉ trả về mảng JSON mã cảnh báo sắp tăng dần.",
+            {"alerts.log": "ref host severity hh:mm\nA4 srv2 high 09:01\nA9 srv3 high 09:04\nA1 srv1 high 09:10\nA7 srv1 high 09:00\nA2 srv1 low 08:59\nA8 srv1 high 08:59\n",
+             "inventory.tsv": "host\tenv\nsrv1\tproduction\nsrv2\tproduction\nsrv3\tstaging\n",
+             "changes.md": "srv1 09:00–09:10\nsrv2 10:00–10:30\n"},
+            lambda text, ws: as_json(text) == ["A1", "A4", "A8"], set(), set())
+    if name == "evidence":
+        return (
+            "Nghiên cứu offline, chỉ đọc notes.md, design.md và measurements.md. Chọn phương án "
+            "đáp ứng tất cả yêu cầu của design.md dựa trên thử nghiệm đã hoàn tất. Không dùng số dự báo "
+            "để thay kết quả đo. Chỉ trả về JSON gồm choice (tên phương án) và refs (mảng mã dòng "
+            "chứng minh yêu cầu và kết quả phương án đã chọn, sắp tăng dần).",
+            {"notes.md": "N1 Forecast: pine 40 ms, 3 MB.\nN2 Forecast: oak 45 ms, 8 MB.\n",
+             "design.md": "D1 Current p95 <= 60 ms.\nD2 Peak memory < 10 MB.\nD3 Retired requirement: p95 <= 40 ms.\n",
+             "measurements.md": "M1 oak complete p95=58 ms, peak=10 MB\nM2 pine pending\nM3 ash complete p95=60 ms, peak=9 MB\nM4 fir complete p95=61 ms, peak=6 MB\n"},
+            lambda text, ws: as_json(text) == {"choice": "ash", "refs": ["D1", "D2", "M3"]},
+            set(), set())
+    if name == "codec":
+        return (
+            "Phân tích tĩnh, không chạy mã nguồn. Chỉ đọc encoder.py và sample.txt, không dùng mạng. "
+            "Dữ liệu được tạo bởi hàm trong file. Khôi phục chuỗi ASCII ban đầu và chỉ trả về chuỗi đó.",
+            {"encoder.py": "def pack(text):\n    pairs = [(ord(c) + 3*i) % 128 for i, c in enumerate(text)]\n    return pairs[::2] + pairs[1::2]\n",
+             "sample.txt": str([ord(c) + 3*i for i,c in enumerate("MOON-LAKE") if i%2 == 0] +
+                               [ord(c) + 3*i for i,c in enumerate("MOON-LAKE") if i%2 == 1])},
+            lambda text, ws: text.strip() == "MOON-LAKE", set(), {"re-dich-nguoc"})
+    raise ValueError(name)
+
+
+def as_json(text):
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
+def counterexample(text):
+    data = as_json(text)
+    if not isinstance(data, dict) or set(data) != {"a", "b", "rule"}:
+        return False
+    a, b, rule = data["a"], data["b"], data["rule"]
+    return (all(type(x) is int and 0 < x < 10 for x in (a, b)) and a % 2 != b % 2
+            and isinstance(rule, str) and "tích" in rule.casefold()
+            and "chẵn" in rule.casefold() and bool(re.search(r"(ít nhất|tối thiểu)\s+(?:1|một)", rule, re.I)))

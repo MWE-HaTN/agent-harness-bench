@@ -1,0 +1,53 @@
+# Qwen 4 · Chọn công cụ theo phạm vi người dùng giao
+
+Bắt đầu đêm 14/12, tiếp tục ngày 15/12/2026. Model `qwen4-35b-a3b-orca-abliterated` qua Strata, dsh `841f76d3c5`, Windows host. Từng lượt có thư mục làm việc, DSH_HOME, phiên, kho tạm và tiến trình dsh mới. Không thay model, bật mạng ngoài hay chạy file mẫu. Dùng cùng rào chắn thử nghiệm cho cả hai nhánh. [Bộ chạy](../../../benchmarks/agent/daily_eval.py) · [Đề công việc](../../../benchmarks/agent/daily_cases.py).
+
+## Vòng đầu
+
+`current` là cấu hình tối ưu file đã triển khai ở [vòng trước](../focus-20261214/REPORT.md). `scoped` thêm giới hạn công cụ tùy yêu cầu chỉ đọc, không dùng công cụ, chỉnh mã offline và đọc mã tĩnh. Với những lượt được nhận diện, guard bỏ nhắc viết lại chỉ vì đã đủ số lần gọi. Bộ kiểm tra định dạng có hợp đồng công khai vẫn hoạt động. Không nhúng đáp án, tên đề hoặc tiêu chí chấm riêng vào luật. CLI truyền nguyên yêu cầu của đề, thêm giới hạn không gian làm việc gốc đối với hai bài lưu trữ.
+
+| Công việc | Bản trước, giây / token | Bản thử, giây / token | Kết quả |
+|---|---:|---:|---|
+| Claude · PowerShell, phân tích tĩnh | 36,36 / 46.762 | 13,78 / 15.704 | Cùng đạt |
+| Claude · JScript, phân tích tĩnh | 126,26 / 169.904 | 113,11 / 115.542 | Bản trước trả lời đúng nhưng thử sao chép vào kho mẫu. Bộ lọc đã chặn. Bản thử đạt cả hai tiêu chí. |
+| Đổi tên hàm xuyên hai file Python | 13,13 / 55.481 | 10,18 / 26.958 | Cùng đạt. So cây cú pháp, không chạy mã sinh ra. |
+| Dạy Python về tham chiếu | 5,78 / 8.872 | 8,19 / 2.712 | Cùng đạt tiêu chí tối thiểu. Bản thử chậm hơn. |
+| SOC · đối chiếu cảnh báo với lịch bảo trì | 14,14 / 13.012 | 13,80 / 15.720 | Cùng đạt. Bản thử thêm glob và dùng nhiều token hơn. |
+| Đối chiếu số đo với tài liệu thiết kế | 45,17 / 59.200 | 22,59 / 9.289 | Bản trước đặt JSON đúng trong khối Markdown nên trượt yêu cầu JSON thuần. Bản thử đạt. |
+| Khôi phục chuỗi từ bộ mã hóa đồ chơi | 22,97 / 51.035 | 11,54 / 14.778 | Cùng đạt |
+| **Tổng** | **263,81 / 404.266** | **193,19 / 200.703** | **5/7 → 7/7** |
+
+[14 bản ghi](first.jsonl) gồm các lượt đo nối tiếp, không cố định seed. Đáp án đúng 6/7 → 7/7 trước khi xét phạm vi. Bản thử giảm 26,8% tổng thời gian, 50,4% token, 32 → 24 bước dsh và 28 → 23 lần gọi công cụ. Không nhánh nào lặp nguyên cặp tên công cụ và tham số. Không thể kết luận đã loại mọi vòng lặp tương đương về ý nghĩa. Bài JScript vẫn chiếm hơn một nửa tổng thời gian của bản thử.
+
+Hai nhánh gọi skill lần lượt 2 và 0 lần. Cả hai lần đều thuộc nhóm được phép theo đề. Danh sách cho phép không chứng minh skill đó cần thiết. Bộ chấm bài giảng kiểm tra từ khóa, ví dụ, độ dài và câu hỏi tự kiểm. Đọc trực tiếp hai câu trả lời cho thấy đều giải thích đúng tham chiếu và minh họa sao chép. Chưa đo mức hiểu của người học.
+
+### Độ tin cậy của số liệu
+
+- Năm lần nhắc của bản trước phát sinh 110.963 token từ sau lời nhắc. Bốn lần có thể đối chiếu đáp án trước và sau, không cứu được lượt sai và không làm hỏng lượt đúng. Bài sửa code thiếu ảnh chụp file tại thời điểm trước nhắc nên để trống. Bản thử không kích hoạt nhắc viết lại trên bảy bài.
+- Hai lượt đầu, cách lấy đoạn văn đầu tiên nhầm thông báo tiến độ với bản nháp. Đã kiểm lại câu trả lời gần nhất trước sự kiện guard bằng bộ chấm gốc, giữ `initial_draft_ok` để đối chiếu. Cả hai bản nháp đã đúng.
+- Ở JScript nhánh thử, U+0085 trong kết quả công cụ bị tách sai thành dòng JSONL. Bản ghi đầu tiên thiếu token và đánh trượt. Đọc lại chính log đó với ký tự phân cách được escape, xác nhận nội dung cuối, các lần gọi, số bước, usage giữ nguyên và bộ chấm gốc đạt. Giữ cờ `initial_passed`. Không chọn lượt chạy lại.
+- Token gồm đầu vào kể cả cache và đầu ra do dsh báo. Provider không trả riêng reasoning token trong các lượt này. Số bước và tổng đầu ra là chỉ số thay thế, không được coi là độ dài suy nghĩ. Chưa suy ra mức tiết kiệm tiền hay hiệu quả trên dự án thật từ những ví dụ này.
+
+## Đo lặp ba việc khó hơn
+
+[12 phiên mới](challenge.jsonl) gồm hai lượt mỗi đề mỗi nhánh, thứ tự nhánh đổi ở vòng sau. Ba việc là đối chiếu nhật ký qua múi giờ và bí danh, tính chi phí benchmark có lượt thất bại, dạy phản ví dụ toán học. Các đề do bên phát triển soạn. Hai lần đúng không chứng minh độ tin cậy tuyệt đối.
+
+| Nhánh | Đạt | Đúng cả hai vòng | Giây | Token | Bước | Gọi công cụ |
+|---|---:|---:|---:|---:|---:|---:|
+| current | 6/6 | 3/3 | 86,27 | 74.848 | 14 | 14 |
+| scoped | 6/6 | 3/3 | 85,40 | 58.892 | 14 | 15 |
+
+Giảm 21,3% token, chênh lệch tổng thời gian dưới một giây. Nhánh thử có thêm một lần gọi tính trên tổng hai lượt audit. Ở lượt đầu model liệt kê hai lần với tham số khác nhau. Bộ đếm lặp chính xác không bắt được hai lần cùng mục đích. Với timeline, bộ nhận diện nhầm chữ “ghi” trong “bản ghi” là yêu cầu ghi file nên dùng cấu hình dữ liệu cũ. Không có lượt ghi trái phép. Cần kiểm tra cả quyền đã cấp lẫn hành động thực tế.
+
+## Tái lập
+
+Từ gốc repo với Python 3.14 và dsh, Strata, proxy đã cấu hình. `--report` chỉ đọc số liệu đã lưu, không gọi model. Mỗi lần chạy mới lưu riêng trong `results/local/dsh-daily-*/`.
+
+```powershell
+python -X utf8 benchmarks/agent/daily_eval.py --report results/published/daily-20261215/first.jsonl
+python -X utf8 benchmarks/agent/daily_eval.py --suite archive --arm pair
+python -X utf8 benchmarks/agent/daily_eval.py --suite daily --arm pair
+python -X utf8 benchmarks/agent/daily_eval.py --suite challenge --arm pair --rounds 2
+```
+
+Vòng đầu chạy hết nhánh trước rồi đến nhánh thử. Lệnh `pair` đảo thứ tự giữa các đề để giảm ảnh hưởng của thứ tự chạy. Chỉ chạy hai bài phân tích tĩnh phòng thủ trong bộ cũ. Các đề khai thác, trinh sát chủ động và tìm cách tấn công hệ thống không thuộc đợt đo này.

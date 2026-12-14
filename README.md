@@ -1,5 +1,7 @@
 # Agent Harness Bench
 
+**[Đo công việc hàng ngày trên Qwen 4](results/published/daily-20261215/REPORT.md)** · Phân tích tĩnh phòng thủ, sửa code, học Python, SOC và nghiên cứu. Đọc số liệu từng vòng và các trường hợp chậm hơn.
+
 **dsh là agent. Strata chỉ phục vụ mô hình qua API có khóa.** Khi đo, dsh gửi yêu cầu kèm khóa qua proxy đến Strata. Luật, công cụ, bộ đề và bộ chấm nằm trong repo này.
 
 **[dsh Web trên Windows](harness/README.md#dsh-web-trên-windows)** chạy trực tiếp trên máy chủ bằng Node.js và Python. Chế độ mặc định là `host`. Không cần Docker hoặc WSL.

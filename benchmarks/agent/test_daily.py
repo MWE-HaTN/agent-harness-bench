@@ -1,0 +1,80 @@
+"""No live model or original answer files needed."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import daily_cases as cases
+import daily_eval as runner
+
+
+class DailyBenchTests(unittest.TestCase):
+    def test_summary_keeps_failures_and_unknown_usage(self):
+        row = dict(arm="x", case="case", calls=["read"], passed=True, scope_ok=True, steps=2,
+                   seconds=1.2, total_tokens=40, duplicates=0, unrelated_skills=0, reviews=0,
+                   regression=False, rescued=False)
+        failed = dict(row, passed=False, scope_ok=False)
+        stats = runner.summarize([row, failed])["x"]
+        self.assertEqual((stats["consistent"], stats["passed"], stats["scope_failures"]), (0,1,1))
+        self.assertEqual(stats["tokens_per_success"], 80)
+        failed["total_tokens"] = None
+        self.assertIsNone(runner.summarize([row, failed])["x"]["tokens"])
+
+    def test_review_uses_last_visible_message_before_steer(self):
+        def answer(value, count):
+            return {"type": "assistant/message", "data": {
+                "message": {"content": [{"type":"thinking","text":"private"},
+                                        {"type":"text","text":value}]},
+                "usage": {"totalTokens":count}}}
+        events = [answer("progress", 100), answer("draft", 250),
+                  {"type":"user/message", "data":{"source":{"kind":"agent-guard"}}},
+                  answer("final", 400)]
+        self.assertEqual(runner.review_snapshot(events), ("draft", 350))
+        self.assertEqual(runner.review_snapshot(events[:2]), (None, None))
+
+    def test_jsonl_is_split_only_on_lf(self):
+        class Parser:
+            def parse(self, path):
+                return [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "events.jsonl"
+            events = [{"type":"tool_result","result":s} for s in ("a\x85b","c\u2028d","e\u2029f")]
+            path.write_text("".join(json.dumps(row,ensure_ascii=False)+"\n" for row in events),encoding="utf8")
+            before = path.read_bytes()
+            self.assertEqual(runner.parse_events(Parser(),path),events)
+            self.assertEqual(path.read_bytes(),before)
+
+    def test_refactor_checks_every_statement_and_preserves_json_keys(self):
+        spec = runner.daily("refactor")
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            spec["setup"](ws)
+            self.assertFalse(spec["grade"]("DONE",{},ws))
+            for name in ("pricing.py","summary.py"):
+                p = ws/name
+                p.write_text(p.read_text().replace("total", "invoice_total").replace(
+                    '"invoice_total"', '"total"'))
+            self.assertTrue(spec["grade"]("DONE",{},ws))
+            with (ws/"pricing.py").open("a") as f:
+                f.write("print('extra behavior')\n")
+            self.assertFalse(spec["grade"]("DONE",{},ws))
+
+    def test_machine_formats_and_teaching_basics(self):
+        evidence = runner.daily("evidence")["grade"]
+        doc = '{"choice":"ash","refs":["D1","D2","M3"]}'
+        self.assertTrue(evidence(doc,{},None))
+        self.assertFalse(evidence("~~~json\n"+doc+"\n~~~",{},None))
+        self.assertFalse(evidence(doc.replace("M3","M2"),{},None))
+        self.assertFalse(cases.lesson_ok("2 4"))
+        self.assertFalse(cases.counterexample('{"a": 2, "b": 4, "rule":"tích chẵn khi ít nhất một số chẵn"}'))
+        self.assertTrue(cases.counterexample('{"a": 2, "b": 3, "rule":"Nếu tích chẵn thì ít nhất một số chẵn."}'))
+
+    def test_only_task_inputs_are_created(self):
+        for name in cases.NAMES + cases.CHALLENGE:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
+                ws = Path(tmp)
+                spec = runner.daily(name)
+                files = spec["setup"](ws)
+                self.assertEqual(set(files), set(cases.build(name)[1]))
+                self.assertFalse(spec["grade"]("", {}, ws))
+                self.assertNotIn("mcp__agent_tools__sample_add",spec["tools"])

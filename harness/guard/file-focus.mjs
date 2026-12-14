@@ -25,7 +25,37 @@ function namedInputs(message) {
     !/[*?\[\]]|\b(?:glob|grep|discover|list|search|find|directory|folder|recursive)\b|liệt kê|tìm|duyệt thư mục|khớp mẫu|mọi tệp|tất cả các (?:tệp|file)/.test(text.replace(/\?(?=\s|$)/g, ''))
 }
 
-export function installFileFocus(ctx, mode) {
+// Interpret scope only from a single direct user instruction, never from a
+// document, a tool response, a skill or a model-generated continuation.
+export function taskScope(message) {
+  if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
+      message.content[0].type !== 'text') return
+  const text = message.content[0].text.normalize('NFC').toLowerCase()
+  if (text.length > 2400 || /https?:|www\.|\x60{3}|(?:^|\s)[$@/][\w-]/.test(text)) return
+  if (/(?:^|[.!?\n]\s*)\s*(?:không (?:dùng|sử dụng|gọi) công cụ|no tools|do not use tools)[.!\s]*$/m.test(text) ||
+      /^(?:không (?:dùng|sử dụng|gọi) công cụ|no tools|do not use tools)[.!]\s/.test(text)) return 'text'
+  if (/\b(?:online|browser|http|api|shell|terminal|npm|git|plugin|subagent)\b|tra cứu|tìm trên mạng|trình duyệt/.test(text)) return
+  const file = /\.[a-z][a-z0-9]{0,7}\b/.test(text)
+  if (!file) return
+  const local = /\boffline\b|\bno network\b|không (?:truy cập|dùng|sử dụng) (?:mạng|internet|web)/.test(text)
+  const readonly = /chỉ đọc|không ghi (?:file|tệp)|read[- ]only|do not write/.test(text)
+  const staticOnly = /phân tích tĩnh|static analysis/.test(text) && /không chạy|do not (?:execute|run)/.test(text)
+  if (staticOnly && /\.(?:js|ps1|py|ts|txt|log|vbs|java|c|cpp|go|rs)\b/.test(text)) return 'static'
+  if (!local) return
+  if (readonly && !/ghi (?!file|tệp)|tạo |cập nhật |sửa |viết vào|write to|save to|create |update /.test(text)) return 'read'
+  if (/\.(?:py|ts|js|java|go|rs|cpp|c)\b/.test(text) &&
+      /không chạy|do not (?:run|execute)/.test(text) &&
+      /đổi tên|sửa|refactor|rename|edit/.test(text)) return 'edit'
+}
+
+const scopedTools = {
+  text: [],
+  read: ['read', 'glob', 'grep', 'mcp__agent_tools__run_python'],
+  static: ['read', 'glob', 'grep', 'skill', 'mcp__agent_tools__run_python'],
+  edit: ['read', 'glob', 'grep', 'skill', 'write', 'edit', 'apply_patch'],
+}
+
+export function installFileFocus(ctx, mode, daily = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -39,23 +69,28 @@ export function installFileFocus(ctx, mode) {
   ctx.on('agent/inbox/claimed', ({agent, message, turn}) => {
     if (message?.source?.kind !== 'user') return
     release(agent)
-    if (agent.model?.current()?.provider !== 'strata-local' || !offlineFiles(message)) return
+    if (agent.model?.current()?.provider !== 'strata-local') return
+    const scope = daily ? taskScope(message) : undefined
+    if (!scope && !offlineFiles(message)) return
     const tools = agent.ctx?.tools
     if (!tools?.restrict || !tools.getAll) return
     const direct = (mode === 'direct' || mode === 'inline') && namedInputs(message)
-    const allow = tools.getAll(agent).map(t => t.name).filter(name =>
-      fileTools.has(name) && !(direct && (name === 'glob' || name === 'grep')))
-    if (!allow.includes('read') || !allow.includes('write')) return
+    const allow = tools.getAll(agent).map(t => t.name).filter(name => scope
+      ? scopedTools[scope].includes(name)
+      : fileTools.has(name) && !(direct && (name === 'glob' || name === 'grep')))
+    if (!scope && (!allow.includes('read') || !allow.includes('write'))) return
     const dispose = tools.restrict({allow})
-    active.set(agent, {turn, dispose, error: false, direct})
+    active.set(agent, {turn, dispose, error: false, direct, scope, allow})
     owners.set(agent.session, agent)
   })
   // Only defer the catalog. Preserve instructions and explicit skill invocations.
   ctx.on('agent/pre-step', async ({agent, turn}, next) => {
     const decision = await next()
     if (decision.kind !== 'enter' || !active.has(agent) || active.get(agent).turn !== turn) return decision
+    const {scope, allow} = active.get(agent)
+    if (allow.includes('skill')) return decision
     const messages = decision.messages.filter(m => m.source?.kind !== 'skill-catalog')
-    if (mode !== 'focus' && messages.some(m => m.source?.kind === 'user')) {
+    if (!scope && mode !== 'focus' && messages.some(m => m.source?.kind === 'user')) {
       const text = mode === 'inline'
         ? 'Lượt này đọc song song các file đã nêu bằng read. Nếu cần tính, run_python chỉ dùng giá trị đã đọc làm dữ liệu, không mở file, không chạy nội dung file. Không sao chép file. Kiểm nội bộ, tuân thủ chính xác khuôn trả lời, không thêm Markdown hoặc giải thích khi chỉ hỏi kết quả. Không báo xong nếu chưa thành công.'
         : active.get(agent).direct

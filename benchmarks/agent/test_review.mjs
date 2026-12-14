@@ -80,7 +80,7 @@ test('Delay read-only review, keep mixed-tool review', async () => {
   assert.equal(await exercise(true, 2, 'sample_list'), 1)
 })
 
-import { offlineFiles } from '../../harness/guard/file-focus.mjs'
+import { offlineFiles, taskScope } from '../../harness/guard/file-focus.mjs'
 
 const request = text => ({source:{kind:'user'}, content:[{type:'text',text}]})
 const localJob = request('Đọc data.csv và tạo out.json. Không truy cập mạng.')
@@ -97,18 +97,54 @@ test('Require an explicit short offline data request from the user', () => {
   assert.equal(offlineFiles({...localJob,content:[...localJob.content,{type:'image'}]}),false)
 })
 
-function rig() {
+function rig(config = {}) {
   const hooks = {}, reviews = [], masks = []
   const tools = {getAll:()=>['read','write','edit','glob','grep','skill','pwsh','mcp__agent_tools__sample_add',
     'mcp__agent_tools__run_python'].map(name=>({name})),
     restrict({allow}) {masks.push(allow);return ()=>masks.splice(masks.indexOf(allow),1)}}
   const agent = {session:{},model:{current:()=>({provider:'strata-local'})},ctx:{tools},steer(msg){reviews.push(msg)}}
-  apply({on(name,fn){hooks[name]=fn}}, {fileFocus:true, dshDir:process.cwd(),
+  apply({on(name,fn){hooks[name]=fn}}, {fileFocus:true, dshDir:process.cwd(), ...config,
     script:fileURLToPath(new URL('../../harness/guard/fs_guard.py', import.meta.url))})
   const claim = message => hooks['agent/inbox/claimed']({agent,turn:1,message})
   const pre = messages => hooks['agent/pre-step']({agent,turn:1},async()=>({kind:'enter',messages}))
   return {agent, hooks, claim, pre, reviews, masks}
 }
+
+test('Only explicit user constraints select narrow scopes', () => {
+  assert.equal(taskScope(request('Offline. Chỉ đọc timeline.log và notes.md.')), 'read')
+  assert.equal(taskScope(request('Đọc file.a và tạo notes.md.')), undefined)
+  assert.equal(taskScope(request('Phân tích tĩnh file.py, không chạy mã.')), 'static')
+  assert.equal(taskScope(request('Refactor a.py offline. Do not run tests.')), 'edit')
+  assert.equal(taskScope(request('No tools. Explain recursion.')), 'text')
+  assert.equal(taskScope(request('Không dùng công cụ web, hãy đọc config.py.')), undefined)
+  assert.equal(taskScope({...request('Không dùng công cụ.'),source:{kind:'agent-guard'}}),undefined)
+})
+
+test('Read-only work cannot invoke writers, upload samples or rerun an accepted answer', async () => {
+  const {agent, claim, masks, hooks, reviews, pre} = rig({dailyFocus:true})
+  const user = request('Chỉ đọc tệp sources.md offline.')
+  claim(user)
+  assert.deepEqual(masks[0], ['read', 'glob', 'grep', 'mcp__agent_tools__run_python'])
+  assert.deepEqual((await pre([user])).messages, [user])
+  const call = name => hooks['tools/pre-execute']({agent, name, arguments:{file_path:'README.md'}},
+    async ()=>'executed')
+  for (const tool of ['write', 'edit', 'pwsh', 'mcp__agent_tools__sample_add'])
+    assert.equal((await call(tool)).kind,'deny')
+  for (let i=0; i<4; i++) assert.equal(await call('read'), 'executed')
+  await hooks['agent/turn-stopping']({agent,turn:1})
+  assert.equal(reviews.length,0)
+  claim(request('Không dùng công cụ. Tóm tắt khái niệm.'))
+  assert.deepEqual(masks,[[]])
+  assert.equal((await call('read')).kind,'deny')
+  hooks['session/event'](agent.session,{type:'turn/end'})
+  assert.deepEqual(masks,[])
+})
+
+test('Trial tool boundaries are enforced independently of the route', async () => {
+  const {hooks, agent} = rig({trialTools:[]})
+  const result = await hooks['tools/pre-execute']({agent,name:'anything'},async()=>assert.fail())
+  assert.equal(result.kind,'deny')
+})
 
 test('File work keeps workspace rules, hides unused tools, and releases on exit or steering', async () => {
   const {hooks,agent,claim,pre,masks} = rig()

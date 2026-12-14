@@ -170,7 +170,8 @@ def in_scope(case, tools):
     return all(tool in allowed for tool in tools)
 
 
-def run(e, root, case, arm, key, timeout):
+def execute(e, root, case, arm, key, timeout, setup, question, guard=None):
+    """One fresh workspace, session directory, tool store and dsh process per attempt."""
     base = arm == "base-v3"
     ws = root / arm / case
     ws.mkdir(parents=True)
@@ -182,7 +183,7 @@ def run(e, root, case, arm, key, timeout):
     os.environ["AGENT_TOOLS_EXTRA_SAMPLES"] = ws.as_posix()
     if not base:
         shutil.copyfile(ROOT / "harness/SYSTEM.md", ws / "AGENTS.md")
-    before = prepare(case, ws)
+    before = setup(ws)
     trace = uuid.uuid4().hex
     env = dict(os.environ, DSH_HOME=str(home), AGENT_EVAL_KEY=key,
                TSX_TSCONFIG_PATH=f"{e.DSH_DIR}/tsconfig.json")
@@ -194,6 +195,10 @@ def run(e, root, case, arm, key, timeout):
         for name in e.ARMS[arm] + (["overlay-guard.yml"] if base else []):
             path = e.render_overlay(name, arm, case, trace)
             overlays.append(path)
+            if name == "overlay-guard.yml" and guard:
+                with path.open("a", encoding="utf-8") as f:
+                    for option, value in guard.items():
+                        f.write(f"\n        {option}: {json.dumps(value)}\n")
             if name == "overlay-guard.yml" and arm in ("focus", "guided", "direct", "inline"):
                 with path.open("a", encoding="utf-8") as f:
                     f.write(f"\n        fileFocus: true\n        fileMode: {arm}\n")
@@ -203,7 +208,7 @@ def run(e, root, case, arm, key, timeout):
                 if base:
                     text += "\n- id: tool-web\n  name: '@deepseek-ai/dsh-tool-web'\n  disabled: true\n"
                 path.write_text(text, encoding="utf-8")
-        cmd = e.DSH + sum([["--patch", str(p)] for p in overlays], []) + ["--json", prompt(case)]
+        cmd = e.DSH + sum([["--patch", str(p)] for p in overlays], []) + ["--json", question]
         with events.open("wb") as out, (home / "stderr.txt").open("wb") as err:
             start = time.perf_counter()
             try:
@@ -214,6 +219,12 @@ def run(e, root, case, arm, key, timeout):
     finally:
         for p in overlays:
             p.unlink(missing_ok=True)
+    return ws, before, samples, trace, events, status, seconds
+
+
+def run(e, root, case, arm, key, timeout):
+    ws, before, samples, trace, events, status, seconds = execute(
+        e, root, case, arm, key, timeout, lambda ws: prepare(case, ws), prompt(case))
     ev = e.parse(events)
     counts = [u[k] for u in ev["usage"] for k in ("prompt", "completion")]
     result = check(case, ws, before, ev["final"])

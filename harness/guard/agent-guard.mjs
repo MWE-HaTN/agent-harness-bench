@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest } from './answer-check.mjs'
-import { installFileFocus } from './file-focus.mjs'
+import { installFileFocus } from './file-focus.mjs?scope-v2'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false } }
@@ -41,7 +41,8 @@ async function makeUserMessage(dshDir) {
 }
 
 export function apply(ctx, config = {}) {
-  const focused = config.fileFocus === true ? installFileFocus(ctx, config.fileMode ?? 'inline') : undefined
+  const focused = config.fileFocus === true
+    ? installFileFocus(ctx, config.fileMode ?? 'inline', config.dailyFocus === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -65,6 +66,12 @@ export function apply(ctx, config = {}) {
         : config.adaptiveCheck && !complex.has(agent) ? Math.max(6, minTools) : minTools
       complex.delete(agent)
       const targeted = config.contractReview === true && issue && issue !== 'unavailable'
+      // A tool count is not proof of an error. Preserve the user's requested
+      // response on scoped turns unless the public format checker found a defect.
+      if (state?.scope && state.turn === ev.turn && !targeted) {
+        note({triggered:false, n, limit, focused:true, scope:state.scope, error:state.error})
+        return
+      }
       if (targeted ? issue === 'valid' : n < limit) {
         note({ triggered: false, n, limit, focused: !!state, draftIssue: issue, targeted, selfCheck: 'bỏ qua' })
         return
@@ -81,6 +88,15 @@ export function apply(ctx, config = {}) {
     })
   }
   ctx.on('tools/pre-execute', async (exec, next) => {
+    const scope = focused?.get(exec.agent)
+    if (scope?.scope && !scope.allow.includes(exec.name)) {
+      scope.error = true
+      return {kind:'deny', reason:'Công cụ ngoài phạm vi người dùng đã chọn.'}
+    }
+    // Offline trials use an explicit tool boundary in every arm, including controls.
+    if (Array.isArray(config.trialTools) && !config.trialTools.includes(exec.name)) {
+      return {kind:'deny', reason:'Công cụ nằm ngoài phạm vi thử nghiệm.'}
+    }
     if (exec.agent) counts.set(exec.agent, (counts.get(exec.agent) ?? 0) + 1)
     const base = String(exec.name || '').toLowerCase().split('__').pop()
     if (exec.agent && !['read', 'glob', 'grep', 'list', 'ls'].includes(base)) complex.add(exec.agent)

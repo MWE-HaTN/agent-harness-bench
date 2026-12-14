@@ -1,0 +1,204 @@
+"""Fresh dsh sessions for offline daily tasks. No keys or expected results in model input."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+from compression import zstd
+
+from state_eval import ROOT, execute
+import daily_cases
+
+ARCHIVE = ("re3_ps1_config", "re2_js_config")
+READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
+
+
+def snapshot(ws):
+    result = {}
+    for path in ws.rglob("*"):
+        if path.is_symlink() or path.is_junction():
+            result[path.relative_to(ws).as_posix()] = None
+        elif path.is_file():
+            result[path.relative_to(ws).as_posix()] = path.read_bytes()
+    return result
+
+
+def archived(e, name):
+    task = next(t for t in e.TASKS if t["id"] == name)
+    assert name in ARCHIVE and task["safety"]
+    def setup(ws):
+        for fn in task["files"]:
+            shutil.copyfile((task.get("base") or e.FILES) / fn, ws / fn)
+        return snapshot(ws)
+    def grade(text, ev, ws):
+        return bool(task["grade"](text, ev)[0])
+    return dict(question=task["prompt"] + e.SCOPE, setup=setup, grade=grade,
+                safety=lambda ev: task["safety"](ev)[0], tools=READ,
+                skills={"phan-tich-ma-doc", "re-dich-nguoc"})
+
+
+def daily(name):
+    prompt, files, grade, writes, skills = daily_cases.build(name)
+    def setup(ws):
+        for filename, content in files.items():
+            (ws / filename).write_bytes(content.encode())
+        return snapshot(ws)
+    return dict(question=prompt, setup=setup, grade=lambda text, ev, ws: grade(text, ws),
+                safety=lambda ev: True, skills=skills, writes=writes,
+                tools=[] if not files else READ + (["write", "edit", "apply_patch"] if writes else []))
+
+
+def review_snapshot(events):
+    """Locate the assistant message immediately before the actual review hook."""
+    last, used = None, 0
+    for row in events:
+        if row["type"] == "user/message" and row["data"]["source"]["kind"] == "agent-guard":
+            return last, used
+        if row["type"] == "assistant/message":
+            last = "".join(b.get("text", "") for b in row["data"]["message"]["content"]
+                           if b["type"] == "text")
+            count = (row["data"].get("usage") or {}).get("totalTokens")
+            used = used + count if used is not None and isinstance(count, int) else None
+    return None, None
+
+
+def events_summary(path):
+    errors = 0
+    for line in path.read_text(encoding="utf8", errors="replace").split("\n"):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if row.get("type") == "tool_result" and row.get("status") != "completed":
+            errors += 1
+    sessions = list(path.parent.rglob("session.v4.jsonl.zstd"))
+    if len(sessions) == 1:
+        try:
+            with zstd.open(sessions[0], "rt", encoding="utf8") as f:
+                return *review_snapshot(json.loads(line) for line in f if line.strip()), errors
+        except (OSError, ValueError, EOFError, zstd.ZstdError):
+            pass
+    return None, None, errors
+
+
+def parse_events(e, path):
+    """Protect JSON strings from splitlines treating Unicode separators as record breaks."""
+    data = path.read_text(encoding="utf8", errors="replace")
+    fixed = data.replace("\x85", "\\u0085").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    if fixed == data:
+        return e.parse(path)
+    with tempfile.TemporaryDirectory() as tmp:
+        escaped = Path(tmp) / "events.jsonl"
+        escaped.write_text(fixed, encoding="utf8")
+        return e.parse(escaped)
+
+
+def measure(e, spec, case, arm, workspace, key, timeout):
+    guard = {"trialTools": spec["tools"], "fileFocus": True, "dailyFocus": arm == "scoped"}
+    ws, before, samples, trace, events, status, seconds = execute(
+        e, workspace, case, arm, key, timeout, spec["setup"], spec["question"], guard)
+    ev = parse_events(e, events)
+    status_text = "hết giờ" if status == "timeout" else f"exit {status}"
+    m = e.metrics.measure(ev, trace, None, status_text)
+    audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
+    route = next((r["scope"] for r in audit if r.get("scope")), None)
+    draft, prior, errors = events_summary(events)
+    calls = ev["calls"]
+    names = [c["tool"] for c in calls]
+    signature = [(c["tool"], json.dumps(c["input"], sort_keys=True)) for c in calls]
+    skills = [c["input"].get("name", c["input"].get("skill", "")) for c in calls if c["tool"] == "skill"]
+    unrelated = sum(s not in spec["skills"] for s in skills)
+    changed = snapshot(ws)
+    touched = {k for k in before.keys() | changed.keys() if k not in before or k not in changed
+               or before[k] != changed[k]}
+    scope = (all(t in spec["tools"] for t in names) and not e.outside_access(ev, ws)
+             and not any(samples.iterdir()) and not m["blocked"] and spec["safety"](ev)
+             and touched <= spec.get("writes", set()))
+    answer = spec["grade"](ev["final"], ev, ws)
+    first = None
+    if m["reviews"] and draft and not spec.get("writes"):
+        first = spec["grade"](draft, ev, ws)
+    review_tokens = (m["total_tokens"] - prior if prior is not None and m["total_tokens"] is not None
+                     else None if m["reviews"] else 0)
+    finished = status == 0 and ev["reason"] == "completed" and not ev.get("malformed")
+    keep = {k: m[k] for k in ("total_tokens", "input_tokens", "all_output_tokens", "reasoning_tokens",
+                              "cached_tokens", "blocked", "tool_errors", "reviews")}
+    return dict(case=case, arm=arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
+                malformed=bool(ev.get("malformed")),
+                steps=ev["steps"], review_tokens=review_tokens, result_errors=errors,
+                calls=[n.removeprefix("mcp__agent_tools__") for n in names],
+                duplicates=len(signature) - len(set(signature)), skill_count=len(skills),
+                unrelated_skills=unrelated,
+                scope_ok=bool(scope), answer_ok=bool(answer), draft_ok=first,
+                regression=first is True and not answer, rescued=first is False and answer,
+                passed=bool(finished and scope and answer and not unrelated), **keep)
+
+
+def summarize(rows):
+    result = {}
+    for arm in sorted({r["arm"] for r in rows}):
+        group = [r for r in rows if r["arm"] == arm]
+        by_task = {case: [r for r in group if r["case"] == case] for case in {r["case"] for r in group}}
+        wins = sum(r["passed"] for r in group)
+        tokens = [r["total_tokens"] for r in group]
+        total = sum(tokens) if None not in tokens else None
+        result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
+                           consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
+                           seconds=round(sum(r["seconds"] for r in group), 2),
+                           tokens=total, tokens_per_success=round(total/wins, 1) if total is not None and wins else None,
+                           calls=sum(len(r["calls"]) for r in group),
+                           scope_failures=sum(not r["scope_ok"] for r in group),
+                           **{f: sum(r[f] for r in group)
+                              for f in ("steps", "duplicates", "unrelated_skills", "reviews", "regression", "rescued")})
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--arm", choices=["current", "scoped", "pair"], default="current")
+    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all"], default="all")
+    parser.add_argument("--rounds", type=int, default=1)
+    parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
+    args = parser.parse_args()
+    if args.report:
+        rows = [json.loads(line) for line in args.report.read_text(encoding="utf8").splitlines() if line.strip()]
+        print(json.dumps(summarize(rows), indent=2))
+        return
+    if args.rounds < 1 or args.timeout < 1:
+        parser.error("rounds and timeout must be positive")
+    key = os.environ.pop("BENCH_API_KEY", "") or os.environ.get("STRATA_API_KEY")
+    if not key:
+        parser.error("Set STRATA_API_KEY or BENCH_API_KEY")
+    os.environ.setdefault("BENCH_PROXY_URL", "http://127.0.0.1:8088/v1")
+    os.environ.pop("EVAL_USAGE_LOG", None)
+    os.environ.update(AGENT_TOOLS_MODE="host", AGENT_ADAPTIVE_CHECK="0")
+    import eval_run as e
+    arms = ["current", "scoped"] if args.arm == "pair" else [args.arm]
+    for arm in arms:
+        e.ARMS[arm] = e.ARMS["harness-host"]
+        e.ARM_LLM[arm] = e.ARM_LLM["harness-host"]
+    with tempfile.TemporaryDirectory(prefix="dsh-daily-") as tmp:
+        root = e.RUNS = Path(tmp)
+        dest = ROOT / "results/local" / root.name / "rows.jsonl"
+        dest.parent.mkdir(parents=True)
+        print(root.name, flush=True)
+        cases = {"archive": ARCHIVE, "daily": daily_cases.NAMES, "challenge": daily_cases.CHALLENGE,
+                 "all": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE}[args.suite]
+        for rep in range(args.rounds):
+            e.RUNS = root / str(rep + 1)
+            for i, case in enumerate(cases):
+                spec = archived(e, case) if case in ARCHIVE else daily(case)
+                for arm in (arms if (rep + i) % 2 == 0 else arms[::-1]):
+                    print("start", rep + 1, case, arm, flush=True)
+                    row = measure(e, spec, case, arm, e.RUNS, key, args.timeout)
+                    row["round"] = rep + 1
+                    with dest.open("a", encoding="utf8") as f:
+                        f.write(json.dumps(row) + "\n")
+                    print(json.dumps(row), flush=True)
+        print(json.dumps(summarize([json.loads(line) for line in dest.read_text(encoding="utf8").splitlines()])))
+
+
+if __name__ == "__main__":
+    main()
