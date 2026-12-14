@@ -40,6 +40,35 @@ async function makeUserMessage(dshDir) {
   return (text) => Object.freeze({ id: randomUUID(), role: 'user', content: [{ type: 'text', text }], source: { kind: 'agent-guard' } })
 }
 
+// A batch lasts one event-loop tick and belongs to one focused turn. Only the
+// interpreter startup is shared. Never cache a decision, even for the same file.
+function queueRead(state, payload, run) {
+  return new Promise(resolve => {
+    let batch = state.pendingReads
+    if (!batch || batch.length >= 32) {
+      batch = state.pendingReads = []
+      setImmediate(() => {
+        if (state.pendingReads === batch) delete state.pendingReads
+        let replies
+        try {
+          const result = run('[' + batch.map(r => r.payload).join(',') + ']', true)
+          if (result.status === 0 && !result.error) {
+            const parsed = JSON.parse(result.stdout)
+            if (Array.isArray(parsed) && parsed.length === batch.length &&
+                parsed.every((r, i) => r?.index === i && (r.kind === 'allow' && r.reason === null ||
+                  ['deny', 'ask'].includes(r.kind) && typeof r.reason === 'string' && r.reason.trim()))) {
+              replies = parsed
+            }
+          }
+        } catch { /* No partial authorizations on a protocol failure. */ }
+        batch.forEach((item, i) => item.resolve(replies?.[i] ??
+          {kind:'deny', reason:'Không xác minh được quyền đọc của nhóm tệp.'}))
+      })
+    }
+    batch.push({payload, resolve})
+  })
+}
+
 export function apply(ctx, config = {}) {
   const focused = config.fileFocus === true
     ? installFileFocus(ctx, config.fileMode ?? 'inline',
@@ -79,11 +108,11 @@ export function apply(ctx, config = {}) {
       // response on scoped turns unless the public format checker found a defect.
       if (state?.scope && state.turn === ev.turn && !targeted) {
         note({triggered:false, n, limit, focused:true, scope:state.scope, listed:!!state.files,
-          catalogSaved:state.catalogSaved, error:state.error})
+          catalogSaved:state.catalogSaved, readGuard:state.readGuard, error:state.error})
         return
       }
       if (targeted ? issue === 'valid' : n < limit) {
-        note({ triggered: false, n, limit, focused: !!state, draftIssue: issue, targeted, recovered, selfCheck: 'bỏ qua' })
+        note({ triggered: false, n, limit, focused: !!state, readGuard:state?.readGuard, draftIssue: issue, targeted, recovered, selfCheck: 'bỏ qua' })
         return
       }
       try {
@@ -113,22 +142,53 @@ export function apply(ctx, config = {}) {
     const base = String(exec.name || '').toLowerCase().split('__').pop()
     if (exec.agent && !['read', 'glob', 'grep', 'list', 'ls'].includes(base)) complex.add(exec.agent)
     if (!FS.has(base)) return next()
-    let cwd
-    try {
-      cwd = exec.agent && ctx.workingDirectory ? ctx.workingDirectory.get(exec.agent.session) : undefined
-    } catch { cwd = undefined }
-    const payload = JSON.stringify({
+    function checkInput() {
+      const cwd = exec.agent && ctx.workingDirectory ? ctx.workingDirectory.get(exec.agent.session) : undefined
+      return JSON.stringify({
       session_id: exec.agent?.session?.header?.id ?? '', hook_event_name: 'PreToolUse',
       tool_name: exec.name, tool_input: exec.arguments ?? {}, cwd: cwd ?? process.cwd(),
       listed_files: scope?.files,
-    })
+      })
+    }
+    let payload
+    try { payload = checkInput() }
+    catch { return {kind:'deny', reason:'Không xác minh được yêu cầu công cụ.'} }
     const env = { ...process.env }
     if (config.evalId) env.AGENT_EVAL_ID = config.evalId
     if (config.outside) env.AGENT_GUARD_OUTSIDE = config.outside
     if (config.allow) env.AGENT_GUARD_ALLOW = config.allow
     if (config.shell) env.AGENT_GUARD_SHELL = config.shell
     if (config.nativeWeb) env.AGENT_GUARD_NATIVE_WEB = config.nativeWeb
-    const r = spawnSync(python, ['-X', 'utf8', script], { input: payload, encoding: 'utf8', env, timeout: 15000, windowsHide: true })
+    const measure = scope && exec.name === 'read'
+    if (measure) {
+      scope.readGuard ??= {checks:0, processes:0, ms:0}
+      scope.readGuard.checks++
+    }
+    function run(input, batch = false) {
+      const start = performance.now()
+      const args = ['-X', 'utf8', script]
+      if (batch) args.push('--read-batch')
+      const result = spawnSync(python, args, {input, encoding:'utf8', env, timeout:15000, windowsHide:true})
+      if (measure) {
+        scope.readGuard.processes++
+        scope.readGuard.ms += Math.round(performance.now() - start)
+      }
+      return result
+    }
+    if (measure && config.batchReads === true) {
+      const verdict = await queueRead(scope, payload, run)
+      if (focused.get(exec.agent) !== scope || exec.signal?.aborted) {
+        return {kind:'deny', reason:'Lượt đọc không còn hiệu lực.'}
+      }
+      try {
+        if (checkInput() !== payload) return {kind:'deny', reason:'Yêu cầu đọc đã thay đổi.'}
+      } catch { return {kind:'deny', reason:'Không xác minh được yêu cầu đọc.'} }
+      if (verdict.kind === 'allow') return next()
+      complex.add(exec.agent)
+      scope.error = scope.denied = true
+      return {kind:verdict.kind, reason:verdict.reason}
+    }
+    const r = run(payload)
     if (exec.agent && (r.error || r.status !== 0 || r.stdout?.trim())) {
       complex.add(exec.agent)
       const state = focused?.get(exec.agent)

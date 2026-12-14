@@ -21,10 +21,10 @@ PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
 CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
-                 "plain": "legacy", "index": "legacy"}
+                 "plain": "legacy", "index": "legacy", "batch": "legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
-               "index-ab": ["bounded", "index"]}
+               "index-ab": ["bounded", "index"], "batch-ab": ["bounded", "batch"]}
 
 
 def rule_versions(*, working=False):
@@ -214,7 +214,8 @@ def repeat_reads(calls):
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
-             "listedReads": "direct" if arm in ("bounded", "compact", "plain", "index") else arm == "listed",
+             "listedReads": "direct" if arm in ("bounded", "compact", "plain", "index", "batch") else arm == "listed",
+             "batchReads": arm == "batch",
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
     def setup(ws):
         if rules is not None:
@@ -250,6 +251,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     keep = {k: m[k] for k in ("total_tokens", "input_tokens", "all_output_tokens", "reasoning_tokens",
                               "cached_tokens", "blocked", "tool_errors", "reviews")}
     return dict(case=case, arm=arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
+                read_guard=next((r["readGuard"] for r in audit if r.get("readGuard")), None),
                 catalog_chars_saved=max((r.get("catalogSaved", 0) for r in audit), default=0) if route else None,
                 listed=any(r.get("listed") for r in audit), **times,
                 malformed=bool(ev.get("malformed")),

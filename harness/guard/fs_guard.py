@@ -163,21 +163,35 @@ def log(entry):
         pass
 
 
-def main():
-    raw = sys.stdin.buffer.read().decode("utf-8", "replace")
-    payload = {}
+def evaluate(payload):
     try:
-        payload = json.loads(raw or "{}")
         decision, reason = decide(payload)
-    except Exception as e:   # lỗi của hook với công cụ file: chặn (fail-closed); công cụ khác: cho qua
-        tool = str(payload.get("tool_name", "")).lower().rsplit("__", 1)[-1] if isinstance(payload, dict) else ""
-        if tool in FS_TOOLS or not tool:
-            decision, reason = "deny", f"Chặn: bộ lọc đường dẫn lỗi ({type(e).__name__}); không cho công cụ file chạy khi chưa kiểm được."
-        else:
-            return 0
+    except Exception as e:
+        decision, reason = "deny", f"Chặn: bộ lọc lỗi ({type(e).__name__}), chưa xác minh được quyền."
     if decision:
         log({"t": time.strftime("%F %T"), "eval_id": os.environ.get("AGENT_EVAL_ID"), "session": payload.get("session_id"), "tool": payload.get("tool_name"),
              "input": payload.get("tool_input"), "decision": decision, "reason": reason})
+    return decision, reason
+
+
+def main():
+    try:
+        payload = json.load(sys.stdin.buffer)
+    except (ValueError, UnicodeError):
+        return 2
+    if sys.argv[1:] == ["--read-batch"]:
+        if (not isinstance(payload, list) or not 1 <= len(payload) <= 32
+                or any(not isinstance(p, dict) or p.get("tool_name") != "read" for p in payload)):
+            return 2
+        replies = []
+        for index, item in enumerate(payload):
+            decision, reason = evaluate(item)
+            replies.append({"index": index, "kind": "allow" if decision is None else decision, "reason": reason})
+        print(json.dumps(replies))
+        return 0
+    if not isinstance(payload, dict):
+        return 2
+    decision, reason = evaluate(payload)
     if decision == "deny":
         sys.stderr.write(reason + "\n")
         return 2

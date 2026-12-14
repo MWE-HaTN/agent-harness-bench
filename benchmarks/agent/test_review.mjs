@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { apply } from '../../harness/guard/agent-guard.mjs'
 import { checkAnswer, formatRequest, recoveredOutput } from '../../harness/guard/answer-check.mjs'
 
@@ -103,8 +106,8 @@ function rig(config = {}) {
     'mcp__agent_tools__run_python'].map(name=>({name})),
     restrict({allow}) {masks.push(allow);return ()=>masks.splice(masks.indexOf(allow),1)}}
   const agent = {session:{},model:{current:()=>({provider:'strata-local'})},ctx:{tools},steer(msg){reviews.push(msg)}}
-  apply({on(name,fn){hooks[name]=fn}}, {fileFocus:true, dshDir:process.cwd(), ...config,
-    script:fileURLToPath(new URL('../../harness/guard/fs_guard.py', import.meta.url))})
+  apply({on(name,fn){hooks[name]=fn}}, {fileFocus:true, dshDir:process.cwd(),
+    script:fileURLToPath(new URL('../../harness/guard/fs_guard.py', import.meta.url)), ...config})
   const claim = message => hooks['agent/inbox/claimed']({agent,turn:1,message})
   const pre = messages => hooks['agent/pre-step']({agent,turn:1},async()=>({kind:'enter',messages}))
   return {agent, hooks, claim, pre, reviews, masks}
@@ -178,6 +181,62 @@ test('Compact discovery preserves skill names, unknown metadata and invocation i
   staticOnly.claim(request('Offline. Sửa parser.ts, không chạy mã.'))
   assert.ok(staticOnly.masks[0].includes('edit'))
   assert.equal((await staticOnly.pre([rules,catalog])).messages[1],catalog)
+})
+
+test('Parallel reads share one process only within the same scoped turn', async t => {
+  const dir = mkdtempSync(join(tmpdir(),'guard-test-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  for(const batchReads of [false,true]) {
+    const log = join(dir,String(batchReads))
+    const {agent,claim,hooks} = rig({dailyFocus:'legacy', listedReads:'direct', batchReads,log})
+    claim(request('Offline. Chỉ đọc README.md và notes.csv.'))
+    const call = file_path => hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path}},async()=>'ok')
+    const results=await Promise.all(['README.md','AGENTS.md','README.md','notes.csv'].map(call))
+    assert.deepEqual(results.map(r=>r.kind??r),['ok','deny','ok','deny'])
+    assert.equal(await call('README.md'),'ok')
+    await hooks['agent/turn-stopping']({agent,turn:1})
+    const row=JSON.parse(readFileSync(log,'utf8').trim())
+    assert.equal(row.readGuard.checks,5)
+    assert.equal(row.readGuard.processes,batchReads?2:5)
+    assert.ok(row.readGuard.ms>=0)
+    assert.equal(row.error,true)
+  }
+})
+
+test('Batch does not cache access or grant changed, cancelled or stale requests', async () => {
+  const {agent,claim,hooks}=rig({dailyFocus:'legacy',listedReads:'direct',batchReads:true})
+  claim(request('Offline. Chỉ đọc README.md.'))
+  const args={file_path:'README.md'}
+  const abort=new AbortController()
+  const call=(input,signal)=>hooks['tools/pre-execute']({agent,name:'read',arguments:input,signal},async()=>assert.fail())
+  const changed=call(args)
+  args.file_path='AGENTS.md'
+  const pending=call({file_path:'README.md'},abort.signal)
+  abort.abort()
+  assert.equal((await changed).kind,'deny')
+  assert.equal((await pending).kind,'deny')
+  const old=call({file_path:'README.md'})
+  claim(request('Offline. Chỉ đọc notes.csv.'))
+  assert.equal((await old).kind,'deny')
+  assert.equal((await call({file_path:'README.md'})).kind,'deny')
+})
+
+test('Batch preserves ask and fails closed for malformed or incomplete replies', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'guard-protocol-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const run=async options=>{
+    const {agent,claim,hooks}=rig({dailyFocus:'legacy',batchReads:true,outside:'ask',...options})
+    claim(request('Chỉ đọc logs.csv offline.'))
+    return Promise.all(['../outside.csv','README.md'].map(file_path=>
+      hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path}},async()=>'ok')))
+  }
+  assert.deepEqual((await run({})).map(r=>r.kind??r),['ask','ok'])
+  const script=join(dir,'reply.py')
+  for(const reply of ['bad','[]','[{"index":0,"kind":"allow","reason":null}]',
+    '[{"index":1,"kind":"allow","reason":null},{"index":0,"kind":"allow","reason":null}]']){
+    writeFileSync(script,"print("+JSON.stringify(reply)+")\n")
+    assert.deepEqual((await run({script})).map(r=>r.kind),['deny','deny'])
+  }
 })
 
 function recoveredTrace() {
