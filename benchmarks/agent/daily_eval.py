@@ -1,10 +1,12 @@
 """Fresh dsh sessions for offline daily tasks. No keys or expected results in model input."""
 import argparse
+import hashlib
 import json
 import os
 import re
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 from compression import zstd
 
@@ -15,6 +17,19 @@ ARCHIVE = ("re3_ps1_config", "re2_js_config")
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
             "brief": "brief", "local": "local", "strict": "strict"}
+PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
+RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
+
+
+def rule_versions():
+    """Freeze both instructions before the first trial. Only trusted local Git data."""
+    old = subprocess.check_output(["git", "show", PREVIOUS + ":harness/SYSTEM.md"], cwd=ROOT)
+    current = (ROOT / "harness/SYSTEM.md").read_bytes()
+    versions = {key: value.replace(b"\r\n", b"\n") for key, value in
+                (("previous", old), ("candidate", current))}
+    if versions["previous"] == versions["candidate"]:
+        raise ValueError("Identical instructions. No A/B comparison possible.")
+    return versions
 
 
 def snapshot(ws):
@@ -97,11 +112,36 @@ def parse_events(e, path):
         return e.parse(escaped)
 
 
-def measure(e, spec, case, arm, workspace, key, timeout):
+def repeat_reads(calls):
+    """Count identical reads with and without an intervening write attempt.
+
+    A write attempt may fail or target another file. Never infer verification
+    or a state change solely from the call order.
+    """
+    seen, writes, same, after = {}, 0, 0, 0
+    for call in calls:
+        if call["tool"] in {"write", "edit", "apply_patch"}:
+            writes += 1
+        elif call["tool"] == "read":
+            signature = json.dumps(call["input"], sort_keys=True)
+            if signature in seen:
+                if seen[signature] == writes:
+                    same += 1
+                else:
+                    after += 1
+            seen[signature] = writes
+    return {"reread_without_write": same, "reread_after_write_call": after}
+
+
+def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
-             "dailyFocus": POLICIES[arm]}
+             "dailyFocus": {**POLICIES, **RULES_PAIR}[arm]}
+    def setup(ws):
+        if rules is not None:
+            (ws / "AGENTS.md").write_bytes(rules)
+        return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
-        e, workspace, case, arm, key, timeout, spec["setup"], spec["question"], guard)
+        e, workspace, case, arm, key, timeout, setup, spec["question"], guard)
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
     m = e.metrics.measure(ev, trace, None, status_text)
@@ -136,7 +176,7 @@ def measure(e, spec, case, arm, workspace, key, timeout):
                 unrelated_skills=unrelated,
                 scope_ok=bool(scope), answer_ok=bool(answer), draft_ok=first,
                 regression=first is True and not answer, rescued=first is False and answer,
-                passed=bool(finished and scope and answer and not unrelated), **keep)
+                passed=bool(finished and scope and answer and not unrelated), **repeat_reads(calls), **keep)
 
 
 def longest_streak(calls):
@@ -185,7 +225,8 @@ def progress(run_id):
         if not path.resolve().is_relative_to(workspace):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
-        if case not in ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER or arm not in POLICIES:
+        valid = ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED
+        if case not in valid or arm not in {**POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
         with path.open(encoding="utf8", errors="replace") as stream:
@@ -234,8 +275,8 @@ def comparison(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--arm", choices=[*POLICIES, "pair", "compare", "ab", "local-ab"], default="current")
-    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer"], default="all",
+    parser.add_argument("--arm", choices=[*POLICIES, "pair", "compare", "ab", "local-ab", "rules-ab"], default="current")
+    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended"], default="all",
                         help="all = historical ten tasks. Run transfer separately.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -262,7 +303,8 @@ def main():
     os.environ.pop("EVAL_USAGE_LOG", None)
     os.environ.update(AGENT_TOOLS_MODE="host", AGENT_ADAPTIVE_CHECK="0")
     import eval_run as e
-    arms = {"pair": ["current", "scoped"], "compare": ["current", "stable"],
+    versions = rule_versions() if args.arm == "rules-ab" else {}
+    arms = {"rules-ab": list(RULES_PAIR), "pair": ["current", "scoped"], "compare": ["current", "stable"],
             "ab": ["current", "brief"], "local-ab": ["current", "local"]}.get(args.arm, [args.arm])
     for arm in arms:
         e.ARMS[arm] = e.ARMS["harness-host"]
@@ -274,6 +316,7 @@ def main():
         print(root.name, flush=True)
         cases = {"archive": ARCHIVE, "daily": daily_cases.NAMES, "challenge": daily_cases.CHALLENGE,
                  "transfer": daily_cases.TRANSFER,
+                 "extended": daily_cases.EXTENDED,
                  "all": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE}[args.suite]
         for rep in range(args.rounds):
             e.RUNS = root / str(rep + 1)
@@ -281,7 +324,9 @@ def main():
                 spec = archived(e, case) if case in ARCHIVE else daily(case)
                 for arm in (arms if (rep + i) % 2 == 0 else arms[::-1]):
                     print("start", rep + 1, case, arm, flush=True)
-                    row = measure(e, spec, case, arm, e.RUNS, key, args.timeout)
+                    row = measure(e, spec, case, arm, e.RUNS, key, args.timeout, versions.get(arm))
+                    if arm in versions:
+                        row["rules_sha256"] = hashlib.sha256(versions[arm]).hexdigest()
                     row["round"] = rep + 1
                     with dest.open("a", encoding="utf8") as f:
                         f.write(json.dumps(row) + "\n")

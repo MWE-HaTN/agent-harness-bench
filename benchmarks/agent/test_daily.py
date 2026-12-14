@@ -10,6 +10,44 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_read_sequences_do_not_infer_a_successful_write(self):
+        first = {"tool":"read", "input":{"path":"a","offset":0}}
+        same = {"tool":"read", "input":{"offset":0,"path":"a"}}
+        next_page = {"tool":"read", "input":{"offset":8,"path":"a"}}
+        calls = [first, same, next_page, {"tool":"apply_patch"}, first, same, next_page]
+        self.assertEqual(runner.repeat_reads(calls),
+                         {"reread_without_write":2, "reread_after_write_call":2})
+
+    def test_new_work_samples(self):
+        self.assertTrue(cases.workshop_ok('{"before":[2,20],"after":[2,40],"reason":"Số ở giữa không đổi."}'))
+        self.assertFalse(cases.workshop_ok('{"before":[2,20],"after":[2,20],"reason":"Số ở giữa."}'))
+        for name, good, bad in (("selection", "iris", "sand"),
+                                ("rotation", '["amber","bay","cedar"]', '["amber","bay"]')):
+            spec = runner.daily(name)
+            self.assertTrue(spec["grade"](good, {}, None))
+            self.assertFalse(spec["grade"](bad, {}, None))
+            self.assertFalse(spec["grade"]("`"+good+"`", {}, None))
+        spec = runner.daily("migration")
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            before = spec["setup"](ws)
+            self.assertFalse(spec["grade"]("DONE", {}, ws))
+            for file in spec["writes"]:
+                body = before[file].decode().replace("ticks", "milliseconds")
+                body = body.replace('"milliseconds"', '"ticks"').replace('" milliseconds"', '" ticks"')
+                (ws/file).write_text(body, encoding="utf8")
+            self.assertTrue(spec["grade"]("DONE", {}, ws))
+            (ws/"stats.py").write_bytes(before["stats.py"])
+            self.assertFalse(spec["grade"]("DONE", {}, ws))
+
+    def test_comparison_loads_fixed_git_revision_without_network(self):
+        with patch.object(runner.subprocess, "check_output", return_value=b"prior\r\n") as git:
+            pair = runner.rule_versions()
+            self.assertEqual(pair["previous"], b"prior\n")
+            self.assertNotEqual(pair["candidate"], pair["previous"])
+            git.assert_called_once_with(["git","show",runner.PREVIOUS + ":harness/SYSTEM.md"], cwd=runner.ROOT)
+        self.assertEqual(set(runner.RULES_PAIR.values()), {runner.POLICIES["scoped"]})
+
     def test_public_daily_evidence(self):
         folder = runner.ROOT / "results/published/daily-20261215"
         runner.comparison(folder)
@@ -162,7 +200,7 @@ class DailyBenchTests(unittest.TestCase):
         self.assertTrue(cases.counterexample('{"a": 2, "b": 3, "rule":"Nếu tích chẵn thì ít nhất một số chẵn."}'))
 
     def test_only_task_inputs_are_created(self):
-        for name in cases.NAMES + cases.CHALLENGE + cases.TRANSFER:
+        for name in cases.NAMES + cases.CHALLENGE + cases.TRANSFER + cases.EXTENDED:
             with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
                 ws = Path(tmp)
                 spec = runner.daily(name)

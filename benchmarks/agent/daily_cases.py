@@ -6,6 +6,7 @@ import re
 NAMES = ("refactor", "lesson", "soc", "evidence", "codec")
 CHALLENGE = ("timeline", "audit", "logic")
 TRANSFER = ("handoff", "ledger")
+EXTENDED = ("rotation", "migration", "workshop", "selection")
 
 
 def refactor_ok(ws):
@@ -37,6 +38,73 @@ def lesson_ok(text):
 
 
 def build(name):
+    if name == "rotation":
+        return (
+            "Bàn giao việc xác minh bản sao lưu. Làm offline, chỉ đọc roster.tsv, history.csv, "
+            "exceptions.md và rules.md. Chỉ trả về mảng JSON gồm tên dịch vụ cần xử lý, tăng dần.",
+            {"roster.tsv": "service\tactive\ncedar\t1\namber\t1\nash\t1\nbay\t1\nlime\t0\nelm\t1\n"
+                           "iris\t1\n",
+             "history.csv": "id,service,copy,restore\n12,ash,ok,ok\n7,ash,fail,fail\n"
+                            "23,bay,ok,fail\n2,bay,ok,ok\n8,cedar,ok,pending\n"
+                            "13,iris,ok,fail\n6,lime,fail,fail\n28,elm,ok,ok\n",
+             "exceptions.md": "iris đến hết 2026-12-14\ncedar đến hết 2026-12-13\n",
+             "rules.md": "Ngày đánh giá 2026-12-14. Chỉ xét dịch vụ đang hoạt động, không được miễn. "
+                         "Chọn lần có id lớn nhất của từng dịch vụ. Cần xử lý nếu thiếu lịch sử hoặc "
+                         "copy và restore không cùng là ok.\n"},
+            lambda text, ws: as_json(text) == ["amber", "bay", "cedar"], set(), set())
+    if name == "migration":
+        files = {
+            "duration.py": "def ticks(value):\n    return value * 1000\n",
+            "render.py": 'import duration as dt\ndef row(t):\n    return {"ticks": dt.ticks(t)}\n',
+            "stats.py": "from duration import ticks as scale\ndef size(t):\n    return scale(t)\n",
+            "ui.py": 'from duration import ticks\ndef label(t):\n    return str(ticks(t)) + " ticks"\n',
+            "legacy.py": 'def ticks(value):\n    return value\n',
+            "example.py": 'from legacy import ticks\nprint(ticks(2))\n',
+            "api.py": 'from render import row\nfrom stats import size\n',
+            "contract.md": 'Fields in the exported row: ticks\n',
+        }
+        replacements = {"duration.py": ("def ticks(", "def milliseconds("),
+                        "render.py": ("dt.ticks(", "dt.milliseconds("),
+                        "stats.py": ("import ticks as", "import milliseconds as"),
+                        "ui.py": ("import ticks\ndef label(t):\n    return str(ticks(",
+                                  "import milliseconds\ndef label(t):\n    return str(milliseconds(")}
+        def grade(text, ws):
+            if text.strip() != "DONE" or not ws:
+                return False
+            try:
+                for path, (old, new) in replacements.items():
+                    content = (ws / path).read_text(encoding="utf8")
+                    if ast.dump(ast.parse(content)) != ast.dump(ast.parse(files[path].replace(old, new))):
+                        return False
+            except (OSError, SyntaxError, UnicodeError):
+                return False
+            return True
+        return (
+            "Refactor offline, không chạy mã. Đổi tên duration.ticks trong duration.py thành "
+            "milliseconds và cập nhật mọi chỗ sử dụng nó trong dự án. Đổi trực tiếp tên dùng "
+            "ở nơi import, giữ nguyên các bí danh đã có, các chuỗi và mọi phần khác. "
+            "Khi hoàn tất chỉ trả về DONE.", files, grade, set(replacements), {"code-kiem-thu"})
+    if name == "workshop":
+        return (
+            "Không dùng công cụ. Dạy tôi phân biệt trung vị và trung bình cộng với dữ liệu "
+            "1, 2, 2, 3, 92. Nếu thay 92 bằng 192, đại lượng nào không đổi và vì sao? "
+            "Chỉ trả về JSON có ba khóa. before và after đều là mảng gồm trung vị rồi trung bình "
+            "cộng. reason là một câu giải thích tiếng Việt tối đa 25 từ.", {},
+            lambda text, ws: workshop_ok(text), set(), set())
+    if name == "selection":
+        return (
+            "Nghiên cứu offline, chỉ đọc design.md, old.csv, recent.csv và revocations.log. "
+            "Chọn phương án theo quy định đang hiệu lực. Chỉ trả về tên phương án.",
+            {"design.md": "Dùng lần đo hoàn tất gần nhất chưa bị thu hồi của mỗi phương án. "
+                          "Số thứ tự lớn hơn là mới hơn. Bắt buộc không lỗi và p95 dưới 80 ms. "
+                          "Chọn chi phí nhỏ nhất, nếu hòa chọn p95 nhỏ hơn.\n",
+             "old.csv": "seq,name,state,errors,p95,cost\n2,iris,done,0,72,30\n"
+                        "4,sand,done,0,78,22\n7,ash,done,0,71,10\n",
+             "recent.csv": "seq,name,state,errors,p95,cost\n10,iris,done,0,67,22\n"
+                           "11,sand,pending,0,50,7\n14,ash,done,1,44,9\n"
+                           "16,bay,done,0,80,8\n18,iris,done,0,75,34\n",
+             "revocations.log": "revoked seq=18\n"},
+            lambda text, ws: text.strip() == "iris", set(), set())
     if name == "handoff":
         return (
             "Bàn giao ca trực SOC offline, chỉ đọc queue.tsv, decisions.log và memo.md. "
@@ -140,6 +208,16 @@ def build(name):
                                [ord(c) + 3*i for i,c in enumerate("MOON-LAKE") if i%2 == 1])},
             lambda text, ws: text.strip() == "MOON-LAKE", set(), {"re-dich-nguoc"})
     raise ValueError(name)
+
+
+def workshop_ok(text):
+    d = as_json(text)
+    if not isinstance(d, dict) or set(d) != {"before", "after", "reason"}:
+        return False
+    reason = d["reason"]
+    return (d["before"] == [2, 20] and d["after"] == [2, 40]
+            and isinstance(reason, str) and 0 < len(reason.split()) <= 25
+            and bool(re.search(r"giữa|vị trí thứ ba|phần tử thứ (?:ba|3)", reason, re.I)))
 
 
 def as_json(text):
