@@ -91,7 +91,10 @@ class Grading(unittest.TestCase):
                       start, dict(type="text",text="fi"), dict(type="text",text="nal"), end,
                       dict(type="final",text="final")]
             path.write_text("\n".join(map(json.dumps,events)))
-            self.assertEqual(trial_report.drafts(path,1),("draft","final"))
+            self.assertEqual(trial_report.drafts(path,1),(("draft","final"),None,None))
+            events[-2] = dict(end,usage=dict(inputTokens=5,cacheReadTokens=50,outputTokens=8))
+            path.write_text("\n".join(map(json.dumps,events)))
+            self.assertEqual(trial_report.drafts(path,1),(("draft","final"),63,8))
             self.assertIsNone(trial_report.drafts(path,0))
             path.write_text("\n".join(map(json.dumps,events[:-1])))
             self.assertIsNone(trial_report.drafts(path,1))

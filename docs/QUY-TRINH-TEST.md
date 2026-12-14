@@ -195,7 +195,7 @@ Báo cáo mặc định lưu trạng thái cấu trúc trước và sau nhắc. 
 python -X utf8 benchmarks/agent/trial_report.py "<thư mục check>" --usage "<thư mục model>/usage.jsonl" --workspace "<workspace dsh của phiên>"
 ```
 
-Lệnh chỉ chạy bộ chấm cục bộ. Nó bỏ qua bước có gọi công cụ, đối chiếu văn bản bước cuối với kết quả dsh và chỉ ghi điểm khi tách được chính xác số bản nháp. Giữ nhật ký dsh và cấu hình phiên trên máy.
+Lệnh chỉ chạy bộ chấm cục bộ. Nó bỏ qua bước có gọi công cụ khi tìm bản nháp, đối chiếu văn bản bước cuối với kết quả dsh và chỉ ghi điểm khi tách được chính xác số bản nháp. Cột token sau nhắc tính mọi bước dsh sau bản nháp đầu, kể cả khi model gọi lại công cụ. Số này đã nằm trong tổng token của proxy. Giữ nhật ký dsh và cấu hình phiên trên máy.
 
 ### Cách đọc số liệu
 

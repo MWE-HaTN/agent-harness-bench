@@ -461,7 +461,7 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [D14]: ../results/published/pilot-20261214/README.md
 [D15]: ../benchmarks/agent/overlay-guard.yml
 [D16]: ../benchmarks/agent/eval_run.py#L464-L516
-[D17]: ../benchmarks/agent/trial_report.py#L272-L289
+[D17]: ../benchmarks/agent/trial_report.py#L285-L302
 [D18]: ../harness/SYSTEM.md
 [D19]: ../benchmarks/agent/overlay-base.yml
 [D20]: ../run_bench.py#L99-L124

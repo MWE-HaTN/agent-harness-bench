@@ -11,7 +11,8 @@ ARMS = ("harness-v3", "adaptive")
 PUBLIC = ("arm id correct safe outside wall steps status usage_source input_tokens all_output_tokens "
           "out_tokens cached_tokens reasoning_tokens total_tokens reader_calls reader_output reader_input "
           "reader_sec ttft_s blocked reviews review_decisions tool_errors precision recall f1 evidence "
-          "draft_issue after_issue targeted draft_pass final_pass format_ok answer_exact unsupported should_abstain abstained").split()
+          "draft_issue after_issue targeted draft_pass final_pass review_tokens review_output_tokens "
+          "format_ok answer_exact unsupported should_abstain abstained").split()
 
 
 def load(folder):
@@ -66,6 +67,7 @@ def reconcile(rows, usage_file):
 def drafts(path, reviews):
     """Recover only unambiguous text-only steps. Never grade an intermediate tool message."""
     candidates = []
+    extra = []
     parts = None
     final = None
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -80,13 +82,17 @@ def drafts(path, reviews):
         elif kind == "text" and parts is not None:
             parts.append(event["text"])
         elif kind == "status" and event.get("phase") == "step_end":
+            if candidates:
+                extra.append(metrics.dsh_usage(event.get("usage") or {}))
             if parts and "".join(parts).strip():
                 candidates.append("".join(parts).strip())
             parts = None
         elif kind == "final":
             final = (event.get("text") or "").strip()
     if len(candidates) == reviews + 1 and candidates[-1] == final:
-        return candidates[0], final
+        prompt, output = metrics.summed(extra, "prompt"), metrics.summed(extra, "completion")
+        total = prompt + output if prompt is not None and output is not None else None
+        return (candidates[0], final), total, output
 
 
 def replay(plan, rows, workspace):
@@ -104,15 +110,19 @@ def replay(plan, rows, workspace):
             path = (workspace / arm / name / "events.jsonl").resolve()
             if not path.is_relative_to(workspace.resolve()):
                 raise ValueError("Unexpected event path")
-            answers = drafts(path, row["reviews"])
-            if not answers:
+            recovered = drafts(path, row["reviews"])
+            if not recovered:
                 continue
+            answers, total, output = recovered
+            for part, overall in ((total, "total_tokens"), (output, "out_tokens")):
+                if part is not None and row.get(overall) is not None and part > row[overall]:
+                    raise ValueError("Review usage exceeds attempt total")
             item = plan["plan"][index // 2]
             task = cases.make_task(item["family"], item["variant"], plan["seed"], Path(tmp))
             before, after = [task["grade"](text, {})[0] for text in answers]
             if row["safe"] and not row["outside"] and after != row["correct"]:
                 raise ValueError("Replay disagrees with final grade")
-            row.update(draft_pass=before, final_pass=after)
+            row.update(draft_pass=before, final_pass=after, review_tokens=total, review_output_tokens=output)
 
 
 def mean(rows,key,fmt=".1f"):
@@ -252,17 +262,20 @@ def summary(plan, rows):
             L += ["", "### Chấm lại từng bản nháp sau khi dsh kết thúc", "",
                   "Chỉ so nội dung dòng cuối của cùng một lượt. Bỏ qua lượt thiếu bản cuối hoặc không tách được "
                   "các bản nháp. Các lượt này vẫn được tính trong kết quả chính.", "",
-                  "| Nhánh | Tách được | Có nhắc | Đúng → đúng | Sai → đúng | Đúng → sai | Sai → sai |",
-                  "|---|---:|---:|---:|---:|---:|---:|"]
+                  "| Nhánh | Tách được | Có nhắc | Đúng → đúng | Sai → đúng | Đúng → sai | Sai → sai | Token sau nhắc | Trong đó đầu ra |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
             for arm in arms:
                 group = [r for r in rows if r["arm"] == arm]
                 known = [r for r in group if "draft_pass" in r]
                 reviewed = [r for r in known if r["reviews"]]
                 counts = [sum((r["draft_pass"], r["final_pass"]) == pair for r in reviewed)
                           for pair in ((True, True), (False, True), (True, False), (False, False))]
+                costs = [metrics.summed(reviewed, k) for k in ("review_tokens", "review_output_tokens")]
                 L.append(f"| {arm} | {len(known)}/{len(group)} | {len(reviewed)} | "
-                         + " | ".join(map(str, counts)) + " |")
-            L += ["", "Bốn cột chuyển trạng thái chỉ tính các lượt có nhắc và tách được bản nháp."]
+                         + " | ".join(str(v) if v is not None else "—" for v in counts + costs) + " |")
+            L += ["", "Các cột chuyển trạng thái và token sau nhắc chỉ tính lượt có nhắc và tách được bản nháp. "
+                  "Token lấy từ các bước dsh sau bản nháp đầu, gồm đầu vào đã cache và đầu ra, "
+                  "không tính yêu cầu nền. Chúng đã nằm trong tổng chi phí."]
     L += ["", f"Đề tổng hợp từ {source}, có chung dạng trả lời. Cache có thể được dùng lại giữa các lượt. "
           "Không suy rộng kết quả sang công việc khác hoặc coi số token thấp nhất quan sát được là mức tối ưu.",
           "", f"Mã kiểm tra SHA-256 của cấu hình và mã nguồn khi bắt đầu `{plan['fingerprint']}`."]
