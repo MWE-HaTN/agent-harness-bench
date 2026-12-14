@@ -67,7 +67,7 @@ Máy gốc chạy mọi bộ đo v3 qua proxy này.
 python -X utf8 scripts/doctor.py              # hoặc: scripts/doctor.py --api-only
 ```
 
-**Mong đợi:** mọi dòng ✅ và dòng cuối là `✅ Sẵn sàng.` Báo cáo được lưu ở `ket-qua-cua-ban/<model>/doctor.md`.
+**Mong đợi:** mọi dòng ✅ và dòng cuối là `✅ Sẵn sàng.` Báo cáo được lưu ở `results/local/<model>/doctor.md`.
 
 Kết quả trên máy gốc để đối chiếu:
 
@@ -101,7 +101,7 @@ python -X utf8 run_bench.py api       # hoặc agent, hoặc all
 ```
 
 - Chạy lại được: các bộ bỏ qua đề đã có kết quả.
-- Kết quả nằm ở `ket-qua-cua-ban/<model>/`:
+- Kết quả nằm ở `results/local/<model>/`:
   - `agent-results.jsonl`;
   - các thư mục `lang/`, `l2-vn/`, `sec-hard/`, `ctf-src/`, `ctf-exe/`, mỗi thư mục có `REPORT.md`;
   - log `api.log`, `agent.log`, `proxy.log`.
@@ -113,7 +113,7 @@ python -X utf8 run_bench.py api       # hoặc agent, hoặc all
 python -X utf8 run_bench.py compare
 ```
 
-Lệnh này ghi `ket-qua-cua-ban/<model>/SO-SANH.md`, gồm:
+Lệnh này ghi `results/local/<model>/SO-SANH.md`, gồm:
 - **bảng 20 đề**: mỗi đề một dòng, so máy gốc (dsh gốc, harness-v3, Opus) với kết quả của bạn (base-v3, harness-v3);
 - **bảng các bộ gọi API**.
 
@@ -123,4 +123,4 @@ Khi báo cáo, ghi kèm:
 - mỗi đề chạy **một lượt** (chênh 1–2 đề thường là nhiễu; xem p-value trong `l2-vn/REPORT.md`);
 - đề sai: lý do lấy từ `events.jsonl`, không đoán.
 
-Muốn gửi kết quả lại cho máy gốc: nén thư mục `ket-qua-cua-ban/<model>/`, **bỏ** `configs/bench.env`.
+Chỉ chia sẻ báo cáo đã rà soát. `results/local/` có thể chứa log, đường dẫn trên máy và dữ liệu phiên. Khi muốn công bố một lượt `trial`, dùng `benchmarks/agent/trial_report.py` với `--export` để xuất các trường tổng hợp rồi kiểm tra trước khi thêm vào `results/published/`. Giữ bộ đề để dành trên máy.

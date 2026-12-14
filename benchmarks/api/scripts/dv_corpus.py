@@ -1,6 +1,6 @@
 import sys, json, glob, os
 sys.stdout.reconfigure(encoding="utf-8")
-R = __import__("os").environ.get("DV_RESULTS", str(__import__("pathlib").Path(__file__).resolve().parents[3] / "results"))  # thư mục có câu trả lời của model (rows.jsonl)
+R = __import__("os").environ.get("DV_RESULTS", str(__import__("pathlib").Path(__file__).resolve().parents[3] / "results" / "published"))  # thư mục có câu trả lời của model (rows.jsonl)
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 HOLD = ("style-strata-mix33-", "hard-strata-mix33-daily-candidate-")
 train, hold = [], []

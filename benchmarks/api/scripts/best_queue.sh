@@ -5,7 +5,7 @@
 # Cuối cùng LUÔN trả Strata hằng ngày (strata-qwen4.json, T=0.8 như cũ - chưa áp dụng gì khi chưa được duyệt).
 V=${STRATA_DIR:-$BENCH_ROOT/../Strata-v2}
 S=$BENCH_ROOT/benchmarks/api/scripts; DV=$BENCH_ROOT/benchmarks/api/dv
-R=$BENCH_ROOT/benchmarks/text/results; O=$R/best-ab-20261211
+R=$BENCH_ROOT/results/local/text; O=$R/best-ab-20261211
 BD=$BENCH_ROOT/basalt-0.7.3/basalt-v0.7.3-windows-x64
 BM=$BENCH_ROOT/basalt-models
 PY=$V/.venv/Scripts/python.exe

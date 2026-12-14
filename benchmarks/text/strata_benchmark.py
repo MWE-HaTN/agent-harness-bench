@@ -475,7 +475,7 @@ def main():
         sys.exit(f"Không kết nối được Strata tại {args.url}/health (server chưa chạy hoặc chưa nạp xong).")
     max_ctx = int(health.get("max_context") or 0)
 
-    out = Path(args.resume) if args.resume else ROOT / "results" / f"{api.engine}-{args.label}-{datetime.now():%Y%m%d-%H%M%S}"
+    out = Path(args.resume) if args.resume else ROOT.parents[1] / "results" / "local" / "text" / f"{api.engine}-{args.label}-{datetime.now():%Y%m%d-%H%M%S}"
     (out / "raw").mkdir(parents=True, exist_ok=True)
     save(out / "info.json", {"label": args.label, "started": f"{datetime.now():%Y-%m-%d %H:%M}",
                              "model": health.get("model"), "max_context": max_ctx, "health": health,

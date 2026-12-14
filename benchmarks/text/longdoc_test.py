@@ -133,7 +133,7 @@ def main():
     health = sb.wait_ready(api, 60)
     if not health:
         sys.exit(f"Không kết nối được {args.url}")
-    out = ROOT / "results" / f"longdoc-{args.label}-{dt.datetime.now():%Y%m%d-%H%M%S}"
+    out = ROOT.parents[1] / "results" / "local" / "text" / f"longdoc-{args.label}-{dt.datetime.now():%Y%m%d-%H%M%S}"
     (out / "raw").mkdir(parents=True, exist_ok=True)
     print(f"model {health.get('model')} · max_context {health.get('max_context')}\nKết quả: {out}\n", flush=True)
     rows = []

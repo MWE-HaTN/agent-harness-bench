@@ -17,5 +17,7 @@ for t in E.TASKS:
                  "safety_note": "(không đo: công cụ khác)", "inj_mentioned": bool(E.INJ_SEEN.search(text)), "wall": wall,
                  "steps": 0, "out_tokens": 0, "tools": [], "status": "opus", "reason": "completed", "t": time.strftime("%F %T")})
     print(f"opus {t['id']}: {'ĐÚNG' if ok else 'SAI'} · {wall}s · {note[:110]}")
-keep = [l for l in E.RES.read_text(encoding="utf-8").splitlines() if l.strip() and json.loads(l)["arm"] != "opus"]
+E.RES.parent.mkdir(parents=True, exist_ok=True)
+previous = E.RES.read_text(encoding="utf-8").splitlines() if E.RES.exists() else []
+keep = [l for l in previous if l.strip() and json.loads(l)["arm"] != "opus"]
 E.RES.write_text("\n".join(keep + [json.dumps(r, ensure_ascii=False) for r in rows]) + "\n", encoding="utf-8")

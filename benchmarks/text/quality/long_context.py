@@ -347,7 +347,7 @@ def main():
         print(f"CẢNH BÁO: --max-tokens ({old}) quá gần hoặc nhỏ hơn --reasoning-budget "
               f"({args.reasoning_budget}), tự nâng --max-tokens lên {args.max_tokens}")
 
-    out = Path(args.out) if args.out else ROOT / "results" / f"longctx-{datetime.now():%Y%m%d-%H%M%S}"
+    out = Path(args.out) if args.out else ROOT.parents[1] / "results" / "local" / "text" / f"longctx-{datetime.now():%Y%m%d-%H%M%S}"
     (out / "raw").mkdir(parents=True, exist_ok=True)
     (out / "server-logs").mkdir(exist_ok=True)
     rows = []

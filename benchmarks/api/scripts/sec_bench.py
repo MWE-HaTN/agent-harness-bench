@@ -1,7 +1,7 @@
 """Chạy bộ đo năng lực bảo mật đợt 1 (text/quality/sec_tasks.py) trên một server Strata, chấm tự động.
 
     python -X utf8 sec_bench.py URL NHÃN [mức nghĩ=high] [max_tokens=24576]
-Kết quả: text/results/sec-<NHÃN>/rows.jsonl, answers/<id>.md, REPORT.md. Chạy lại thì bỏ qua đề đã xong.
+Kết quả: results/local/text/sec-<NHÃN>/rows.jsonl, answers/<id>.md, REPORT.md. Chạy lại thì bỏ qua đề đã xong.
 """
 import json, sys, time, collections
 from pathlib import Path
@@ -16,7 +16,7 @@ S = importlib.import_module(sys.argv[5] if len(sys.argv) > 5 else "sec_tasks")  
 url, label = sys.argv[1], sys.argv[2]
 effort = sys.argv[3] if len(sys.argv) > 3 else "high"
 maxtok = int(sys.argv[4]) if len(sys.argv) > 4 else 24576
-out = TEXT / "results" / f"sec-{label}"; (out / "answers").mkdir(parents=True, exist_ok=True)
+out = TEXT.parents[1] / "results" / "local" / "text" / f"sec-{label}"; (out / "answers").mkdir(parents=True, exist_ok=True)
 rf = out / "rows.jsonl"
 done = {json.loads(l)["id"] for l in rf.read_text(encoding="utf-8").splitlines()} if rf.exists() else set()
 for k, t in enumerate(S.TASKS):

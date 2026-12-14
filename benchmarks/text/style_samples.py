@@ -102,7 +102,9 @@ def compare(dirs):
                 continue
             L += [f"### {name}  ({r.get('completion_tokens')} tok, {r.get('wall_s')}s)", "", r.get("answer", ""), ""]
         L += ["---", ""]
-    path = ROOT / "results" / f"style-compare-{dt.datetime.now():%Y%m%d-%H%M%S}.md"
+    folder = ROOT.parents[1] / "results" / "local" / "text"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"style-compare-{dt.datetime.now():%Y%m%d-%H%M%S}.md"
     path.write_text("\n".join(L), encoding="utf-8")
     print(path)
 
@@ -125,7 +127,7 @@ def main():
     health = sb.wait_ready(api, 60)
     if not health:
         sys.exit(f"Không kết nối được server tại {args.url}/health")
-    out = ROOT / "results" / f"style-{api.engine}-{args.label}-{dt.datetime.now():%Y%m%d-%H%M%S}"
+    out = ROOT.parents[1] / "results" / "local" / "text" / f"style-{api.engine}-{args.label}-{dt.datetime.now():%Y%m%d-%H%M%S}"
     (out / "raw").mkdir(parents=True, exist_ok=True)
     print(f"{api.engine} @ {args.url} · model {health.get('model')}\nKết quả: {out}\n")
     rows = run(api, out, args)

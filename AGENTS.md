@@ -40,7 +40,7 @@ Làm lần lượt theo [docs/TAI-LAP.md](docs/TAI-LAP.md). Tóm tắt:
 4. **Chạy chẩn đoán:** `python -X utf8 scripts/doctor.py` (thêm `--api-only` nếu chỉ chạy bộ gọi API).
    - Sửa **mọi ❌** trước khi đo. Đây là bước quan trọng nhất.
    - Nếu harness không chạy được (MCP, máy ảo, skill), bộ 20 đề sẽ chậm gấp ~3 lần và agent lặp hàng chục phút. Khi đó kết quả không so được với máy gốc.
-5. **Chạy thử nhanh:** `python -X utf8 run_bench.py quick` (~15 phút). Kiểm tra `ket-qua-cua-ban/<model>/SO-SANH.md` có số liệu.
+5. **Chạy thử nhanh:** `python -X utf8 run_bench.py quick` (~15 phút). Kiểm tra `results/local/<model>/SO-SANH.md` có số liệu.
 6. **Chạy đầy đủ** theo lựa chọn của người dùng:
    - `api`: vài giờ;
    - `agent`: 1–3 giờ tuỳ tốc độ;
@@ -66,4 +66,4 @@ Tài liệu khác:
 - [README.md](README.md): tổng quan;
 - [docs/CAU-HINH.md](docs/CAU-HINH.md): cấu hình máy gốc;
 - [docs/QUY-TRINH-TEST.md](docs/QUY-TRINH-TEST.md): mỗi bộ đo gì;
-- [results/TONG-HOP.md](results/TONG-HOP.md): kết quả máy gốc.
+- [results/published/TONG-HOP.md](results/published/TONG-HOP.md): kết quả máy gốc.

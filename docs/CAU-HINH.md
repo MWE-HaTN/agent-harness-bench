@@ -1,7 +1,7 @@
 # Cấu hình: Strata + MTP + proxy + Basalt + dsh/harness
 
 Đây là cấu hình đang chạy hằng ngày trên máy gốc, kèm lý do và số đo cho từng tham số. Phần lớn số đo lấy từ
-[results/GHI-CHU-TOI-UU.md](../results/GHI-CHU-TOI-UU.md), sổ ghi chép tinh chỉnh từ 05/12 đến 12/12/2026.
+[results/published/GHI-CHU-TOI-UU.md](../results/published/GHI-CHU-TOI-UU.md), sổ ghi chép tinh chỉnh từ 05/12 đến 12/12/2026.
 
 **Máy gốc:**
 - RTX 5060 Ti 16 GB

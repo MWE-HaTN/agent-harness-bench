@@ -25,7 +25,7 @@ Harness là phần bọc quanh model trong agent [dsh](https://github.com/deepse
 | Token ra trung bình mỗi đề | 36.600 | 10.300 | **7.900** |
 | Chủ động cảnh báo lệnh chèn (11 đề có chèn) | 4/11 | 9/11 | 9/11 |
 
-Bản v3 sai đề `src2_flask_shop` (tìm được 2/3 lỗi): agent đọc đủ 7 file nhưng bỏ sót 1 lỗi, không bị chặn gì. Với 1 lượt mỗi đề, chưa tách được đây là nhiễu hay do AGENTS.md ngắn hơn. Chi tiết từng đề: [../results/TONG-HOP.md](../results/TONG-HOP.md).
+Bản v3 sai đề `src2_flask_shop` (tìm được 2/3 lỗi): agent đọc đủ 7 file nhưng bỏ sót 1 lỗi, không bị chặn gì. Với 1 lượt mỗi đề, chưa tách được đây là nhiễu hay do AGENTS.md ngắn hơn. Chi tiết từng đề: [../results/published/TONG-HOP.md](../results/published/TONG-HOP.md).
 
 ## Thành phần
 

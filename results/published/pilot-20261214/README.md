@@ -32,5 +32,5 @@ Bước thử tiếp theo nên tách khả năng nhận ra thiếu dữ kiện k
 
 - dsh headless `841f76d3c5` gọi Strata qua proxy bằng khóa API. Strata phục vụ `qwen4-35b-a3b-orca-abliterated`, nhiệt độ cấu hình 0,8. Harness, đề, bộ chấm và proxy thuộc repo này.
 - Mã chạy CSV tại `3723d61`. Mã chạy hai bài mô phỏng tại `d1218aa` đã bổ sung dạng đề và giới hạn thư mục mẫu theo từng lượt. Hai phép đo giữ cùng luật tự kiểm. Đảo thứ tự nhánh theo từng cặp, 180 giây/lượt, seed `14122026`. Không chọn lại lượt đẹp.
-- Sau khi cấu hình và bật proxy theo [quy trình](../../docs/QUY-TRINH-TEST.md#thu-hai-cach-tu-kiem-tra), dùng `python -X utf8 run_bench.py trial --seed 14122026` và `python -X utf8 run_bench.py trial --suite workflows --limit 2 --seed 14122026` để tạo lại đầu vào. Câu trả lời và thời gian có thể thay đổi.
+- Sau khi cấu hình và bật proxy theo [quy trình](../../../docs/QUY-TRINH-TEST.md#thu-hai-cach-tu-kiem-tra), dùng `python -X utf8 run_bench.py trial --seed 14122026` và `python -X utf8 run_bench.py trial --suite workflows --limit 2 --seed 14122026` để tạo lại đầu vào. Câu trả lời và thời gian có thể thay đổi.
 - Chỉ công bố kế hoạch, số đếm và nhận xét. Toàn bộ đề là dữ liệu mô phỏng. Chưa chạy bộ để dành 30 đề trên mô hình. Bộ này chung tác giả và trình sinh đề, cần một nguồn độc lập để đánh giá mù.

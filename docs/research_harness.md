@@ -270,10 +270,10 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [D8]: ../benchmarks/agent/cases.py#L114-L153
 [D9]: ../benchmarks/agent/metrics.py#L33-L76
 [D10]: ../benchmarks/agent/trial_report.py#L29-L63
-[D11]: ../results/pilot-20261214/trial.jsonl
-[D12]: ../results/pilot-20261214/REPORT.md
-[D13]: ../results/pilot-20261214/workflows/REPORT.md
-[D14]: ../results/pilot-20261214/README.md
+[D11]: ../results/published/pilot-20261214/trial.jsonl
+[D12]: ../results/published/pilot-20261214/REPORT.md
+[D13]: ../results/published/pilot-20261214/workflows/REPORT.md
+[D14]: ../results/published/pilot-20261214/README.md
 [D15]: ../benchmarks/agent/overlay-guard.yml
 [D16]: ../benchmarks/agent/eval_run.py#L462-L514
 [D17]: ../benchmarks/agent/trial_report.py#L148-L183

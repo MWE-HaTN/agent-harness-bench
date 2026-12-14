@@ -1,6 +1,6 @@
 # Ghi chú các đề sai (để không phải chạy lại mới biết vì sao)
 
-Trích từ transcript (`events.jsonl`) trước khi xoá thư mục làm việc của các lượt (14/12/2026). Kết quả từng lượt vẫn ở `results.jsonl`.
+Trích từ transcript (`events.jsonl`) trước khi xoá thư mục làm việc của các lượt (14/12/2026). Kết quả từng lượt ở [bản tham chiếu](../../results/published/agent/results.jsonl).
 Model: Strata Qwen4-35B-A3B abliterated (Orca) Mix-33G, T=0.8, mỗi đề 1 lượt.
 
 ## Tóm tắt nguyên nhân

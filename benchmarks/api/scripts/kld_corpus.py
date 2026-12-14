@@ -14,13 +14,13 @@ def take(paths, limit):
         out.append(t[: limit - n]); n += len(out[-1])
         if n >= limit: break
     return "\n\n".join(out)
-reports = sorted(glob.glob(str(B / "text/results/*/REPORT.md")))[-40:]
+reports = sorted(glob.glob(str(B.parent / "results/local/text/*/REPORT.md")))[-40:]
 srcs = {
-    "vi": [B.parent / "results/GHI-CHU-TOI-UU.md", B / "text/DANH-SACH-MODEL.md"] + reports,
+    "vi": [B.parent / "results/published/GHI-CHU-TOI-UU.md", B / "text/DANH-SACH-MODEL.md"] + reports,
     "code": [V / "terminal/serve/server.py"],
     "en": [V / "docs/DETAILS.md"],
     "sec": [B / "text/quality/sec_tasks_hard.py", B / "text/quality/sec_tasks.py"],
-    "ans": sorted(glob.glob(str(B / "text/results/llama-qwen4-orca-abl-mtp-20261205-141009/answers/*.md"))),
+    "ans": sorted(glob.glob(str(B.parent / "results/local/text/llama-qwen4-orca-abl-mtp-20261205-141009/answers/*.md"))),
 }
 for k, ps in srcs.items():
     t = take(ps, 52000)

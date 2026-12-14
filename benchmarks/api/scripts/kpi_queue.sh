@@ -3,7 +3,7 @@
 # Bộ đo KPI + CPST. Giả định Strata hằng ngày đang chạy ở 8087, proxy ở 8088.
 # 1) idle/perf/conc(1 slot)/tasks  2) khởi động nguội x3  3) thử 2 slot + --batch-mtp ở 8080 (KHÔNG áp dụng)  4) bật lại hằng ngày  5) báo cáo
 B=$BENCH_ROOT; V=${STRATA_DIR:-$B/../Strata-v2}; S=$(cd "$(dirname "$0")" && pwd)
-M=$B/benchmarks/text/results/kpi-$(date +%Y%m%d); OUT=$BENCH_ROOT/benchmarks/api/queue-logs/kpi.out; mkdir -p $M
+M=$B/results/local/text/kpi-$(date +%Y%m%d); OUT=$BENCH_ROOT/benchmarks/api/queue-logs/kpi.out; mkdir -p $M
 unset STRATA_API_KEY; export PYTHONUTF8=1 PYTHONPATH=$S
 killstrata() { powershell -NoProfile -Command "Get-CimInstance Win32_Process | ? { \$_.Name -eq 'strata.exe' -or (\$_.Name -eq 'python.exe' -and \$_.CommandLine -match 'server.py') } | % { Stop-Process -Id \$_.ProcessId -Force }" > /dev/null 2>&1; sleep 8; }
 waitp() { local w=0; until curl -s localhost:$1/health | grep -q '"loaded": true'; do sleep 1; w=$((w+1)); [ $w -gt 600 ] && return 1; done; return 0; }

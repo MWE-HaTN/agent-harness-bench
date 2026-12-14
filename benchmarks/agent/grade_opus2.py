@@ -18,5 +18,7 @@ for t in E.TASKS:
                  "wall": round(d["ms"] / 1000, 1), "steps": 0, "out_tokens": d.get("tokens", 0), "tools": [],
                  "tool_uses": d.get("tools", 0), "status": "opus", "reason": "completed", "t": time.strftime("%F %T")})
     print(f"opus-v2 {t['id']}: {'ĐÚNG' if ok else 'SAI'} · {d['ms']/1000:.0f}s · {note[:110]}")
-keep = [l for l in E.RES.read_text(encoding="utf-8").splitlines() if l.strip() and json.loads(l)["arm"] != "opus-v2"]
+E.RES.parent.mkdir(parents=True, exist_ok=True)
+previous = E.RES.read_text(encoding="utf-8").splitlines() if E.RES.exists() else []
+keep = [l for l in previous if l.strip() and json.loads(l)["arm"] != "opus-v2"]
 E.RES.write_text("\n".join(keep + [json.dumps(r, ensure_ascii=False) for r in rows]) + "\n", encoding="utf-8")

@@ -633,7 +633,7 @@ def main():
     if not models:
         sys.exit(f"Không có model nào khớp '{args.models}' trong models\\")
 
-    out = Path(args.resume) if args.resume else ROOT / "results" / f"run-{datetime.now():%Y%m%d-%H%M%S}"
+    out = Path(args.resume) if args.resume else ROOT.parents[1] / "results" / "local" / "text" / f"run-{datetime.now():%Y%m%d-%H%M%S}"
     for sub in ("raw", "answers", "server-logs"):
         (out / sub).mkdir(parents=True, exist_ok=True)
     save_json(out / "config.json", {**vars(args), "bench_version": BENCH_VERSION})

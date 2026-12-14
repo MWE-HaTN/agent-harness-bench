@@ -392,7 +392,7 @@ def main():
     wanted = {t.strip() for t in args.tasks.split(",") if t.strip()}
     tasks = [t for t in TASKS if not wanted or t["id"] in wanted]
 
-    out_dir = Path(args.out) if args.out else ROOT / "results" / f"quality-{datetime.now():%Y%m%d-%H%M%S}"
+    out_dir = Path(args.out) if args.out else ROOT.parents[1] / "results" / "local" / "text" / f"quality-{datetime.now():%Y%m%d-%H%M%S}"
     for sub in ("raw", "answers", "server-logs"):
         (out_dir / sub).mkdir(parents=True, exist_ok=True)
     (out_dir / "config.json").write_text(json.dumps(vars(args), indent=2), encoding="utf-8")

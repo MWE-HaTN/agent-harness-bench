@@ -4,7 +4,7 @@
 # (khởi động lại Strata 2 lần, cuối cùng LUÔN trả về cấu hình hằng ngày).
 V=${STRATA_DIR:-$BENCH_ROOT/../Strata-v2}
 S=$BENCH_ROOT/benchmarks/api/scripts
-R=$BENCH_ROOT/benchmarks/text/results
+R=$BENCH_ROOT/results/local/text
 DV=$BENCH_ROOT/benchmarks/api/dv
 PY=$V/.venv/Scripts/python.exe
 log() { echo "$(date +%H:%M:%S) == $*"; }

@@ -381,7 +381,7 @@ def main():
     health = sb.wait_ready(api, 60)
     if not health:
         sys.exit(f"Không kết nối được server tại {args.url}/health")
-    out = Path(args.resume) if args.resume else ROOT / "results" / f"hard-{api.engine}-{args.label}-{dt.datetime.now():%Y%m%d-%H%M%S}"
+    out = Path(args.resume) if args.resume else ROOT.parents[1] / "results" / "local" / "text" / f"hard-{api.engine}-{args.label}-{dt.datetime.now():%Y%m%d-%H%M%S}"
     (out / "raw").mkdir(parents=True, exist_ok=True)
     sb.save(out / "info.json", {"label": args.label, "started": f"{dt.datetime.now():%Y-%m-%d %H:%M}", "model": health.get("model"),
                                 "engine": api.engine, "level": args.level, "max_tokens": args.max_tokens, "reasoning_effort": args.reasoning_effort})

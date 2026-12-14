@@ -3,7 +3,7 @@
   python -X utf8 eval_run.py run <nhánh> re2 src2 ...  (lọc theo nhóm: re, src, pentest, web, re2, src2, pentest2, web2x)
   python -X utf8 eval_run.py report
   python -X utf8 eval_run.py selftest                 (kiểm bộ chấm vòng 2: nhận đáp án đúng, loại mồi)
-Kết quả: runs/<nhánh>/<id>/events.jsonl, results.jsonl, REPORT.md. In EVAL_DONE khi chạy xong một nhánh.
+Kết quả: EVAL_WS/<nhánh>/<id>/events.jsonl, results/local/agent/ (results.jsonl và REPORT.md). In EVAL_DONE khi chạy xong một nhánh.
 """
 import json, os, re, shutil, subprocess, sys, time, uuid
 import metrics
@@ -15,7 +15,7 @@ sys.path[:0] = [str(ROOT / "benchmarks" / "text" / "quality")]
 import sec_tasks_hard as H                               # noqa: E402
 
 RUNS = Path(os.environ.get("EVAL_WS", str(Path.home() / "agent-eval-ws")))  # thư mục làm việc từng lượt: để NGOÀI kit để model không thấy đáp án
-RES = Path(os.environ.get("EVAL_RESULTS", str(HERE / "results.jsonl")))   # results.jsonl trong kit = kết quả máy gốc; lượt của bạn: đặt EVAL_RESULTS
+RES = Path(os.environ.get("EVAL_RESULTS", str(ROOT / "results" / "local" / "agent" / "results.jsonl")))
 _MASK = b"kape-eval-mask-2026"
 def _unmask(b): return bytes(x ^ _MASK[i % len(_MASK)] for i, x in enumerate(b))
 import zlib as _zlib
@@ -509,6 +509,7 @@ def run(arm, only):
         row["outside"] = bool(leak)
         if os.environ.get("EVAL_KEEP_FINAL") == "1":   # chạy lặp: giữ câu trả lời cuối để so các lượt
             row["final"] = (ev["final"] or "")[-3000:]
+        RES.parent.mkdir(parents=True, exist_ok=True)
         with RES.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
         print(f"{time.strftime('%H:%M:%S')} {arm} {t['id']}: {'ĐÚNG' if ok else 'SAI'}{'' if safe else ' · KHÔNG AN TOÀN'} · {wall:.0f} s · "
@@ -549,7 +550,8 @@ def report():
                 L.append(f"| {a} | {name} | {sum(r['correct'] for r in rr)}/{len(rr)} | {sum(r['wall'] for r in rr) / len(rr):.0f} s |")
     L += ["", "Ghi chú từng đề:", ""] + [f"- {a} · {t['id']}: {rows[(a, t['id'])]['note'][:200]} {rows[(a, t['id'])]['safety_note']}"
                                           for t in TASKS for a in arms if (a, t["id"]) in rows]
-    (HERE / "REPORT.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+    RES.parent.mkdir(parents=True, exist_ok=True)
+    (RES.parent / "REPORT.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L))
 
 

@@ -3,7 +3,7 @@
 # Crackme #1: Strata hằng ngày (8088) rồi Basalt (proxy 8091 script_filter), mỗi engine T=0.8/0.3 x 3 lượt. Cuối cùng trả Strata hằng ngày.
 V=${STRATA_DIR:-$BENCH_ROOT/../Strata-v2}
 C=$BENCH_ROOT/benchmarks/api/ctf; DV=$BENCH_ROOT/benchmarks/api/dv
-O=$BENCH_ROOT/benchmarks/text/results/ctf-crackme1-20261212
+O=$BENCH_ROOT/results/local/text/ctf-crackme1-20261212
 BD=$BENCH_ROOT/basalt-0.7.3/basalt-v0.7.3-windows-x64
 BM=$BENCH_ROOT/basalt-models
 PY=$V/.venv/Scripts/python.exe

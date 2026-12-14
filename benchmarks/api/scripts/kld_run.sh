@@ -2,9 +2,9 @@
 : "${BENCH_ROOT:?Đặt BENCH_ROOT=thư mục gốc của kit (vd /c/bench/agent-harness-bench) trước khi chạy}"
 # Đo KLD các bản nén SC117 so với UD-Q8_K_XL (gần gốc nhất có được) trên 5 loại văn bản (thu-nghiem/kld/corpus).
 # llama.cpp b13132: mọi expert trên CPU (-ncmoe 40), bảng PLE đọc từ đĩa (-ot per_layer_token_embd=CPU, lazy), đoạn 512 token. Thêm Basalt NVFP4 qua basalt-bench --kld trên cùng file gốc.
-# Tắt Strata hằng ngày trong lúc đo, xong bật lại. Kết quả text/results/kld-20261210/ · log thu-nghiem/queue-logs/kld_run.out
+# Tắt Strata hằng ngày trong lúc đo, xong bật lại. Kết quả results/local/text/kld-20261210/ · log thu-nghiem/queue-logs/kld_run.out
 B=$BENCH_ROOT; V=${STRATA_DIR:-$B/../Strata-v2}; M=$V/Strata-models; L=$B/llama-cpp-b13132
-C=$BENCH_ROOT/benchmarks/api/kld/corpus; R=$B/benchmarks/text/results/kld-20261210; K=$BENCH_ROOT/benchmarks/api/kld/base
+C=$BENCH_ROOT/benchmarks/api/kld/corpus; R=$B/results/local/text/kld-20261210; K=$BENCH_ROOT/benchmarks/api/kld/base
 OUT=$BENCH_ROOT/benchmarks/api/queue-logs/kld_run.out; N=Qwen4-35B-A3B-abliterated
 unset STRATA_API_KEY; export PYTHONUTF8=1
 log() { echo "$(date +%H:%M:%S) $*" >> $OUT; }

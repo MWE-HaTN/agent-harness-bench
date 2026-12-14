@@ -1,6 +1,6 @@
 """Chẩn đoán trước khi benchmark: python -X utf8 scripts/doctor.py [--api-only]
 
-Kiểm từng bước, in ✅ / ⚠ / ❌ kèm cách sửa, ghi ket-qua-cua-ban/<model>/doctor.md. Mã thoát 1 nếu có ❌.
+Kiểm từng bước, in ✅ / ⚠ / ❌ kèm cách sửa, ghi results/local/<model>/doctor.md. Mã thoát 1 nếu có ❌.
   --api-only   chỉ kiểm phần cần cho các bộ gọi API (bỏ qua dsh, máy ảo, agent_tools).
 Trường hợp hay gặp: chạy chậm gấp ~3 lần và agent lặp grep hàng chục phút = harness KHÔNG hoạt động (MCP không lên, máy ảo hỏng,
 skill không nạp) — agent quay về cách làm của dsh gốc. Doctor bắt các lỗi đó trước khi tốn hàng giờ chạy.
@@ -230,8 +230,8 @@ def main():
         check_dsh()
     fails = [r for r in RES if r[0] == "fail"]
     print(f"\n{'❌ Còn ' + str(len(fails)) + ' lỗi phải sửa trước khi chạy.' if fails else '✅ Sẵn sàng.'}")
-    model = re.sub(r"[^\w.\-]+", "_", os.environ.get("BENCH_MODEL", "chua-dat"))
-    out = KIT / "ket-qua-cua-ban" / model
+    model = re.sub(r"[^\w.\-]+", "_", os.environ.get("BENCH_MODEL", "chua-dat")).strip(".") or "model"
+    out = KIT / "results" / "local" / model
     out.mkdir(parents=True, exist_ok=True)
     (out / "doctor.md").write_text("# Doctor\n\n" + "\n".join(f"- {'✅' if l == 'ok' else '⚠' if l == 'warn' else '❌'} **{n}** {d}"
                                    + (f" — sửa: {f}" if f and l != "ok" else "") for l, n, d, f in RES) + "\n", encoding="utf-8")

@@ -6,7 +6,7 @@
 - Mỗi lượt chạy đủ 20 đề theo thứ tự; tới hạn giờ (--deadline, giờ:phút) thì không bắt đầu đề mới.
 - Tự bật proxy v2 riêng ở cổng 8089 (cùng tham số proxy hằng ngày) và máy chủ trang web 127.0.0.1:8899, tự tắt khi xong.
 - Giữ máy không ngủ trong lúc chạy (SetThreadExecutionState, chỉ tác dụng khi script còn chạy; không đổi cài đặt nguồn).
-- Kết quả: <out>/rNN.jsonl (mỗi lượt), <out>/fail/ (transcript lượt sai), <out>/BAO-CAO.md (tổng hợp).
+- Kết quả trong results/local/agent/ theo mặc định: <out>/rNN.jsonl (mỗi lượt), <out>/fail/ (transcript lượt sai), <out>/BAO-CAO.md (tổng hợp).
 """
 import argparse, json, os, shutil, statistics, subprocess, sys, time, urllib.request
 import metrics
@@ -16,6 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HARNESS = HERE.parents[1] / "harness"
+LOCAL = HERE.parents[1] / "results" / "local" / "agent"
 # Giữ kho mẫu ở cùng cấp với llm-benchmark khi repo nằm trong workspace này.
 WORKSPACE = HARNESS.parent.parent
 KAPE = WORKSPACE.parent if WORKSPACE.name.lower() == "llm-benchmark" else WORKSPACE
@@ -57,7 +58,7 @@ def task_ids():
 
 
 def run(args):
-    out = HERE / args.out
+    out = LOCAL / args.out
     (out / "fail").mkdir(parents=True, exist_ok=True)
     deadline = None
     if args.deadline:
@@ -197,7 +198,7 @@ if __name__ == "__main__":
     ap.add_argument("--only", nargs="*", default=[], help="chỉ chạy các đề này (thử nhanh)")
     a = ap.parse_args()
     if a.report_only:
-        report(HERE / a.out)
-        print((HERE / a.out / "BAO-CAO.md").read_text(encoding="utf-8"))
+        report(LOCAL / a.out)
+        print((LOCAL / a.out / "BAO-CAO.md").read_text(encoding="utf-8"))
     else:
         run(a)

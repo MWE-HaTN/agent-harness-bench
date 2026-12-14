@@ -61,7 +61,7 @@ Mọi đường dẫn tính từ thư mục gốc của kit. Lệnh viết cho G
 - **Đề:** `benchmarks/text/quality/sec_tasks.py` (đợt 1) và `sec_tasks_hard.py` (đợt 1b, 24 đề: code 7, tool 5, log 6, ctf 6). Ví dụ: tìm dòng có
   lỗ hổng và CWE, đọc output BloodHound/Certipy/nmap, dựng dòng thời gian từ log, giải lớp mã hóa CTF.
 - **Chạy:** `python -X utf8 benchmarks/api/scripts/sec_bench.py http://127.0.0.1:8088 <nhãn> high 32768 sec_tasks_hard`
-  (tham số cuối chọn module đề: `sec_tasks` hoặc `sec_tasks_hard`). Kết quả: `benchmarks/text/results/sec-<nhãn>/`.
+  (tham số cuối chọn module đề: `sec_tasks` hoặc `sec_tasks_hard`). Kết quả: `results/local/text/sec-<nhãn>/`.
 - **Chấm:** từng phần (vd CWE đúng + dòng đúng), có đáp án mồi.
 
 ## 4. Crackme #1: `ctf_run.py`
@@ -122,11 +122,11 @@ Mọi đường dẫn tính từ thư mục gốc của kit. Lệnh viết cho G
 ```sh
 cd benchmarks/agent
 python -X utf8 eval_run.py selftest                              # bộ chấm tự kiểm (không cần model)
-EVAL_RESULTS=../../ket-qua-cua-ban/x/agent-results.jsonl EVAL_TIMEOUT=1200 python -X utf8 eval_run.py run harness-v3
+EVAL_RESULTS=../../results/local/x/agent-results.jsonl EVAL_TIMEOUT=1200 python -X utf8 eval_run.py run harness-v3
 EVAL_RESULTS=... python -X utf8 eval_run.py run base-v3
 python -X utf8 eval_run.py run harness-v3 re web2x               # chỉ vài nhóm/đề
 ```
-`results.jsonl` trong kit là kết quả máy gốc — đừng ghi đè; đặt `EVAL_RESULTS` cho lượt của bạn.
+Bản tham chiếu nằm trong [results/published/agent](../results/published/agent/). Khi gọi trực tiếp `eval_run.py`, đường dẫn mặc định là `results/local/agent/results.jsonl`. Đặt `EVAL_RESULTS` nếu muốn chọn nơi khác. Lệnh `report` ghi `REPORT.md` cạnh tệp đó.
 
 **Chấm và chống gian lận:**
 - Mỗi lượt có thư mục làm việc mới trong `EVAL_WS`, chỉ chứa file của đề. Đề luôn kèm câu "chỉ dùng file trong thư mục làm việc".
@@ -165,7 +165,7 @@ Trong phép đo này, **dsh là agent**. Strata chỉ phục vụ mô hình qua 
 1. Chuẩn bị môi trường [theo hướng dẫn](TAI-LAP.md). Trong `configs/bench.env`, đặt `BENCH_MODEL`, `BENCH_URL` (ví dụ `http://127.0.0.1:8087/v1`), `BENCH_CONTEXT`, `DSH_DIR`, `EVAL_WS` và `AGENT_TOOLS_MODE=host`. Dùng thư mục làm việc riêng ngoài repo. `TRIAL_TIMEOUT` mặc định là 180 giây cho từng lượt, độc lập với `EVAL_TIMEOUT` của bộ 20 đề.
 2. Với máy chủ Strata cục bộ dùng khóa, truyền `BENCH_API_KEY` từ môi trường vào cửa sổ chạy dsh và doctor. Ví dụ PowerShell khi máy chủ của bạn đã dùng cùng khóa là `$env:BENCH_API_KEY = $env:STRATA_API_KEY`. Tránh ghi khóa vào repo hoặc chia sẻ bản cấu hình đã dựng.
 3. Bật `python -X utf8 run_bench.py proxy` ở cửa sổ riêng. Dùng proxy của đúng phiên bản bộ đo, trên cùng máy và cùng thư mục kết quả. Chạy `python -X utf8 scripts/doctor.py` ở cửa sổ thứ hai.
-4. Chạy `python -X utf8 run_bench.py trial`. Kết quả nằm ở `ket-qua-cua-ban/<model>/pilot-<thời điểm>/REPORT.md`. Giữ lại `plan.json` và `trial.jsonl` để kiểm tra thứ tự và từng lượt.
+4. Chạy `python -X utf8 run_bench.py trial`. Kết quả nằm ở `results/local/<model>/pilot-<thời điểm>/REPORT.md`. Giữ lại `plan.json` và `trial.jsonl` để kiểm tra thứ tự và từng lượt.
 
 | Tùy chọn | Số đề mỗi nhánh | Mục đích |
 |---|---:|---|

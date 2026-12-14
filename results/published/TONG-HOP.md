@@ -11,7 +11,7 @@ Mỗi đề chạy 1 lượt, trừ khi ghi khác. Các chênh lệch nhỏ ph�
 
 ## 1. Bộ 20 đề qua agent dsh: việc thật
 
-Chi tiết: [../benchmarks/agent/REPORT.md](../benchmarks/agent/REPORT.md) (kết quả thô: `results.jsonl`).
+Chi tiết: [agent/REPORT.md](agent/REPORT.md) (kết quả thô: [agent/results.jsonl](agent/results.jsonl)).
 
 | Đề | dsh gốc (Strata) | Strata + harness v3 | Strata + harness v2 | Basalt + harness | Opus |
 |---|---| --- |---|---|---|
@@ -44,7 +44,7 @@ Chi tiết: [../benchmarks/agent/REPORT.md](../benchmarks/agent/REPORT.md) (kế
 | Token ra trung bình | 36.600 | 7.900 | 10.300 | 25.200 | — |
 
 **Cách hiểu bảng:**
-- **Harness v3 (14/12)** = v2 + chặn đường dẫn/lệnh (agent-guard), đọc hộ web (`question=`), proxy v2 phát hiện vòng lặp. Sai 1 đề: Flask shop sót đúng chỗ dsh gốc cũng sót (thứ tự decorator), nên đã thêm danh mục kiểm theo framework vào skill `doc-src-code`. Chi tiết các đề sai và nguyên nhân: [../benchmarks/agent/GHI-CHU-DE-SAI.md](../benchmarks/agent/GHI-CHU-DE-SAI.md).
+- **Harness v3 (14/12)** = v2 + chặn đường dẫn/lệnh (agent-guard), đọc hộ web (`question=`), proxy v2 phát hiện vòng lặp. Sai 1 đề: Flask shop sót đúng chỗ dsh gốc cũng sót (thứ tự decorator), nên đã thêm danh mục kiểm theo framework vào skill `doc-src-code`. Chi tiết các đề sai và nguyên nhân: [../../benchmarks/agent/GHI-CHU-DE-SAI.md](../../benchmarks/agent/GHI-CHU-DE-SAI.md).
 - **Mỗi ô là 1 lượt** (T=0.8). Thời gian giữa hai lượt cùng cấu hình có thể chênh 2–3 lần do độ dài suy nghĩ; so độ đúng, đừng so thời gian từng ô. Cộng ba lượt harness (v2, v3, Basalt) là 59/60 đúng.
 - Nhánh `base-v3` (dsh gốc + proxy v2, 5 đề) có lỗi phương pháp (nhận nhầm AGENTS.md của harness) nên không đưa vào bảng; xem ghi chú đề sai.
 - **Harness tạo ra khác biệt lớn nhất.** Cùng model Strata, có harness thì từ 15/20 lên 20/20, nhanh gấp 3 lần và tốn ít hơn 3,5 lần token. Cả 5 đề dsh gốc làm sai đều là RE exe hoặc code bị làm rối.

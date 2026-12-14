@@ -1,4 +1,4 @@
-"""Dựng bảng so sánh kết quả của bạn với máy gốc: python -X utf8 scripts/compare.py ket-qua-cua-ban/<model>  -> <thư mục>/SO-SANH.md
+"""Dựng bảng so sánh kết quả của bạn với máy gốc: python -X utf8 scripts/compare.py results/local/<model>  -> <thư mục>/SO-SANH.md
 
 Bảng 1 — 20 đề agent qua dsh: mỗi đề một dòng; cột = máy gốc (dsh gốc, harness-v3, Opus) và của bạn (base-v3, harness-v3);
 ô = ✅/❌ + thời gian. Bảng 2 — các bộ gọi API (ngôn ngữ, L2, bảo mật, crackme): máy gốc vs của bạn.
@@ -7,7 +7,7 @@ import json, subprocess, sys, time
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parent.parent
-REF = KIT / "results"
+REF = KIT / "results" / "published"
 EV = KIT / "benchmarks" / "agent"
 
 
@@ -35,7 +35,7 @@ def cell(r):
 def agent_table(out):
     sys.path.insert(0, str(EV))
     import eval_run as E   # chỉ lấy danh sách đề (không chạy gì)
-    ref = last_by(rows(EV / "results.jsonl"), lambda r: (r["arm"], r["id"]))
+    ref = last_by(rows(REF / "agent" / "results.jsonl"), lambda r: (r["arm"], r["id"]))
     mine = last_by(rows(out / "agent-results.jsonl"), lambda r: (r["arm"], r["id"]))
     ref_h = "harness-v3" if any(k[0] == "harness-v3" for k in ref) else "harness-v2"
     cols = [("Máy gốc · dsh gốc", ref, "base"), (f"Máy gốc · {ref_h}", ref, ref_h), ("Opus (tham chiếu)", ref, "opus-v2"),

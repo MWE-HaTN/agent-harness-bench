@@ -6,7 +6,7 @@ import json, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-RES = Path(__file__).resolve().parents[2] / "text" / "results"
+RES = Path(__file__).resolve().parents[3] / "results" / "local" / "text"
 PAGES = {"temp": ("temp-ab-20261211", "Temperature 0,3 / 0,8 / 1,0"), "basalt": ("basalt-ab-20261211", "Strata hay Basalt (cùng T=0,8)"), "best": ("best-ab-20261211", "Tốt nhất đấu tốt nhất (T=0,3)")}
 
 INJECT = """<script>

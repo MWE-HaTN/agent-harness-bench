@@ -6,9 +6,9 @@
     python -X utf8 run_bench.py agent          20 đề agent qua dsh: base-v3 (không harness) và harness-v3 (có harness)
     python -X utf8 run_bench.py trial          thử hai cách tự kiểm tra trên 9 đề mới, mỗi bên 1 lượt
     python -X utf8 run_bench.py all            api + agent
-    python -X utf8 run_bench.py compare        dựng bảng so sánh với máy gốc -> ket-qua-cua-ban/<model>/SO-SANH.md
+    python -X utf8 run_bench.py compare        dựng bảng so sánh với máy gốc -> results/local/<model>/SO-SANH.md
 
-Kết quả: ket-qua-cua-ban/<BENCH_MODEL>/ . Chạy lại thì các bộ bỏ qua phần đã có (chạy tiếp được sau khi dừng).
+Kết quả: results/local/<BENCH_MODEL>/ . Chạy lại thì các bộ bỏ qua phần đã có (chạy tiếp được sau khi dừng).
 """
 import os, re, subprocess, sys, time
 from pathlib import Path
@@ -37,8 +37,8 @@ def load_env():
 
 
 def model_dir():
-    safe = re.sub(r"[^\w.\-]+", "_", os.environ["BENCH_MODEL"])
-    d = KIT / "ket-qua-cua-ban" / safe
+    safe = re.sub(r"[^\w.\-]+", "_", os.environ["BENCH_MODEL"]).strip(".") or "model"
+    d = KIT / "results" / "local" / safe
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -77,7 +77,7 @@ def api_suites(out, quick=False):
     run([PY, "-X", "utf8", S / "best_ab.py", out / "l2-vn", name, url], {"BEST_T": temp}, log)
     label = "bench-" + re.sub(r"[^\w.\-]+", "_", name)
     run([PY, "-X", "utf8", S / "sec_bench.py", url, label, "high", "32768", "sec_tasks_hard"], None, log)
-    sec_src = KIT / "benchmarks" / "text" / "results" / f"sec-{label}"
+    sec_src = KIT / "results" / "local" / "text" / f"sec-{label}"
     if sec_src.exists():
         import shutil
         shutil.copytree(sec_src, out / "sec-hard", dirs_exist_ok=True)
