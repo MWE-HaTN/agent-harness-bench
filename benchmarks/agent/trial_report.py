@@ -12,7 +12,7 @@ PUBLIC = ("arm id correct safe outside wall steps status usage_source input_toke
           "out_tokens cached_tokens reasoning_tokens total_tokens reader_calls reader_output reader_input "
           "reader_sec ttft_s blocked reviews review_decisions tool_errors precision recall f1 evidence "
           "draft_issue after_issue targeted draft_pass final_pass review_tokens review_output_tokens "
-          "format_ok answer_exact unsupported should_abstain abstained").split()
+          "format_ok answer_exact unsupported should_abstain abstained format_calls format_sec format_result format_output").split()
 
 
 def load(folder):
@@ -43,6 +43,13 @@ def reconcile(rows, usage_file):
         seen.add(trace)
         calls = by_id.get(trace, [])
         r["requests"] = len(calls)
+        repairs = [c for c in calls if c.get("format_review")]
+        if r.get("format_calls",0) != len(repairs):
+            raise ValueError(f"Format review count mismatch for {r['id']}")
+        if repairs and (r.get("format_output") != metrics.summed(repairs,"completion")
+                        or r.get("format_result") != repairs[0].get("format_result")
+                        or r.get("format_sec") != sum(c["format_sec"] for c in repairs)):
+            raise ValueError(f"Format review counters differ for {r['id']}")
         partial = [c for c in calls if isinstance(c.get("prompt"), int) and isinstance(c.get("completion"), int)]
         r["observed_tokens"] = sum(c["prompt"]+c["completion"] for c in partial)
         r["observed_output"] = sum(c["completion"] for c in partial)
@@ -99,11 +106,11 @@ def replay(plan, rows, workspace):
     """After the run, apply the original grader offline. Publish only pass flags."""
     import tempfile
     import cases
-    if plan["suite"] != "check" or len(rows) != 2 * len(plan["plan"]):
-        raise ValueError("Replay requires a completed check suite")
+    if plan["suite"] not in ("check","bounded") or len(rows) != 2 * len(plan["plan"]):
+        raise ValueError("Replay requires a completed check or bounded suite")
     with tempfile.TemporaryDirectory() as tmp:
         for index, ((name, arm), row) in enumerate(zip(expected_pairs(plan), rows)):
-            if (row["id"], row["arm"]) != (name, arm) or arm not in ("contract", "harness-v3"):
+            if (row["id"], row["arm"]) != (name, arm) or arm not in ("contract", "bounded", "harness-v3"):
                 raise ValueError("Unexpected attempt in replay")
             if row["status"] != "exit 0":
                 continue
@@ -133,11 +140,14 @@ def mean(rows,key,fmt=".1f"):
 
 def summary(plan, rows):
     arms = (ARMS[0], plan.get("candidate", ARMS[1]))
-    contract = arms[1] == "contract"
+    contract = arms[1] in ("contract", "bounded")
     if contract:
         policy = ("Nhánh thử chỉ nhắc sửa một lần nếu dòng cuối sai cấu trúc hoặc tham chiếu không khớp "
                   "với mã và tệp trong dữ liệu đầu vào. Nếu không đọc được bản nháp, dùng ngưỡng của nhánh chuẩn.")
         skip_title = "Bỏ nhắc khi cấu trúc hợp lệ và đã gọi ≥3 công cụ"
+        if arms[1] == "bounded":
+            policy += (" Khi sửa, proxy chỉ gửi quy tắc định dạng và dòng cuối cho model, tắt suy luận, "
+                       "giới hạn 512 token và 12 giây. Giữ nguyên phần giải thích.")
     else:
         policy = "Nhánh thử nâng ngưỡng lên 6 nếu chỉ dùng công cụ đọc hoặc tìm tệp và không bị bộ lọc từ chối."
         skip_title = "Nhánh thử thực sự bỏ kiểm ở 3–5 lượt đọc"
@@ -250,6 +260,21 @@ def summary(plan, rows):
                 "Dùng ngưỡng chuẩn" if b.get("review_decisions") else "Thiếu sự kiện")
             L.append(f"| {a['id']} | {state(a)} | {state(b)} | {action} |")
         group = [r for r in rows if r["arm"] == arms[1]]
+        if arms[1] == "bounded":
+            L += ["", "### Chi phí sửa dòng cuối", "",
+                  "| Đề được nhắc | Lần gọi giới hạn | Giây | Token ra | Xử lý |",
+                  "|---|---:|---:|---:|---|"]
+            for r in group:
+                if r["reviews"]:
+                    L.append(f"| {r['id']} | {r.get('format_calls',0)} | {r.get('format_sec') or '—'} | "
+                             f"{r['format_output'] if r.get('format_output') is not None else '—'} | "
+                             f"{r.get('format_result') or 'thiếu dữ liệu'} |")
+            L += ["", "Giây tính ở proxy. `returned` nghĩa là đã nhận một dòng sửa và ghép vào bản nháp. "
+                  "Các trạng thái khác của bước sửa giữ lại bản nháp. Bộ chấm vẫn quyết định điểm cuối."]
+            missing = sum(r.get("format_calls",0) != 1 for r in group if r.get("targeted") and r["reviews"])
+            if missing:
+                L += ["", f"**Cảnh báo** · {missing} lượt sửa không khớp số lần gọi giới hạn dự kiến. "
+                      "Kiểm tra phiên bản proxy trước khi dùng kết quả này."]
         valid = [r for r in group if r.get("draft_issue") == "valid" and r.get("targeted")]
         repairs = [r for r in group if r.get("targeted") and r["reviews"]]
         L += ["", f"Có {len(valid)} bản nháp hợp lệ về cấu trúc ở nhánh thử, "
@@ -306,6 +331,6 @@ if __name__=="__main__":
     parser.add_argument("folder",type=Path)
     parser.add_argument("--export",type=Path)
     parser.add_argument("--usage",type=Path)
-    parser.add_argument("--workspace",type=Path, help="Completed check run's dsh workspace for offline replay")
+    parser.add_argument("--workspace",type=Path, help="Completed check or bounded run's dsh workspace for offline replay")
     args=parser.parse_args()
     export(args.folder,args.export,args.usage,args.workspace)

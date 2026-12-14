@@ -39,7 +39,7 @@ def public_contract(folder, files):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--suite", choices=["pilot", "workflows", "check", *cases.FAMILIES],default="pilot")
+    p.add_argument("--suite", choices=["pilot", "workflows", "check", "bounded", *cases.FAMILIES],default="pilot")
     p.add_argument("--out",type=Path, required=True)
     p.add_argument("--seed",type=int)
     p.add_argument("--limit",type=int)
@@ -58,7 +58,9 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True,exist_ok=True)
     seed = args.seed if args.seed is not None else secrets.randbits(64)
-    if args.suite == "check":
+    if args.suite == "bounded" and not os.environ.get("EVAL_USAGE_LOG"):
+        p.error("bounded requires the metered proxy")
+    if args.suite in ("check","bounded"):
         samples = [(k,0) for k in ("release","missing","deployments","route","conflict","policy","noise","shipping")]
     elif args.suite == "pilot":
         samples = [(k,0) for k in (*cases.FAMILIES["dev"], *cases.FAMILIES["robust"])]
@@ -70,7 +72,7 @@ def main():
     e.RES = out/"trial.jsonl"
     if e.RES.exists() or (out/"plan.json").exists():
         p.error("Use a fresh output directory. No trial is overwritten.")
-    candidate = "contract" if args.suite == "check" else "adaptive"
+    candidate = {"check":"contract", "bounded":"bounded"}.get(args.suite,"adaptive")
     e.ARMS[candidate] = e.ARMS["harness-v3"]
     e.ARM_LLM[candidate] = e.ARM_LLM["harness-v3"]
     os.environ["AGENT_TOOLS_MODE"]="host"
@@ -105,7 +107,7 @@ def main():
         print("Workspace:", e.RUNS, flush=True)
         for pair in plan:
             task=cases.make_task(pair["family"],pair["variant"],seed,Path(tmp)/pair["family"])
-            if candidate == "contract":
+            if candidate in ("contract","bounded"):
                 task["contract"] = public_contract(Path(task["base"]), task["files"])
             if args.reps > 1:
                 task["id"] += f"-r{pair['rep']+1}"

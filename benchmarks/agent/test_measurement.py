@@ -1,11 +1,12 @@
 """Offline tests. No dsh, model, HTTP server or sample execution required."""
 import importlib.util
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import cases
 import metrics
@@ -15,6 +16,84 @@ import workflows
 spec = importlib.util.spec_from_file_location("metered_proxy", Path(__file__).resolve().parents[2]/"harness"/"proxy.py")
 proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
+
+
+class FormatReview(unittest.TestCase):
+    def setUp(self):
+        self.trace = "ab"*16
+        self.spec = dict(prefix="ĐÁP ÁN", empty="RONG", missing="THIEU", count=3,
+                         issue="label", error="Sai nhãn")
+        self.draft = "Giải thích riêng.\nĐÁP ÁN: BAD@M142+A.csv"
+        self.fixed = "ĐÁP ÁN: THIEU@M142+A.csv"
+        marker = "⟦FORMAT/"+self.trace+"⟧"+json.dumps(self.spec)
+        self.req = dict(model="demo", stream=True, tools=[dict(name="private_tool")],
+                        messages=[dict(role="user", content="private context"),
+                                  dict(role="assistant",content=self.draft),
+                                  dict(role="user",content=[dict(type="text",text=marker)])])
+
+    def test_uses_current_trace_and_last_line_only(self):
+        raw = json.dumps(self.req).encode()
+        self.assertIsNone(proxy.format_request(raw,"cd"*16))
+        payload, draft, spec, stream = proxy.format_request(raw,self.trace)
+        self.assertEqual((draft,spec,stream),(self.draft,self.spec,True))
+        self.assertEqual(payload["messages"][1]["content"],self.draft.splitlines()[-1])
+        self.assertNotIn("private",json.dumps(payload))
+        self.assertNotIn("Giải thích",json.dumps(payload,ensure_ascii=False))
+        self.assertFalse(payload["chat_template_kwargs"]["enable_thinking"])
+        self.assertEqual(payload["max_tokens"],512)
+        self.req["messages"].append(dict(role="assistant",content="new"))
+        self.assertIsNone(proxy.format_request(json.dumps(self.req).encode(),self.trace))
+
+    def test_failure_keeps_draft_and_evidence(self):
+        def merge(text,reason="stop"):
+            return proxy.merge_format(self.draft,self.spec,dict(
+                message=dict(content=text), finish_reason=reason))
+        self.assertEqual(merge(self.fixed),("Giải thích riêng.\n"+self.fixed,"returned"))
+        for invalid in ["",self.fixed+"\nmore",self.fixed.replace("142","143"),
+                        self.fixed.replace("A.csv","B.csv"),self.fixed.replace("THIEU","BAD")]:
+            self.assertEqual(merge(invalid)[0],self.draft)
+        self.assertEqual(merge(self.fixed,"length")[0],self.draft)
+
+    def test_timeout_returns_draft_without_inventing_usage(self):
+        client = Mock(headers={},usage=proxy.Usage(self.trace),wfile=io.BytesIO(),
+                      upstream=("localhost",0),path="/v1/chat/completions")
+        with patch.object(proxy.http.client,"HTTPConnection") as conn:
+            conn.return_value.connect.side_effect = TimeoutError
+            proxy.Proxy._format(client,dict(model="test"),self.draft,self.spec,True)
+            conn.assert_called_once_with("localhost",0,timeout=12)
+        self.assertEqual(client.usage.row["format_result"],"failed")
+        self.assertNotIn("completion",client.usage.row)
+        frames = [json.loads(line[6:]) for line in client.wfile.getvalue().splitlines()
+                  if line.startswith(b"data: {")]
+        self.assertEqual(frames[0]["choices"][0]["delta"]["content"],self.draft)
+        self.assertEqual(frames[-1]["usage"],{})
+
+    def test_short_stream_preserves_usage(self):
+        usage = dict(prompt_tokens=99,completion_tokens=16,
+                     completion_tokens_details=dict(reasoning_tokens=0))
+        result = proxy.format_response("demo",self.fixed,usage,True)
+        meter = proxy.Usage(self.trace)
+        for start in range(0,len(result),7):
+            meter.feed(result[start:start+7])
+        self.assertEqual((meter.row["prompt"],meter.row["completion"],meter.row["reasoning"]),(99,16,0))
+
+    def test_repair_accounting_includes_rejected_output(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(metrics,"LOGS", Path(tmp)):
+            log = Path(tmp)/"usage.jsonl"
+            main = dict(eval_id=self.trace,status=200,prompt=200,completion=80,cached=60,reasoning=20)
+            repair = dict(main,prompt=100,completion=16,cached=0,reasoning=0,
+                          format_review=True,format_result="invalid",format_sec=0.5)
+            def measured():
+                log.write_text(json.dumps(main)+"\n"+json.dumps(repair))
+                return metrics.measure(dict(steps=2,usage=[],calls=[]),self.trace,log,"exit 0")
+            row = dict(measured(),id="case",out_tokens=96)
+            self.assertEqual((row["format_calls"],row["format_output"],row["total_tokens"]),(1,16,396))
+            self.assertEqual(trial_report.reconcile([row],log),2)
+            row["format_output"] = 0
+            with self.assertRaises(ValueError):
+                trial_report.reconcile([row],log)
+            repair.update(status=0,format_result="failed",prompt=None,completion=None)
+            self.assertIsNone(measured()["total_tokens"])
 
 
 class Counters(unittest.TestCase):

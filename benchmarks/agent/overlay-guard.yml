@@ -17,6 +17,7 @@
         selfCheckMinTools: 3
         adaptiveCheck: <ADAPTIVE_CHECK>
         contractReview: <CONTRACT_REVIEW>
+        boundedReview: <BOUNDED_REVIEW>
         answerContract: <ANSWER_CONTRACT>
         evalId: '<EVAL_ID>'
         log: <KIT>/harness/logs/guard-selfcheck.jsonl

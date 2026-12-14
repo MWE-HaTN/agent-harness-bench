@@ -65,6 +65,7 @@ python -X utf8 run_bench.py quick
 
 | Muốn đo | Lệnh sau khi bật proxy |
 |---|---|
+| Giới hạn bước sửa dòng cuối trên 8 đề | `python -X utf8 run_bench.py trial --suite bounded --seed 14122028` |
 | Kiểm tra cấu trúc và tham chiếu trước khi dsh dừng trên 8 đề | `python -X utf8 run_bench.py trial --suite check --seed 14122027` |
 | Thử hai ngưỡng tự kiểm tra trên 9 đề mới | `python -X utf8 run_bench.py trial` |
 | So dsh gốc và harness trên 20 đề cũ | `python -X utf8 run_bench.py agent` |

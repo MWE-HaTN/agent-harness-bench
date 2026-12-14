@@ -12,7 +12,7 @@ import { appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { inspectDraft, repairMessage } from './answer-check.mjs'
+import { inspectDraft, repairMessage, formatRequest } from './answer-check.mjs'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false } }
@@ -67,7 +67,10 @@ export function apply(ctx, config = {}) {
       try {
         mk ??= await makeUserMessage(config.dshDir)
         checked.add(agent)
-        agent.steer(mk(targeted ? repairMessage(issue, config.answerContract) : SELF_CHECK))
+        const prompt = !targeted ? SELF_CHECK : config.boundedReview
+          ? formatRequest(issue, config.answerContract, config.evalId)
+          : repairMessage(issue, config.answerContract)
+        agent.steer(mk(prompt))
         note({ triggered: true, n, limit, draftIssue: issue, targeted, selfCheck: `nhắc kiểm (${n} công cụ)` })
       } catch (e) { checked.delete(agent); note({ selfCheck: 'lỗi', error: String(e?.stack || e).slice(0, 400) }) }
     })

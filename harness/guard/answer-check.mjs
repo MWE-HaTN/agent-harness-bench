@@ -55,3 +55,11 @@ export function repairMessage(issue, contract) {
     + ' Mỗi mã cần ' + contract.count + ' nguồn. Nếu danh sách rỗng, ghi ' + contract.empty + '.' + missing
     + ' Giữ nguyên kết luận có căn cứ. Không suy đoán để điền cho đủ.'
 }
+
+// A trace-scoped request. The proxy sends just the last line and the public
+// format to the model. No business data, row index or reference answer.
+export function formatRequest(issue, {prefix, empty, missing, count}, trace) {
+  return '⟦FORMAT/' + trace + '⟧' + JSON.stringify({
+    prefix, empty, missing, count, issue, error: reasons[issue]
+  })
+}

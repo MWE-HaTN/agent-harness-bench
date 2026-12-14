@@ -100,7 +100,7 @@ def agent_suites(out, quick=False):
 def trial(out):
     from argparse import ArgumentParser
     parser = ArgumentParser(prog="run_bench.py trial")
-    parser.add_argument("--suite", choices=("pilot", "dev", "robust", "holdout", "workflows", "check"), default="pilot")
+    parser.add_argument("--suite", choices=("pilot", "dev", "robust", "holdout", "workflows", "check", "bounded"), default="pilot")
     parser.add_argument("--seed", type=int)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--reps", type=int, default=1)

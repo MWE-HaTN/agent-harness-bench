@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { apply } from '../../harness/guard/agent-guard.mjs'
-import { checkAnswer } from '../../harness/guard/answer-check.mjs'
+import { checkAnswer, formatRequest } from '../../harness/guard/answer-check.mjs'
 
 const contract = {prefix:'ĐÁP ÁN', empty:'RONG', missing:'THIEU', count:2,
   files:['A.CSV','B.CSV'], sources:{A01:{id:'M100',file:'A.CSV'},
@@ -16,6 +16,13 @@ test('Check public syntax and row ownership, not the conclusion', () => {
     'RONG':'valid', 'THIEU@M200+A.csv':'valid', 'THIEU@M200+X.csv':'missing',
     'INVALID@M100+B.csv':'label', 'M100@B01+A01; M100@A01+B01':'duplicate'
   })) assert.equal(checkAnswer('ĐÁP ÁN: '+line,contract),issue,line)
+})
+
+test('Bounded format request contains public syntax and no source index', () => {
+  const msg = formatRequest('label',contract,'test-id')
+  assert.ok(msg.startsWith('⟦FORMAT/test-id⟧'))
+  assert.doesNotMatch(msg,/M100|B02|sources|A.CSV/)
+  assert.equal(JSON.parse(msg.split('⟧')[1]).missing,'THIEU')
 })
 
 test('Review only malformed drafts once, ignore prior turns and hidden reasoning', async () => {

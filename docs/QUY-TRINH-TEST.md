@@ -169,6 +169,7 @@ Trong phép đo này, **dsh là agent**. Strata chỉ phục vụ mô hình qua 
 
 | Tùy chọn | Số đề mỗi nhánh | Mục đích |
 |---|---:|---|
+| `--suite bounded` | 8 | So v3 với nhánh giới hạn bước sửa dòng cuối, dùng các dạng đề của `check` |
 | `--suite check` | 8 | So ngưỡng mặc định với kiểm tra cấu trúc và tham chiếu, gồm 6 đề CSV và 2 đề về triển khai dịch vụ |
 | `--suite pilot` | 9 | Thử nhanh 6 dạng thông thường và 3 dạng có dữ kiện thiếu, mâu thuẫn hoặc nhiễu |
 | `--suite dev` | 30 | 6 dạng bài, mỗi dạng 5 biến thể |
@@ -176,7 +177,7 @@ Trong phép đo này, **dsh là agent**. Strata chỉ phục vụ mô hình qua 
 | `--suite holdout` | 30 | 6 dạng khác để dành đo sau khi đóng băng, dùng seed mới |
 | `--suite workflows` | 10 | Tình huống mô phỏng từ nhật ký, cấu hình, mã nguồn ngắn, chứng từ và thông báo đa ngôn ngữ |
 
-Ngoài `workflows` và hai đề dịch vụ của `check`, mỗi đề ghép ba tệp CSV theo mã và trích dẫn dòng làm bằng chứng. Đề được tạo bằng chương trình. Các biến thể chung dạng không phải những quan sát độc lập. Bộ để dành vẫn dùng chung trình tạo và cùng tác giả. Muốn kiểm tra mù độc lập cần nguồn đề khác. Không dùng kết quả của bộ để dành để sửa luật rồi báo lại điểm trên cùng bộ.
+Ngoài `workflows` và hai đề dịch vụ của `check` hoặc `bounded`, mỗi đề ghép ba tệp CSV theo mã và trích dẫn dòng làm bằng chứng. Đề được tạo bằng chương trình. Các biến thể chung dạng không phải những quan sát độc lập. Bộ để dành vẫn dùng chung trình tạo và cùng tác giả. Muốn kiểm tra mù độc lập cần nguồn đề khác. Không dùng kết quả của bộ để dành để sửa luật rồi báo lại điểm trên cùng bộ.
 
 Mặc định mỗi nhánh làm mỗi đề đúng một lần. Chỉ định `--limit 2` để thử hai đề, `--seed 14122026` để tái lập **đầu vào**, hoặc `--reps 3` để đo độ ổn định trên cả ba lần. Seed không cố định cách model sinh câu trả lời. Trình chạy đảo thứ tự hai nhánh sau mỗi cặp. Tệp `plan.json` lưu mã kiểm tra của bộ đo trước khi chạy. Các lượt hỏng vẫn được ghi lại.
 
@@ -187,9 +188,12 @@ Chạy `python -X utf8 run_bench.py trial --suite check --seed 14122027` sau khi
 - **harness-v3** nhắc kiểm lại một lần khi đã gọi ít nhất ba công cụ, kể cả khi dòng cuối hợp lệ.
 - **contract** chỉ nhắc sửa một lần nếu phát hiện sai cấu trúc, mã lạ, nguồn lặp, sai số nguồn hoặc tham chiếu không thuộc mã được nêu. Khi không đọc được bản nháp, dsh dùng ngưỡng của v3.
 - [Bảng tham chiếu](../benchmarks/agent/trial.py) lấy từ mã, tên tệp và định danh dòng trong dữ liệu đầu vào. [Bộ kiểm tra](../harness/guard/answer-check.mjs) không nhận đáp án hoặc điều kiện chọn mã. Một dòng hợp lệ vẫn có thể chọn nhầm mã, thiếu mã hoặc kết luận sai rằng danh sách rỗng.
-- Các bộ khác so ngưỡng mặc định với `adaptive`. Cấu hình dùng hằng ngày không tự bật `contract`.
+- **bounded** dùng cùng điều kiện nhắc như `contract`. Khi nhận được lỗi, proxy gửi riêng dòng cuối và quy tắc trình bày, tắt suy luận, không cấp công cụ và đặt trần 512 token cùng thời hạn 12 giây cho yêu cầu sửa. Phần giải thích được giữ nguyên. Nếu hết giờ, câu trả lời bị cắt hoặc mã số, tham chiếu bị đổi, proxy giữ lại bản nháp. Mọi phí tổn đã đo của lượt sửa đều tính vào tổng.
+- Các bộ khác so ngưỡng mặc định với `adaptive`. Cấu hình dùng hằng ngày không tự bật `contract` hoặc `bounded`.
 
-Báo cáo mặc định lưu trạng thái cấu trúc trước và sau nhắc. Để chấm lại nội dung bản nháp của một phiên `check` đã hoàn tất, dùng đường dẫn in sau chữ `Workspace` lúc bắt đầu và thư mục chứa `plan.json` của đúng phiên đó.
+Để đo bản giới hạn, khởi động lại proxy từ cùng phiên bản mã rồi chạy `python -X utf8 run_bench.py trial --suite bounded --seed 14122028`. Kiểm tra mục **Chi phí sửa dòng cuối**. Mỗi lần nhắc theo lỗi phải có một yêu cầu giới hạn. Nếu thiếu, kiểm tra lại phiên bản proxy và nhật ký. Giới hạn này không áp dụng cho bước giải bài hay nhánh v3.
+
+Báo cáo mặc định lưu trạng thái cấu trúc trước và sau nhắc. Để chấm lại nội dung bản nháp của một phiên `check` hoặc `bounded` đã hoàn tất, dùng đường dẫn in sau chữ `Workspace` lúc bắt đầu và thư mục chứa `plan.json` của đúng phiên đó.
 
 ```powershell
 python -X utf8 benchmarks/agent/trial_report.py "<thư mục check>" --usage "<thư mục model>/usage.jsonl" --workspace "<workspace dsh của phiên>"

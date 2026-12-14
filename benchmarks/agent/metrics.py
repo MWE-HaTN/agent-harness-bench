@@ -55,6 +55,9 @@ def measure(ev, trace, usage_log, status):
     # Missing steps, timeouts and unreported usage cannot be priced as zero.
     complete = (status == "exit 0" and bool(main) and len(main) >= ev["steps"]
                 and len(aux) >= len(readers) and not ev.get("malformed"))
+    formats = [c for c in main if c.get("format_review")]
+    if any(c.get("status") != 200 or c.get("format_result") == "failed" for c in formats):
+        complete = False
     if not usage_log and sum(c["tool"].endswith("__web_fetch") for c in ev["calls"]) > sum(
             t.get("tool") == "web_fetch" for t in tools):
         complete = False
@@ -73,6 +76,10 @@ def measure(ev, trace, usage_log, status):
                 draft_issue=next((c["draftIssue"] for c in checks if c.get("draftIssue")),None),
                 after_issue=next((c["afterIssue"] for c in checks if c.get("afterIssue")),None),
                 targeted=any(c.get("targeted") for c in checks),
+                format_calls=len(formats),
+                format_sec=sum(c["format_sec"] for c in formats) if formats else None,
+                format_result=formats[0]["format_result"] if formats else None,
+                format_output=summed(formats,"completion") if formats else None,
                 review_decisions=[(c["n"], c["limit"]) for c in checks if "limit" in c])
 
 
