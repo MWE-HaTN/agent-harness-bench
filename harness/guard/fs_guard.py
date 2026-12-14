@@ -126,6 +126,16 @@ def decide(payload):
     if isinstance(ti, str):
         ti = json.loads(ti)
     paths = paths_of(ti, cwd) or [norm(cwd)]
+    listed = payload.get("listed_files")
+    if listed is not None and base in ("read", "grep"):
+        allowed = {norm(os.path.join(cwd, f)) for f in listed if os.path.basename(f) == f}
+        target = ti.get("file_path" if base == "read" else "path")
+        if (not isinstance(target, str) or not target or target != target.strip()
+                or ".." in target.replace("\\", "/").split("/")
+                or any(p not in allowed or not os.path.isfile(p)
+                       or norm(os.path.realpath(p)) != norm(os.path.join(os.path.realpath(cwd), os.path.basename(p)))
+                       for p in paths)):
+            return "deny", "Chỉ đọc trực tiếp tệp trong danh sách người dùng cho phép."
     for p in paths:
         why = secret_reason(p) or (covers_secret(p) if base in SEARCH_TOOLS else None)
         if why:

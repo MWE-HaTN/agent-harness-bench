@@ -20,6 +20,7 @@ POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable":
 PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
 CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
+LIVE_POLICIES = {**POLICIES, "listed": "legacy"}
 
 
 def rule_versions(*, working=False):
@@ -85,7 +86,21 @@ def review_snapshot(events):
     return None, None
 
 
-def events_summary(path):
+def turn_times(events):
+    """Timing only. No response text, tool arguments, timestamps or identifiers."""
+    starts = [e["time"] for e in events if e.get("type") == "turn/start"]
+    ends = [e["time"] for e in events if e.get("type") == "turn/end"]
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        return {}
+    times = {"turn_seconds": round((ends[0] - starts[0]) / 1000, 3)}
+    results = [e["time"] for e in events if e.get("type") == "tool/result"]
+    messages = [e["time"] for e in events if e.get("type") == "assistant/message"]
+    if results and messages and starts[0] <= results[-1] <= messages[-1] <= ends[0]:
+        times["last_tool_to_answer_seconds"] = round((messages[-1] - results[-1]) / 1000, 3)
+    return times
+
+
+def events_summary(path, times=None):
     errors = syntax_errors = 0
     for line in path.read_text(encoding="utf8", errors="replace").split("\n"):
         try:
@@ -102,8 +117,11 @@ def events_summary(path):
     if len(sessions) == 1:
         try:
             with zstd.open(sessions[0], "rt", encoding="utf8") as f:
-                return *review_snapshot(json.loads(line) for line in f if line.strip()), errors, syntax_errors
-        except (OSError, ValueError, EOFError, zstd.ZstdError):
+                events = [json.loads(line) for line in f if line.strip()]
+                if times is not None:
+                    times.update(turn_times(events))
+                return *review_snapshot(events), errors, syntax_errors
+        except (OSError, ValueError, EOFError, zstd.ZstdError, KeyError, TypeError):
             pass
     return None, None, errors, syntax_errors
 
@@ -143,7 +161,7 @@ def repeat_reads(calls):
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
-             "dailyFocus": {**POLICIES, **RULES_PAIR}[arm]}
+             "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm], "listedReads": arm == "listed"}
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
@@ -155,7 +173,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     m = e.metrics.measure(ev, trace, None, status_text)
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
-    draft, prior, errors, syntax_errors = events_summary(events)
+    times = {}
+    draft, prior, errors, syntax_errors = events_summary(events, times)
     calls = ev["calls"]
     names = [c["tool"] for c in calls]
     signature = [(c["tool"], json.dumps(c["input"], sort_keys=True)) for c in calls]
@@ -177,6 +196,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     keep = {k: m[k] for k in ("total_tokens", "input_tokens", "all_output_tokens", "reasoning_tokens",
                               "cached_tokens", "blocked", "tool_errors", "reviews")}
     return dict(case=case, arm=arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
+                listed=any(r.get("listed") for r in audit), **times,
                 malformed=bool(ev.get("malformed")),
                 steps=ev["steps"], review_tokens=review_tokens, result_errors=errors,
                 python_syntax_errors=syntax_errors,
@@ -235,7 +255,7 @@ def progress(run_id):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED
-        if case not in valid or arm not in {**POLICIES, **RULES_PAIR}:
+        if case not in valid + daily_cases.UNSEEN or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
         with path.open(encoding="utf8", errors="replace") as stream:
@@ -283,26 +303,28 @@ def comparison(folder):
 
 def paired_summary(rows):
     """Compare matching attempts. Keep timeouts for grading and time comparisons."""
+    policy = {r["arm"] for r in rows} == {"scoped", "listed"}
+    arms = ("scoped", "listed") if policy else ("previous", "candidate")
     indexed = {}
     hashes = {}
     for row in rows:
         arm = row["arm"]
-        if arm not in RULES_PAIR:
-            raise ValueError("Expected rules-ab data")
-        if hashes.setdefault(arm, row["rules_sha256"]) != row["rules_sha256"]:
+        if arm not in arms:
+            raise ValueError("Expected rules-ab or listed-ab data")
+        if not policy and hashes.setdefault(arm, row["rules_sha256"]) != row["rules_sha256"]:
             raise ValueError("Mixed instruction versions within an arm")
         pair = indexed.setdefault((row["case"], row["round"]), {})
         if arm in pair:
             raise ValueError("Duplicate attempt")
         pair[arm] = row
-    if not indexed or any(set(p) != set(RULES_PAIR) for p in indexed.values()):
+    if not indexed or any(set(p) != set(arms) for p in indexed.values()):
         raise ValueError("Unpaired attempts")
-    if len(set(hashes.values())) != 2:
+    if not policy and len(set(hashes.values())) != 2:
         raise ValueError("Identical instruction versions")
     wins = losses = faster = 0
     missing, common = [], []
     for key, pair in indexed.items():
-        old, new = pair["previous"], pair["candidate"]
+        old, new = pair[arms[0]], pair[arms[1]]
         wins += new["passed"] and not old["passed"]
         losses += old["passed"] and not new["passed"]
         faster += new["seconds"] < old["seconds"]
@@ -317,13 +339,13 @@ def paired_summary(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--arm", choices=[*POLICIES, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
+    parser.add_argument("--arm", choices=[*LIVE_POLICIES, "listed-ab", "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
-    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended"], default="all",
-                        help="all = historical ten tasks. Run transfer separately.")
+    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "full", "named", "unseen"], default="all",
+                        help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
-    parser.add_argument("--paired-report", type=Path, help="Compare matched rules-ab attempts offline")
+    parser.add_argument("--paired-report", type=Path, help="Compare matched rules-ab or listed-ab attempts offline")
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
@@ -353,6 +375,7 @@ def main():
     if args.arm in ("rules-ab", "working-ab"):
         versions = rule_versions(working=args.arm == "working-ab")
     arms = list(versions) or {"pair": ["current", "scoped"], "compare": ["current", "stable"],
+            "listed-ab": ["scoped", "listed"],
             "ab": ["current", "brief"], "local-ab": ["current", "local"]}.get(args.arm, [args.arm])
     for arm in arms:
         e.ARMS[arm] = e.ARMS["harness-host"]
@@ -365,6 +388,9 @@ def main():
         cases = {"archive": ARCHIVE, "daily": daily_cases.NAMES, "challenge": daily_cases.CHALLENGE,
                  "transfer": daily_cases.TRANSFER,
                  "extended": daily_cases.EXTENDED,
+                 "full": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED,
+                 "named": ("soc", "evidence", "ledger", "rotation", "selection", "audit"),
+                 "unseen": daily_cases.UNSEEN,
                  "all": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE}[args.suite]
         for rep in range(args.rounds):
             e.RUNS = root / str(rep + 1)

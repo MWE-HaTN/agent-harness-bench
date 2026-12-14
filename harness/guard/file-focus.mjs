@@ -83,7 +83,23 @@ const scopedTools = {
   edit: ['read', 'glob', 'grep', 'skill', 'write', 'edit', 'apply_patch'],
 }
 
-export function installFileFocus(ctx, mode, daily = false) {
+// Match only a complete, explicit list of simple workspace file names.
+// Never infer the boundary from a document, a directory or an example.
+function readList(message) {
+  const text = message.content[0].text
+  if (/[*?\[\]\\/]|thư mục|đệ quy|liệt kê tệp|tìm (?:file|tệp)|\b(?:glob|directory|folder|recursive|discover)\b/iu.test(text)) return
+  const parts = text.split(/(?:chỉ đọc|only read|read only)\s+/iu)
+  if (parts.length !== 2) return
+  const list = parts[1].split(/\.(?=\s|$)/u, 1)[0]
+  const files = list.split(/(?:\s*,\s*(?:(?:và|and)\s+)?|\s+(?:và|and)\s+)/iu)
+  const filename = /^[\p{L}\p{M}\d_-]+\.(?:csv|tsv|json|txt|log|md)$/iu
+  if (!files.every(f => filename.test(f))) return
+  const mentioned = text.match(/[\p{L}\p{M}\d_-]+\.[a-z][a-z0-9]{0,9}\b/giu)
+  if (!mentioned?.every(f => files.includes(f))) return
+  return files
+}
+
+export function installFileFocus(ctx, mode, daily = false, listedReads = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -103,8 +119,9 @@ export function installFileFocus(ctx, mode, daily = false) {
     const tools = agent.ctx?.tools
     if (!tools?.restrict || !tools.getAll) return
     const direct = (mode === 'direct' || mode === 'inline') && namedInputs(message)
+    const files = listedReads && scope === 'read' ? readList(message) : undefined
     const allow = tools.getAll(agent).map(t => t.name).filter(name => scope
-      ? scopedTools[scope].includes(name)
+      ? scopedTools[scope].includes(name) && !(files && name === 'glob')
       : fileTools.has(name) && !(direct && (name === 'glob' || name === 'grep')))
     if (!scope && (!allow.includes('read') || !allow.includes('write'))) return
     const dispose = tools.restrict({allow})
@@ -112,7 +129,7 @@ export function installFileFocus(ctx, mode, daily = false) {
     // can execute, without changing the tool catalog of the measured policy.
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
-    active.set(agent, {turn, dispose, error: false, direct, scope, allow, permitted, readFence})
+    active.set(agent, {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files})
     owners.set(agent.session, agent)
   })
   // Only defer the catalog. Preserve instructions and explicit skill invocations.

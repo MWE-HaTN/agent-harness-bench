@@ -7,6 +7,49 @@ NAMES = ("refactor", "lesson", "soc", "evidence", "codec")
 CHALLENGE = ("timeline", "audit", "logic")
 TRANSFER = ("handoff", "ledger")
 EXTENDED = ("rotation", "migration", "workshop", "selection")
+UNSEEN = ("retention", "signals", "replication")
+
+
+def listed_case(name, prefix=""):
+    """Fresh read-only tasks. Optional unique filenames for a shared Web workspace."""
+    if name == "retention":
+        files = {
+            "limits.md": "Ngày 15/12/2026. Tính theo ngày lịch. Dữ liệu hết hạn nếu tuổi >= TTL.\n",
+            "tiers.csv": "tier,ttl\nhot,7\ncold,30\n",
+            "records.tsv": "id\ttier\tdate\nB4\tcold\t2026-11-15\nA1\thot\t2026-12-08\n"
+                           "A2\thot\t2026-12-09\nD1\tcold\t2026-10-26\nA3\thot\t2026-11-25\n",
+            "holds.log": "D1 hold\nA3 hold\nA3 release\nB4 hold\n",
+            "legal.txt": "Nhật ký theo thời gian tăng dần. Không xóa khi lệnh hold còn hiệu lực.\n",
+        }
+        task = "Kiểm tra lưu trữ. Chỉ trả mảng JSON tăng dần các id hết hạn được phép xóa."
+        expected = ["A1", "A3"]
+    elif name == "signals":
+        files = {
+            "scopes.csv": "group,enabled\npayments,yes\nlab,no\ninfra,yes\n",
+            "assets.tsv": "asset\tgroup\nr1\tlab\nr2\tinfra\nr3\tpayments\nr4\tinfra\n",
+            "events.log": "09:51 r1 up\n09:55 r2 up\n09:43 r3 up\n09:40 r2 down\n09:56 r3 down\n",
+            "shift.md": "Tại 10:00, báo máy thuộc nhóm enabled=yes nếu thiếu sự kiện, "
+                        "sự kiện mới nhất là down hoặc đã qua hơn 5 phút từ sự kiện mới nhất.\n",
+            "tickets.txt": "Tạm loại thiết bị có phiếu đang mở. r4 CLOSED. r1 OPEN.\n",
+        }
+        task = "Bàn giao SOC. Chỉ trả mảng JSON tăng dần các mã máy cần báo."
+        expected = ["r3", "r4"]
+    elif name == "replication":
+        files = {
+            "charter.md": "Chọn phương án đạt 100% trong cả hai đợt hợp lệ và có tổng token thấp nhất.\n",
+            "a.csv": "id,option,correct,total,tokens\nA7,oak,8,8,180\nA2,pine,8,8,140\nA3,ash,8,8,150\n",
+            "b.csv": "id,option,correct,total,tokens\nB4,oak,8,8,110\nB2,pine,7,8,100\nB3,ash,8,8,139\n",
+            "revisions.log": "Thay toàn bộ B3 bằng C6,ash,8,8,142\n",
+            "notes.txt": "Dự báo quý sau cho pine là 8/8 với 80 token. Chưa đo.\n",
+        }
+        task = ("Đánh giá thử nghiệm. Chỉ trả JSON gồm option, tokens (tổng) và refs "
+                "(mảng id hai kết quả dùng cho phương án được chọn theo thứ tự đợt a rồi b).")
+        expected = {"option": "oak", "tokens": 290, "refs": ["A7", "B4"]}
+    else:
+        raise ValueError(name)
+    files = {prefix + k: v for k, v in files.items()}
+    question = "Offline. Chỉ đọc " + ", ".join(files) + ". " + task
+    return question, files, lambda text, ws: as_json(text) == expected, set(), set()
 
 
 def refactor_ok(ws):
@@ -38,6 +81,8 @@ def lesson_ok(text):
 
 
 def build(name):
+    if name in UNSEEN:
+        return listed_case(name)
     if name == "rotation":
         return (
             "Bàn giao việc xác minh bản sao lưu. Làm offline, chỉ đọc roster.tsv, history.csv, "

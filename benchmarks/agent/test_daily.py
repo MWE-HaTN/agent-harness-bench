@@ -10,6 +10,34 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_named_file_guard_keeps_other_checks_and_rejects_link_targets(self):
+        import runpy
+        guard = runpy.run_path(str(runner.ROOT / "harness/guard/fs_guard.py"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            file = root / "one.csv"
+            file.write_text("ok")
+            def check(name, **args):
+                return guard["decide"]({"cwd": str(root), "tool_name": name, "tool_input": args,
+                                        "listed_files": ["one.csv", "absent.txt", "link.md"]})[0]
+            self.assertIsNone(check("read", file_path=str(file)))
+            self.assertEqual(check("read", file_path="absent.txt"), "deny")
+            self.assertEqual(check("read", file_path=str(file), path="../z.txt"), "deny")
+            self.assertEqual(check("grep", path=".", pattern="ok"), "deny")
+            self.assertEqual(check("grep", file_path=str(file), pattern="ok"), "deny")
+            with patch.object(guard["os"].path, "realpath",
+                              side_effect=lambda p: str(root / "other.csv") if Path(p) == file else str(p)):
+                self.assertEqual(check("read", file_path=str(file)), "deny")
+
+    def test_final_interval_uses_last_result_only_in_a_finished_turn(self):
+        events = [{"type": t, "time": ms} for t, ms in [
+            ("turn/start", 100), ("tool/result", 210), ("assistant/message", 320),
+            ("tool/result", 1150), ("assistant/message", 3200), ("turn/end", 3250)]]
+        self.assertEqual(runner.turn_times(events), {"turn_seconds": 3.15, "last_tool_to_answer_seconds": 2.05})
+        self.assertEqual(runner.turn_times(events[:-1]), {})
+        self.assertEqual(runner.turn_times(events * 2), {})
+        self.assertEqual(runner.turn_times(events[:4]+events[-1:]), {"turn_seconds": 3.15})
+
     def test_later_trials_have_complete_cohorts_and_public_metrics_only(self):
         root = runner.ROOT / "results/published"
         def records(folder, name, count):
@@ -40,6 +68,17 @@ class DailyBenchTests(unittest.TestCase):
             records(folder,"web",size)
         records("guard4","replay",6)
         records("format","extended",4)
+        listed = records("listed","paired",12)
+        self.assertEqual(runner.paired_summary(listed)["pairs"],6)
+        with self.assertRaises(ValueError):
+            runner.paired_summary(listed[1:])
+        with self.assertRaises(ValueError):
+            runner.paired_summary(listed + listed[:1])
+        missing = [dict(listed[0], total_tokens=None), *listed[1:]]
+        report = runner.paired_summary(missing)
+        for arm in ("scoped","listed"):
+            self.assertEqual(report["matched_usage"][arm]["attempts"],5)
+            self.assertEqual(report["all_attempts"][arm]["attempts"],6)
         for folder, count in (("rules",16),("format",18)):
             pairs = records(folder,"paired",count)
             self.assertEqual(runner.paired_summary(pairs)["pairs"], count // 2)
@@ -267,7 +306,7 @@ class DailyBenchTests(unittest.TestCase):
         self.assertTrue(cases.counterexample('{"a": 2, "b": 3, "rule":"Nếu tích chẵn thì ít nhất một số chẵn."}'))
 
     def test_only_task_inputs_are_created(self):
-        for name in cases.NAMES + cases.CHALLENGE + cases.TRANSFER + cases.EXTENDED:
+        for name in cases.NAMES + cases.CHALLENGE + cases.TRANSFER + cases.EXTENDED + cases.UNSEEN:
             with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
                 ws = Path(tmp)
                 spec = runner.daily(name)
@@ -275,3 +314,15 @@ class DailyBenchTests(unittest.TestCase):
                 self.assertEqual(set(files), set(cases.build(name)[1]))
                 self.assertFalse(spec["grade"]("", {}, ws))
                 self.assertNotIn("mcp__agent_tools__sample_add",spec["tools"])
+
+    def test_shared_workspace_uses_unique_inputs_and_same_grades(self):
+        expected = {"signals": '["r3","r4"]', "retention": '["A1","A3"]',
+                    "replication": '{"option":"oak","tokens":290,"refs":["A7","B4"]}'}
+        for name in cases.UNSEEN:
+            for prefix in ("", "check-731-"):
+                question, files, grade, writes, skills = cases.listed_case(name, prefix)
+                self.assertEqual(len(files), 5)
+                self.assertTrue(all(f.startswith(prefix) and f in question for f in files))
+                self.assertFalse(writes or skills)
+                self.assertTrue(grade(expected[name], None))
+                self.assertFalse(grade("OK " + expected[name], None))

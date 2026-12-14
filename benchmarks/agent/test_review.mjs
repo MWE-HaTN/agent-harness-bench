@@ -110,6 +110,36 @@ function rig(config = {}) {
   return {agent, hooks, claim, pre, reviews, masks}
 }
 
+test('Explicit offline list narrows discovery and actual reads for this turn only', async () => {
+  const {agent, claim, pre, hooks, masks} = rig({dailyFocus:'legacy',listedReads:true})
+  const user = request('Offline. Chỉ đọc README.md và notes.csv. So sánh.')
+  claim(user)
+  assert.deepEqual(masks,[['read','grep','mcp__agent_tools__run_python']])
+  assert.deepEqual((await pre([user])).messages,[user])
+  const call = (name,args) => hooks['tools/pre-execute']({agent,name,arguments:args},async()=>'ok')
+  assert.equal(await call('read',{file_path:'./README.md'}),'ok')
+  assert.equal(await call('grep',{path:'README.md',pattern:'Hello'}),'ok')
+  for (const [name,args] of [['read',{file_path:'AGENTS.md'}],['read',{file_path:'dir/../README.md'}],
+    ['read',{file_path:'README.md:stream'}],['grep',{pattern:'Hello'}],['grep',{path:'.'}],
+    ['glob',{pattern:'*'}],['write',{file_path:'README.md'}],['skill',{}]]) {
+    assert.equal((await call(name,args)).kind,'deny')
+  }
+  hooks['session/event'](agent.session,{type:'turn/end'})
+  assert.deepEqual(masks,[])
+  assert.equal(await call('read',{file_path:'AGENTS.md'}),'ok')
+})
+
+test('Ambiguous inputs, discovery and other files preserve the default catalog', () => {
+  const {claim,masks} = rig({dailyFocus:'legacy',listedReads:true})
+  for(const list of ['*.csv', 'x.csv và các file liên quan', 'a.csv và b/c.tsv',
+    'a.csv. Tìm file khác', 'a.csv. So sánh thêm b.csv', 'a.csv và b.docx']) {
+    claim(request('Offline. Chỉ đọc '+list+'.'))
+    assert.ok(masks[0]?.includes('glob'))
+  }
+  claim(request('Offline. Chỉ đọc a.tsv, b.csv và c.md.'))
+  assert.ok(!masks[0].includes('glob'))
+})
+
 function recoveredTrace() {
   const events = [{type:'turn/start',data:{turn:1}},
     {type:'user/message',data:request('Tạo result.json offline. Chỉ trả lời FINISHED.')}]
