@@ -4,7 +4,9 @@
 
 **[dsh Web trên Windows](harness/README.md#dsh-web-trên-windows)** chạy trực tiếp trên máy chủ bằng Node.js và Python. Chế độ mặc định là `host`. Không cần Docker hoặc WSL.
 
-**[Theo dõi chất lượng dsh Web](docs/QUY-TRINH-TEST.md#theo-doi-web)** · Mở `results/local/web/index.html` trên máy. Báo cáo hiển thị thời gian, token, công cụ, skill và những lượt cần xem lại. Chỉ chấm tự động khi khớp một bài có tiêu chí kiểm chứng.
+**[14 lượt kiểm tra trên Qwen 4](results/published/state-20261214/REPORT.md)** · Hai nhánh chính đều xử lý đúng file ở 4/4 bài. Khi tính cả câu trả lời, dsh đối chứng đạt 4/4, harness đạt 3/4 và dùng gấp 2,79 lần token. [Xem nguyên nhân và giới hạn](docs/research_harness.md#kiem-tra-file).
+
+**[Tự kiểm tra một bài trên dsh Web](docs/QUY-TRINH-TEST.md#kiem-file-web)** · Dùng dữ liệu thử, đối chiếu file rồi mở `results/local/web/index.html` để xem từng bước. Trang này chỉ đọc kết quả, không phát sinh lượt gọi model.
 
 Bộ 20 đề cũ dùng để kiểm tra hồi quy. Lệnh `trial` so sánh hai cách tự kiểm tra trên đề mới, đo cả độ đúng, thời gian và token.
 

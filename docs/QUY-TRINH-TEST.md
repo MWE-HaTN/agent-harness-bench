@@ -168,6 +168,30 @@ python -X utf8 benchmarks/agent/observe.py
 Start-Process -FilePath (Resolve-Path -LiteralPath 'results/local/web/index.html').Path
 ```
 
+<a id="kiem-file-web"></a>
+### Kiểm tra một việc thật trên dữ liệu thử trong dsh Web
+
+1. Mở dsh Web, chọn thư mục làm việc riêng. Khởi động bộ theo dõi trước khi gửi bài. Trong PowerShell ở gốc repo, đặt `$ws` thành đường dẫn tuyệt đối của thư mục đã chọn. Tạo đề bằng lệnh dưới đây.
+
+   ```powershell
+   $ws = Read-Host 'Thư mục làm việc đã chọn trong dsh Web'
+   python -X utf8 benchmarks/agent/observe.py
+   python -X utf8 benchmarks/agent/state_eval.py --prepare-web invoice --workspace "$ws"
+   ```
+
+2. Dòng đầu là tên thư mục thử mới. Gửi nguyên dòng thứ hai trong một phiên dsh Web mới dùng model Strata local. Đợi kết thúc. Giữ nguyên thư mục và file, không gửi thêm tin nhắn vào phiên.
+3. Dán tên thư mục từ dòng đầu khi được hỏi. Lệnh kiểm tra chỉ đọc phiên và thư mục thử, lưu kết quả cục bộ. Sau đó nhấn **Cập nhật** trên báo cáo.
+
+   ```powershell
+   $folder = Read-Host 'Tên thư mục thử ở dòng đầu'
+   python -X utf8 benchmarks/agent/state_eval.py --verify-web "$folder" --workspace "$ws"
+   python -X utf8 benchmarks/agent/observe.py
+   ```
+
+4. Tìm dòng `file-invoice` và nhấn **Xem**. Đối chiếu riêng file, nội dung câu cuối và phạm vi thao tác. Thử `reject` để kiểm tra việc từ chối một giao dịch sai. Mỗi lượt dùng thư mục và phiên mới. Bài đã chấm lưu bằng mã lượt trong `state-checks.json`. Kết quả phản ánh thời điểm kiểm tra. Người sửa file trước khi chấm có thể làm sai lệch điểm. Trình kiểm tra hiện hỗ trợ phiên v4 nén zstd, công cụ file với đường dẫn tương đối bắt đầu bằng tên thư mục thử, skill và run_python. Chỉ thử trên dữ liệu giả lập.
+
+**[Kết quả đo và cách chạy đối chứng](../results/published/state-20261214/REPORT.md)** dùng cùng hàm kiểm tra file. Chạy đối chứng mở các phiên dsh headless riêng, không thêm vào nhật ký web.
+
 ### Cách thu thập
 
 Python 3.14 đọc nhật ký dsh v4 từ `DSH_HOME/sessions`, mặc định là `~/.dsh/sessions`. Chạy `python -X utf8 benchmarks/agent/observe.py --watch` để kiểm tra mỗi 15 giây, nhấn Ctrl+C để dừng nếu đang chạy trong terminal. Launcher Windows của máy gốc tự chạy bộ theo dõi cùng dsh. Tệp `watch.json` lưu thời điểm kiểm tra gần nhất, mã tiến trình và số tệp lỗi. Khi có lỗi đọc, bộ theo dõi thử lại ở vòng kế tiếp.
@@ -179,7 +203,7 @@ Python 3.14 đọc nhật ký dsh v4 từ `DSH_HOME/sessions`, mặc định là
 
 ### Chấm tự động và đánh giá tay
 
-**Hoàn tất kỹ thuật** nghĩa là dsh kết thúc bình thường, có câu trả lời cuối và ghép được lời gọi với kết quả. **Đạt bài chuẩn** đòi hỏi khớp chính xác yêu cầu trong [golden.json](../benchmarks/agent/golden.json), đúng câu cuối, đúng danh sách công cụ theo thứ tự và kết quả công cụ khớp đáp án. Mọi lượt khác mặc định là **chưa xác minh**. Bốn ca công khai chỉ kiểm tra đường đi của công cụ, khả năng trả lời trực tiếp và nhận biết thiếu dữ liệu.
+**Đạt bài mẫu** đòi hỏi khớp yêu cầu trong [golden.json](../benchmarks/agent/golden.json) hoặc bộ riêng, đúng câu cuối, đúng danh sách công cụ theo thứ tự và kết quả công cụ khớp đáp án. **Đạt bài kiểm tra file** yêu cầu chạy lệnh đối chiếu riêng ở trên. Cả hai yêu cầu phiên kết thúc bình thường. Các lượt còn lại chưa có điểm tự động, kể cả khi model trả lời trôi chảy. Đánh giá tay được ghi riêng.
 
 Để bổ sung ví dụ thực tế đã bỏ thông tin nhạy cảm, lưu danh sách vào `results/local/web/golden.local.json`. Dùng mã bài riêng, không chứa tên người hoặc dự án. Bộ đọc chỉ đối chiếu khi gặp yêu cầu này, không gửi yêu cầu đi chạy. Phiên bản hiện tại hỗ trợ đúng một lệnh `run_python` có kết quả dạng chữ khớp đáp án, hoặc không sử dụng công cụ.
 

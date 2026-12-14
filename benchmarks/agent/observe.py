@@ -11,6 +11,7 @@ import tempfile
 import time
 
 import metrics
+import state_eval
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -239,12 +240,22 @@ def update(root, dest, since=None, cache=None):
             failures += 1
             if path in prior:
                 current[path] = prior[path]
-    unique = {r["id"]:r for _,group in current.values() for r in group}
+    unique = {r["id"]:dict(r) for _,group in current.values() for r in group}
     rows = sorted(unique.values(),key=lambda r:r["start"],reverse=True)
     reviews = read_json(dest/"feedback.json",{})
+    checks = read_json(dest/"state-checks.json",{})
     for row in rows:
         rating = reviews.get(row["id"])
         row["feedback"] = rating if rating in REVIEWS else None
+        check = checks.get(row["id"])
+        if check and check.get("case") in state_eval.CASES and row["case"] is None:
+            keys = ("state_ok", "answer_ok", "scope_ok", "passed")
+            if all(type(check.get(k)) is bool for k in keys):
+                row["case"] = "file-" + check["case"]
+                row["state"] = {k: check[k] for k in keys}
+                row["verified"] = row["completed"] and not row["flags"] and all(row["state"].values())
+                if check.get("false_done") is True:
+                    row["flags"] = sorted(set(row["flags"]) | {"false_completion"})
     doc = dict(since=since,errors=failures,rows=rows)
     raw = json.dumps(doc,ensure_ascii=False,sort_keys=True)
     template = (HERE/"web_report.html").read_text(encoding="utf8")

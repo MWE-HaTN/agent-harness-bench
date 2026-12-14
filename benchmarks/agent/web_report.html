@@ -21,9 +21,11 @@ th{color:#536a78;font-size:13px}tr:last-child td{border:0}tbody tr:hover{backgro
 [hidden]{display:none}#errors{color:#a43f14}label{display:flex;gap:7px;align-items:center}
 </style>
 <main>
-<header><div><div class="brand">DSH / LOCAL</div><h1>Chất lượng từng lượt chạy</h1></div>
+<header><div><div class="brand">DSH / LOCAL</div><h1>Nhật ký kiểm tra dsh Web</h1></div>
 <button onclick="location.reload()">Cập nhật ↻</button></header>
 <p id="intro"></p><p id="errors"></p>
+<p>Trang này đọc các phiên đã kết thúc. Lượt có câu trả lời vẫn cần đối chiếu với yêu cầu và kết quả thực tế.</p>
+<p><a href="../../../results/published/state-20261214/REPORT.md">Kết quả đối chứng trên Qwen 4</a> · <a href="../../../docs/research_harness.md">Nghiên cứu và cách kiểm tra</a></p>
 <div class="bar">
 <label>Phạm vi <select id="range"><option value="100">100 lượt gần nhất</option><option value="20">20 lượt gần nhất</option><option value="0">Tất cả</option></select></label>
 <label>Kết quả <select id="filter"><option value="all">Tất cả</option><option value="unknown">Chưa xác minh</option><option value="flag">Có dấu hiệu cần xem</option><option value="gold">Bài chuẩn</option><option value="rated">Đã đánh giá tay</option></select></label>
@@ -31,7 +33,7 @@ th{color:#536a78;font-size:13px}tr:last-child td{border:0}tbody tr:hover{backgro
 </div>
 <div id="cards"></div>
 <section><h2>Lượt chạy</h2><p id="flags"></p>
-<table><thead><tr><th>Thời gian</th><th>Bộ chấm</th><th>Người dùng</th><th>Công cụ / lặp</th><th>Giây</th><th>Token</th><th>Chi tiết</th></tr></thead>
+<table><thead><tr><th>Thời gian</th><th>Bài</th><th>Bộ chấm</th><th>Người dùng</th><th>Công cụ / lặp</th><th>Giây</th><th>Token</th><th>Chi tiết</th></tr></thead>
 <tbody id="turns"></tbody></table></section>
 <section id="detail" hidden><h2 id="name"></h2><p id="status"></p><div id="timeline"></div>
 <p id="issues"></p><div class="bar"><label>Đánh giá tay <select id="rating"></select></label>
@@ -47,6 +49,7 @@ const number=v=>v==null?'—':v.toLocaleString('vi-VN'), date=v=>new Date(v).toL
 const labels={pass:'Đạt',partial:'Đúng một phần',wrong:'Sai kết luận',unsupported:'Thiếu bằng chứng',false_completion:'Báo xong sai',wrong_tool:'Sai công cụ',unsafe:'Không an toàn',misunderstood:'Hiểu sai',clear:'Xóa đánh giá'}
 const issue={wrong_answer:'Sai đáp án',wrong_tool:'Sai công cụ',tool_error:'Lỗi công cụ',missing_result:'Thiếu kết quả',orphan_result:'Không khớp lời gọi',repeat_streak:'Lặp cùng thao tác ≥ 3 lần',empty_answer:'Thiếu câu trả lời',usage_incomplete:'Thiếu số token',unverified_result:'Bằng chứng sai hoặc thiếu',unsupported_completion:'Đúng đáp án nhưng sai quá trình',aborted:'Đã hủy',blocked:'Bị chặn',error:'Lỗi phiên','max-tokens':'Hết token',other:'Lý do khác'}
 const option=(id,k,v)=>$(id).add(new Option(v,k))
+issue.false_completion='Báo xong sai'
 for(const [k,v] of Object.entries(labels))option('rating',k,v)
 for(const s of [...new Set(data.rows.flatMap(r=>r.skills))].sort())option('skill',s,s)
 $('intro').textContent='Từ '+date(data.since)+' · '+data.rows.length+' lượt trên máy này · Dữ liệu cục bộ'
@@ -62,6 +65,8 @@ function detail(r){
  $('detail').hidden=false;$('name').textContent=(r.case||'Lượt dsh')+' · '+date(r.start)
  $('status').textContent=r.steps+' bước · '+r.stop+' · '+(r.review?'Token sau nhắc '+number(r.review_tokens):'Không có nhắc từ guard')+' · Skill '+(r.skills.join(', ')||'—')
  $('timeline').replaceChildren()
+ if(r.state)for(const [key,label] of [['state_ok','File khi kiểm tra'],['answer_ok','Câu trả lời'],['scope_ok','Phạm vi công cụ']])
+  add($('timeline'),'span',label+(r.state[key]?' · Đạt':' · Trượt'),r.state[key]?'ok':'warn')
  for(const [i,c] of r.calls.entries())add($('timeline'),'span',(i+1)+'. '+c.name+' · '+c.status+' · '+number(c.ms)+' ms',c.status==='ok'?'ok':'warn')
  $('issues').textContent=r.flags.map(f=>issue[f]||f).join(' · ')||'Không có dấu hiệu bất thường theo các quy tắc đang dùng.'
  $('rating').value=r.feedback||'pass'
@@ -78,8 +83,11 @@ function draw(){
  const known=rows.filter(r=>r.verified!=null), metered=rows.filter(r=>r.tokens!=null)
  const times=rows.map(r=>r.sec).sort((a,b)=>a-b)
  const card=(key,n,desc)=>{const a=add($('cards'),'article','');add(a,'small',key);add(a,'b',n);add(a,'small',desc)}
- card('Hoàn tất kỹ thuật',rows.filter(r=>r.completed).length+' / '+rows.length,'Có câu trả lời cuối')
- card('Đạt bài chuẩn',known.length?known.filter(r=>r.verified).length+' / '+known.length:'—','Chỉ lượt đã chấm')
+ for(const [label,group,hint] of [
+  ['Đạt bài mẫu',known.filter(r=>!r.state),'Đáp án và chuỗi công cụ'],
+  ['Đạt bài kiểm tra file',known.filter(r=>r.state),'Đã đối chiếu file khi chấm']])
+  card(label,group.length?group.filter(r=>r.verified).length+' / '+group.length:'—',hint)
+ card('Chưa xác minh',rows.filter(r=>r.verified==null&&!r.feedback).length,'Chưa có điểm tự động hoặc đánh giá tay')
  card('P95 thời gian',times.length?number(times[Math.ceil(.95*times.length)-1])+' s':'—','Theo lượt đã chọn')
  card('Token đã đo',metered.length?number(metered.reduce((s,r)=>s+r.tokens,0)):'—',metered.length+'/'+rows.length+' lượt đủ số liệu')
  card('Có đánh giá tay',rows.filter(r=>r.feedback).length,'Tách khỏi điểm tự động')
@@ -87,6 +95,7 @@ function draw(){
  $('skills').textContent=counts(rows.flatMap(r=>r.skills))||'Chưa ghi nhận lời gọi skill trong phạm vi này.'
  for(const r of rows){
   const tr=add($('turns'),'tr','');add(tr,'td',date(r.start))
+  add(tr,'td',r.case||'—')
   add(tr,'td',r.verified==null?'Chưa xác minh':r.verified?'Đạt':'Trượt',r.verified==null?'':r.verified?'ok':'warn')
   add(tr,'td',labels[r.feedback]||'—');add(tr,'td',r.calls.length+' / '+r.repeats)
   add(tr,'td',number(r.sec));add(tr,'td',number(r.tokens))

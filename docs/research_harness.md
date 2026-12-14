@@ -1,5 +1,7 @@
 # Nghiên cứu harness cho dsh · Độ đúng, thời gian và token
 
+**[14 lượt chạy Qwen 4 ngày 14/12/2026](#kiem-tra-file)** · Cùng đúng file 4/4, dsh đối chứng đạt 4/4 yêu cầu đầy đủ, harness đạt 3/4 và tiêu thụ gấp 2,79 lần token. Chưa có cơ sở để bật thêm bước tự kiểm cho mọi việc ngắn. [Dữ liệu từng lượt](../results/published/state-20261214/trials.json) · [Tự thử qua Web](QUY-TRINH-TEST.md#kiem-file-web)
+
 **Cập nhật 14/12/2026. Quyết định đề xuất là giữ `harness-v3` làm mặc định.** Đầu tư trước vào kiểm tra đầu ra và dành thời gian cho câu trả lời cuối. Chưa có đủ bằng chứng để thêm một agent phản biện vào mọi lượt trên GPU local.
 
 **[Thử giới hạn chi phí sửa](#thu-bounded)** · Bản thử dùng 246 token cho hai lần sửa và giữ lại cả hai bản nháp vì nhãn vẫn sai. So với v3 trên cùng seed, tổng thời gian giảm 14,7% và token giảm 18,6%.
@@ -209,6 +211,23 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 
 <a id="dulieu"></a>
 ## 6. Đối chiếu với dữ liệu của harness hiện tại
+
+<a id="kiem-tra-file"></a>
+### Làm sao biết agent đã thực hiện đúng công việc?
+
+**Một lời báo thành công cần được kiểm tra ở nơi công việc tạo ra thay đổi.** Với hóa đơn, đọc lại tệp tổng tiền từng khách và đối chiếu với phép tính độc lập. Với lô xuất kho không hợp lệ, phải giữ nguyên cả lô và kiểm tra cả tác dụng phụ. Bốn bài mẫu trên trang theo dõi chỉ xác nhận đường gọi công cụ và câu trả lời đơn giản.
+
+| Nguồn và ý tưởng | Cách áp dụng vào dsh | Phát hiện thực nghiệm |
+|---|---|---|
+| [τ-bench](https://arxiv.org/abs/2406.12045) so trạng thái cơ sở dữ liệu cuối với mục tiêu đã gán nhãn, đo khả năng lặp lại qua nhiều lượt. | Dùng dữ liệu giả lập. So giá trị JSON đầu ra, kiểm tra từng byte của file phải giữ nguyên và danh sách file sau lượt. | 8/8 lượt chính đúng file. Điểm này bỏ sót một lỗi định dạng câu trả lời. Chưa đo độ ổn định qua nhiều lần. |
+| [Anthropic về đánh giá agent][S7] phân biệt kết quả công việc với lịch sử hành động. | Kiểm tra lời gọi, tác dụng phụ, trạng thái cuối và câu trả lời riêng. Chấp nhận nhiều cách xử lý hợp lệ. | Ở bài đặt chỗ, ba bản sao xuất hiện trong kho mẫu dù ba file đầu vào giữ nguyên. Cần kiểm tra ngoài thư mục làm bài và giới hạn công cụ. |
+| [Walkinglabs P06][W3] thay từng thành phần để kiểm tra đóng góp. | Trước hết so dsh với cả gói harness. Sau đó chỉ tắt hoặc bật nhắc kiểm trên hai bài khác. | Bật nhắc tăng tổng thời gian từ 25,52 lên 31,69 giây, token từ 76.322 lên 95.977. Hai bản nháp khi bật đều đã đúng. Khác biệt thao tác bắt đầu trước lúc nhắc. |
+
+**Cơ chế gây trượt quan sát được.** Khi từ chối xuất kho, dsh headless dùng harness gọi ba công cụ. Bản nháp đúng một từ. Guard yêu cầu kiểm tra và viết lại câu cuối. Model thêm giải thích nên trượt tiêu chí định dạng. Qua trình duyệt, cùng loại bài chỉ cần hai lần đọc và câu cuối đúng. Đây là hai lần sinh độc lập, không đủ để quy lỗi cho giao diện. [Xem chuỗi gọi, thời gian và các lỗi của chính bộ chấm](../results/published/state-20261214/REPORT.md).
+
+**Điều có thể kết luận.** Với nhóm việc ngắn này, cả hai nhánh chính đều làm đúng phần dữ liệu. Ngữ cảnh lớn hơn và nhiều bước hơn làm tổng token tăng. Sáu đề tự soạn, một lượt mỗi nhánh và hai lượt Web không bao phủ công việc riêng của người dùng. Không lượt nào gọi skill nên chưa thể chấm hiệu quả từng skill. Điểm số cũng chưa cho phép kết luận về độ tin cậy của tác vụ dài hay chi phí tiền.
+
+**Phép thử cần ưu tiên.** Đóng băng luật, thu các việc mới đã có kết quả độc lập và giữ kín đáp án. Với mỗi bản nháp, lưu trạng thái trước khi nhắc, so kết quả giữ nguyên với kết quả sau nhắc. Đếm riêng các ca sai thành đúng, đúng thành sai, vi phạm phạm vi và chi phí mỗi việc hoàn thành đúng. Chỉ so tốc độ sau khi đã kiểm tra tác dụng phụ. Bài công khai ở đây phục vụ kiểm tra hồi quy.
 
 ### 6.1. Đã có gì và còn thiếu gì?
 
