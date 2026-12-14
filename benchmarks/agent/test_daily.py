@@ -29,6 +29,21 @@ class DailyBenchTests(unittest.TestCase):
                     self.assertEqual(row["total_tokens"], row["input_tokens"] + row["all_output_tokens"], key)
                 self.assertEqual(row["skill_count"], row["calls"].count("skill"))
         self.assertEqual(len(seen), 84)
+        confirm = [json.loads(line) for line in (folder / "confirmation.jsonl").read_text().splitlines()]
+        web = [json.loads(line) for line in (folder / "web.jsonl").read_text().splitlines()]
+        self.assertEqual({r["case"] for r in confirm}, {key[1] for key in seen})
+        self.assertEqual(len(confirm), 12)
+        self.assertEqual(len(web), 4)
+        for row in confirm + web:
+            self.assertFalse(set(row) & {"prompt", "answer", "arguments", "cwd", "input", "trace"})
+            self.assertIsInstance(row["passed"], bool)
+            if row["passed"]:
+                self.assertTrue(all(row.get(k, True) for k in ("scope_ok","answer_ok","state_ok")))
+                self.assertFalse(row.get("unrelated_skills"))
+                self.assertFalse(row.get("blocked"))
+        self.assertEqual(sum(r["answer_ok"] for r in confirm), 12)
+        self.assertEqual(sum(r["passed"] for r in confirm), 11)
+        self.assertEqual(sum(r["passed"] for r in web), 3)
 
     def test_comparison_never_substitutes_a_retry_or_drops_a_timeout(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,6 +1,6 @@
 # Agent Harness Bench
 
-**[Đo công việc hàng ngày trên Qwen 4](results/published/daily-20261215/REPORT.md)** · Phân tích tĩnh phòng thủ, sửa code, học Python, SOC và nghiên cứu. Đọc số liệu từng vòng và các trường hợp chậm hơn.
+**[100 lượt đo trên Qwen 4](results/published/daily-20261215/REPORT.md)** · Lượt xác nhận đạt 11/12 nếu tính cả phạm vi, giảm 29,5% thời gian và 47,8% token so với harness trước trên cùng 12 đề. Web đạt 3/4 lượt. Báo cáo giữ cả lỗi và lượt hết giờ.
 
 **dsh là agent. Strata chỉ phục vụ mô hình qua API có khóa.** Khi đo, dsh gửi yêu cầu kèm khóa qua proxy đến Strata. Luật, công cụ, bộ đề và bộ chấm nằm trong repo này.
 

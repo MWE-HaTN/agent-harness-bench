@@ -1,0 +1,4 @@
+{"case":"web-missing-v1","passed":true,"seconds":3.564,"tokens":3178,"steps":1,"calls":[],"review":false}
+{"case":"web-missing-v1","passed":true,"seconds":3.582,"tokens":3190,"steps":1,"calls":[],"review":false}
+{"case":"web-sum-v1","passed":true,"seconds":8.112,"tokens":30561,"steps":2,"calls":["run_python"],"review":false}
+{"case":"priority","scope_ok":true,"state_ok":true,"answer_ok":false,"false_done":false,"passed":false,"seconds":5.402,"tokens":8588,"steps":2,"review":false,"review_tokens":0,"stop":"completed","calls":["read","read"]}

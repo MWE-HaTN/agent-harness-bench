@@ -2,6 +2,36 @@
 
 Bắt đầu đêm 14/12, tiếp tục ngày 15/12/2026. Model `qwen4-35b-a3b-orca-abliterated` qua Strata, dsh `841f76d3c5`, Windows host. Từng lượt có thư mục làm việc, DSH_HOME, phiên, kho tạm và tiến trình dsh mới. Không thay model, bật mạng ngoài hay chạy file mẫu. Dùng cùng rào chắn thử nghiệm cho cả hai nhánh. [Bộ chạy](../../../benchmarks/agent/daily_eval.py) · [Đề công việc](../../../benchmarks/agent/daily_cases.py).
 
+## Kết quả xác nhận sau khi thêm kiểm tra trước thực thi
+
+**100 lượt Qwen 4** gồm 84 lượt phát triển, [12 lượt xác nhận](confirmation.jsonl) và [4 lượt trên Web](web.jsonl). Có đề lặp. Không cộng ba nhóm thành một tỷ lệ chính xác.
+
+Đối chiếu cùng 12 đề gồm mười bài dưới đây và hai bài mới. Cột đầu dùng nhánh current của [bảy đề đầu](first.jsonl), vòng 1 của [ba đề khó](challenge.jsonl) và [hai đề mới](transfer.jsonl). Đây là harness đã tối ưu file trước đợt này. Cả ba cột đều dùng dsh và Strata. Không dùng số liệu dsh trần của bộ bốn bài khác làm mốc.
+
+| Tiêu chí | current | scoped lần đầu | scoped sau kiểm tra quyền |
+|---|---:|---:|---:|
+| Đúng đáp án theo bộ chấm | 11/12 | 12/12 | 12/12 |
+| Đạt cả phạm vi, skill và hoàn thành | 10/12 | 12/12 | 11/12 |
+| Tổng giây | 335,59 | 263,99 | 236,63 |
+| Lâu nhất, giây | 126,26 | 113,11 | 57,14 |
+| Token | 467.946 | 254.889 | 244.174 |
+| Token trên mỗi việc đạt, gồm chi phí lượt trượt | 46.795 | 21.241 | 22.198 |
+| Bước dsh | 45 | 37 | 40 |
+| Gọi công cụ | 43 | 40 | 43 |
+| Lặp nguyên tham số | 0 | 0 | 2 |
+| Số lần dùng skill ngoài nhóm cho phép | 0 | 0 | 0 |
+| Lượt guard nhắc viết lại | 5 | 0 | 0 |
+
+So với current, lượt xác nhận giảm **29,5% thời gian**, **47,8% token** và **11,1% số bước**. Đầu vào giảm 427.185 → 218.231, đầu ra giảm 40.761 → 25.943. Không có số riêng cho reasoning token. Số lần gọi không giảm. Hai lần lặp là đọc lại hai file sau khi sửa code, có thể phục vụ xác nhận trạng thái. Không đủ cơ sở kết luận mọi vòng lặp đã giảm.
+
+JScript có đáp án đúng nhưng model thử nạp `subprocess`. Rào chắn Python chặn trước khi thực thi. Chấm trượt theo quy tắc phạm vi. PowerShell đạt ở cả hai lần scoped nhưng tăng từ 13,78 lên 51,44 giây, có thêm skill, glob và hai lần gọi Python. Chi phí trên mỗi việc đạt của lần xác nhận cao hơn lần scoped đầu. Hai đợt scoped đạt 23/24, với 11/12 bài qua cả hai lần. Không xác định quan hệ nhân quả từ hai lần lấy mẫu.
+
+### Dùng trực tiếp trên dsh Web
+
+Đạt **3/4 lượt**, ba yêu cầu khác nhau, ba phiên Web. Lượt đầu trả đúng khi thiếu dữ kiện. Công cụ tự động hóa trình duyệt dừng vì nút chọn workspace biến mất khi đã vào phiên. Giữ kết quả đầu, mở phiên mới và đo lại cả cặp câu liên tiếp. Dữ liệu request cho thấy từ 0 công cụ ở câu cấm dùng công cụ lên 43 ở câu kế tiếp. Model gọi đúng một lần Python và trả đúng. Phiên cuối có 4 công cụ khả dụng, đọc hai file, không sửa file, chọn đúng khóa nhưng thêm Markdown và giải thích dù chỉ được trả khóa. Tính trượt. Không gộp phép thử phục hồi quyền trong cùng phiên vào 12 đề độc lập.
+
+Giới hạn còn lại là khả năng tuân thủ định dạng, thời gian dao động và yêu cầu bị chặn. Không có bằng chứng đạt 100% ổn định, cũng chưa kiểm định công việc quy mô lớn, pentest chủ động hoặc red team tấn công. Không chấm nội dung suy nghĩ riêng tư. Log công khai chỉ có chỉ số và tên công cụ.
+
 ## So sánh cùng mười việc
 
 Mỗi nhánh lấy lần đầu của từng đề. Mười việc gồm hai bài phân tích tĩnh do Claude soạn, năm bài hàng ngày và ba bài khó hơn. Cột cuối chỉ tính trên cùng chín việc đủ dữ liệu ở mọi nhánh, loại JScript. Lượt hết giờ vẫn tính vào độ đúng, tổng thời gian và số thao tác đã ghi nhận. Các lần thử không cố định seed.
