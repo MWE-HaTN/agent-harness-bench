@@ -111,7 +111,10 @@ function rig(config = {}) {
 }
 
 test('Only explicit user constraints select narrow scopes', () => {
-  assert.equal(taskScope(request('Offline. Chỉ đọc timeline.log và notes.md.')), 'read')
+  assert.equal(taskScope(request('Offline. Chỉ đọc timeline.log và notes.md.')), 'named')
+  assert.equal(taskScope(request('Offline. Chỉ đọc a.log và b.log. Loại bản ghi lặp.')), 'named')
+  assert.equal(taskScope(request('Offline. Chỉ đọc a.log và b.log. Ghi kết quả vào out.csv.')), undefined)
+  assert.equal(taskScope(request('Offline. Chỉ đọc *.log và notes.md.')), 'read')
   assert.equal(taskScope(request('Đọc file.a và tạo notes.md.')), undefined)
   assert.equal(taskScope(request('Phân tích tĩnh file.py, không chạy mã.')), 'static')
   assert.equal(taskScope(request('Refactor a.py offline. Do not run tests.')), 'edit')
@@ -144,6 +147,20 @@ test('Trial tool boundaries are enforced independently of the route', async () =
   const {hooks, agent} = rig({trialTools:[]})
   const result = await hooks['tools/pre-execute']({agent,name:'anything'},async()=>assert.fail())
   assert.equal(result.kind,'deny')
+})
+
+test('Web entry point grants only inherited readers and restores them on the next turn', async () => {
+  const {apply: web} = await import('../../harness/guard/index.mjs')
+  const hooks = {}
+  let mask
+  const tools = {getAll:()=>['read','write','glob','skill','pwsh'].map(name=>({name})),
+    restrict({allow}) {mask=allow;return ()=>{mask=undefined}}}
+  web({on(event,fn){hooks[event]=fn}})
+  const agent = {session:{},model:{current:()=>({provider:'strata-local'})},ctx:{tools}}
+  hooks['agent/inbox/claimed']({agent,message:request('Offline. Chỉ đọc a.txt và b.md.'),turn:1})
+  assert.deepEqual(mask,['read'])
+  hooks['agent/inbox/claimed']({agent,message:request('Kiểm tra code trong dự án.'),turn:2})
+  assert.equal(mask,undefined)
 })
 
 test('File work keeps workspace rules, hides unused tools, and releases on exit or steering', async () => {

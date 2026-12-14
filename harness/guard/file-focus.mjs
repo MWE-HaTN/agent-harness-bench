@@ -27,7 +27,7 @@ function namedInputs(message) {
 
 // Interpret scope only from a single direct user instruction, never from a
 // document, a tool response, a skill or a model-generated continuation.
-export function taskScope(message) {
+export function taskScope(message, precise = true) {
   if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
       message.content[0].type !== 'text') return
   const text = message.content[0].text.normalize('NFC').toLowerCase()
@@ -42,7 +42,15 @@ export function taskScope(message) {
   const staticOnly = /phân tích tĩnh|static analysis/.test(text) && /không chạy|do not (?:execute|run)/.test(text)
   if (staticOnly && /\.(?:js|ps1|py|ts|txt|log|vbs|java|c|cpp|go|rs)\b/.test(text)) return 'static'
   if (!local) return
-  if (readonly && !/ghi (?!file|tệp)|tạo |cập nhật |sửa |viết vào|write to|save to|create |update /.test(text)) return 'read'
+  if (readonly) {
+    const actions = precise ? text.replace(/(?:bản|nhật ký|dòng|chú thích|số|lượt) ghi\b/gu, '') : text
+    if (!/ghi (?!file|tệp)|tạo |cập nhật |sửa |viết vào|write to|save to|create |update /.test(actions)) {
+      const discovery = /[*?\[\]]|\b(?:glob|grep|list|discover|folder|directory|recursive|search)\b|liệt kê|tìm tệp|tìm file|mọi tệp|tất cả (?:tệp|file)|đệ quy/
+      const files = text.match(/[\p{L}\d_-]+\.(?:txt|log|tsv|csv|json|md)\b/gu)
+      if (precise && files?.length >= 2 && !discovery.test(text.replace(/\?(?=\s|$)/g, ''))) return 'named'
+      return 'read'
+    }
+  }
   if (/\.(?:py|ts|js|java|go|rs|cpp|c)\b/.test(text) &&
       /không chạy|do not (?:run|execute)/.test(text) &&
       /đổi tên|sửa|refactor|rename|edit/.test(text)) return 'edit'
@@ -51,6 +59,7 @@ export function taskScope(message) {
 const scopedTools = {
   text: [],
   read: ['read', 'glob', 'grep', 'mcp__agent_tools__run_python'],
+  named: ['read', 'mcp__agent_tools__run_python'],
   static: ['read', 'glob', 'grep', 'skill', 'mcp__agent_tools__run_python'],
   edit: ['read', 'glob', 'grep', 'skill', 'write', 'edit', 'apply_patch'],
 }
@@ -70,7 +79,7 @@ export function installFileFocus(ctx, mode, daily = false) {
     if (message?.source?.kind !== 'user') return
     release(agent)
     if (agent.model?.current()?.provider !== 'strata-local') return
-    const scope = daily ? taskScope(message) : undefined
+    const scope = daily ? taskScope(message, daily !== 'legacy') : undefined
     if (!scope && !offlineFiles(message)) return
     const tools = agent.ctx?.tools
     if (!tools?.restrict || !tools.getAll) return

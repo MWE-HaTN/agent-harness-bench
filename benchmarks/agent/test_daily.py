@@ -3,12 +3,25 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import daily_cases as cases
 import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_progress_does_not_repeat_private_text_or_parse_unfinished_lines(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(tempfile, "gettempdir", return_value=tmp):
+            key = "dsh-daily-12345678"
+            p = Path(tmp) / key / "1/homes/scoped/soc/events.jsonl"
+            p.parent.mkdir(parents=True)
+            p.write_text('{"type":"tool_call","tool":"read","input":"private"}\n'
+                         '{"type":"text","text":"private"}\n{"type":"final"')
+            self.assertEqual(runner.progress(key), [dict(case="soc",round=1,arm="scoped",
+                                                        steps=0,tools=["read"],finished=False)])
+            with self.assertRaises(ValueError):
+                runner.progress("../elsewhere")
+
     def test_summary_keeps_failures_and_unknown_usage(self):
         row = dict(arm="x", case="case", calls=["read"], passed=True, scope_ok=True, steps=2,
                    seconds=1.2, total_tokens=40, duplicates=0, unrelated_skills=0, reviews=0,

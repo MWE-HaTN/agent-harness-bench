@@ -42,7 +42,8 @@ async function makeUserMessage(dshDir) {
 
 export function apply(ctx, config = {}) {
   const focused = config.fileFocus === true
-    ? installFileFocus(ctx, config.fileMode ?? 'inline', config.dailyFocus === true) : undefined
+    ? installFileFocus(ctx, config.fileMode ?? 'inline',
+      config.dailyFocus === 'legacy' ? 'legacy' : config.dailyFocus === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)

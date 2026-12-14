@@ -39,6 +39,14 @@ Hai nhánh gọi skill lần lượt 2 và 0 lần. Cả hai lần đều thuộ
 
 Giảm 21,3% token, chênh lệch tổng thời gian dưới một giây. Nhánh thử có thêm một lần gọi tính trên tổng hai lượt audit. Ở lượt đầu model liệt kê hai lần với tham số khác nhau. Bộ đếm lặp chính xác không bắt được hai lần cùng mục đích. Với timeline, bộ nhận diện nhầm chữ “ghi” trong “bản ghi” là yêu cầu ghi file nên dùng cấu hình dữ liệu cũ. Không có lượt ghi trái phép. Cần kiểm tra cả quyền đã cấp lẫn hành động thực tế.
 
+## Giảm tiếp còn hai công cụ đọc và tính
+
+[10 lượt precise](precise.jsonl) dùng nhận diện tốt hơn cho cụm từ “bản ghi” và chỉ cấp read, run_python khi đã có ít nhất hai tên file dữ liệu. Trên mười bài, bản này dùng 190.238 token trong 238,15 giây, nhưng chỉ đạt 7/10. Không chọn để triển khai.
+
+- SOC và timeline có đúng danh sách mã nhưng thêm văn bản ngoài định dạng yêu cầu. Ở evidence, model thử tính trước khi đọc file, có một yêu cầu bị chặn và dùng số dòng thay vì mã dẫn chứng.
+- Hai bài Claude vẫn đúng. Dù cùng cơ chế xử lý tĩnh, PowerShell tăng từ 13,78 lên 55,62 giây, JScript giảm từ 113,11 xuống 64,55 giây. Số bước khác ngay từ lúc lựa chọn công cụ. Không quy hai thay đổi này cho việc giới hạn công cụ đọc tài liệu.
+- Khi đếm một lượt mỗi đề, dùng bảy bài đầu và vòng 1 của ba bài khó hơn cho hai nhánh đã chạy lặp. Cùng mười bài, current đạt 8/10 trong 309,58 giây với 442.672 token. Scoped đạt 10/10 trong 243,47 giây với 235.620 token. Các lượt còn lại vẫn giữ riêng để đánh giá độ ổn định.
+
 ## Tái lập
 
 Từ gốc repo với Python 3.14 và dsh, Strata, proxy đã cấu hình. `--report` chỉ đọc số liệu đã lưu, không gọi model. Mỗi lần chạy mới lưu riêng trong `results/local/dsh-daily-*/`.

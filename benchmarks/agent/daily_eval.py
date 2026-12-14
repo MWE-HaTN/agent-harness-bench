@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -95,7 +96,8 @@ def parse_events(e, path):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout):
-    guard = {"trialTools": spec["tools"], "fileFocus": True, "dailyFocus": arm == "scoped"}
+    guard = {"trialTools": spec["tools"], "fileFocus": True,
+             "dailyFocus": "legacy" if arm == "scoped" else arm == "precise"}
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, spec["setup"], spec["question"], guard)
     ev = parse_events(e, events)
@@ -154,14 +156,56 @@ def summarize(rows):
     return result
 
 
+def progress(run_id):
+    """Read only complete JSON lines from a live local trial. No arguments or text."""
+    if not re.fullmatch(r"dsh-daily-[a-z0-9_]{8}", run_id):
+        raise ValueError("Invalid local trial ID")
+    temp = Path(tempfile.gettempdir()).resolve()
+    workspace = temp / run_id
+    if not workspace.is_dir() or workspace.resolve() != workspace:
+        raise ValueError("No live trial directory. Use --report for a finished run.")
+    output = []
+    for path in sorted(workspace.glob("[0-9]*/homes/*/*/events.jsonl")):
+        if not path.resolve().is_relative_to(workspace):
+            continue
+        rep, _, arm, case, _ = path.relative_to(workspace).parts
+        if case not in ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE or arm not in (
+                "current", "precise", "scoped"):
+            continue
+        row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
+        with path.open(encoding="utf8", errors="replace") as stream:
+            for line in stream:
+                if not line.endswith("\n"):
+                    continue
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if ev.get("type") == "tool_call":
+                    name = ev.get("tool", "")
+                    row["tools"].append(name.removeprefix("mcp__agent_tools__")
+                                        if name in READ + ["write", "edit", "apply_patch"] else "other")
+                if ev.get("type") == "status" and ev.get("phase") == "step_end":
+                    row["steps"] += 1
+                if ev.get("type") == "final":
+                    row["finished"] = True
+        output.append(row)
+    return output
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--arm", choices=["current", "scoped", "pair"], default="current")
+    parser.add_argument("--arm", choices=["current", "scoped", "precise", "pair", "compare"], default="current")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all"], default="all")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
+    parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
+    if args.progress:
+        for row in progress(args.progress):
+            print(json.dumps(row))
+        return
     if args.report:
         rows = [json.loads(line) for line in args.report.read_text(encoding="utf8").splitlines() if line.strip()]
         print(json.dumps(summarize(rows), indent=2))
@@ -175,7 +219,7 @@ def main():
     os.environ.pop("EVAL_USAGE_LOG", None)
     os.environ.update(AGENT_TOOLS_MODE="host", AGENT_ADAPTIVE_CHECK="0")
     import eval_run as e
-    arms = ["current", "scoped"] if args.arm == "pair" else [args.arm]
+    arms = {"pair": ["current", "scoped"], "compare": ["current", "precise"]}.get(args.arm, [args.arm])
     for arm in arms:
         e.ARMS[arm] = e.ARMS["harness-host"]
         e.ARM_LLM[arm] = e.ARM_LLM["harness-host"]
