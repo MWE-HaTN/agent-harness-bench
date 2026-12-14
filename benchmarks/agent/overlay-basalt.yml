@@ -1,0 +1,14 @@
+# Nhánh Basalt: cùng tên provider/model, chỉ đổi địa chỉ sang proxy v2 8091 -> Basalt 8080 (script_filter).
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      strata-local:
+        displayName: Basalt local (NVFP4, qua proxy 8091)
+        apiKeyEnv: AGENT_EVAL_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:8091/v1
+        models:
+          - id: qwen4-35b-a3b-orca-abliterated
+            name: Qwen4-35B-A3B abliterated (local, 512K)
+            contextWindow: 524288

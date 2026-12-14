@@ -1,0 +1,96 @@
+"""Per-attempt counters. Provider totals already include cache and reasoning."""
+import json
+import math
+import statistics
+from pathlib import Path
+
+LOGS = Path(__file__).resolve().parents[2] / "harness" / "logs"
+
+
+def entries(path, trace):
+    if not path.is_file():
+        return []
+    records = []
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if trace not in line:
+                continue
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if obj.get("eval_id") == trace:
+                records.append(obj)
+    return records
+
+
+def summed(rows, key):
+    values = [r.get(key) for r in rows]
+    if all(isinstance(v, int) and v >= 0 for v in values):
+        return sum(values)
+    return None
+
+
+def dsh_usage(usage):
+    out = usage.get("outputTokens")
+    prompt = usage.get("inputTokens")
+    if isinstance(out, int) and isinstance(usage.get("totalTokens"), int):
+        prompt = usage["totalTokens"] - out
+    elif isinstance(prompt, int):
+        prompt += (usage.get("cacheReadTokens") or 0) + (usage.get("cacheWriteTokens") or 0)
+    return dict(prompt=prompt, completion=out, cached=usage.get("cacheReadTokens"),
+                reasoning=usage.get("reasoningTokens"))
+
+
+def measure(ev, trace, usage_log, status):
+    tools = entries(LOGS / "tool-calls.jsonl", trace)
+    guard = entries(LOGS / "guard.jsonl", trace)
+    checks = entries(LOGS / "guard-selfcheck.jsonl", trace)
+    readers = [dict(prompt=t.get("reader_input"), completion=t.get("reader_tokens"),
+                    cached=t.get("reader_cached")) for t in tools if t.get("reader_called")]
+    calls = entries(Path(usage_log), trace) if usage_log else []
+    main = [c for c in calls if not c.get("reader")] if usage_log else ev["usage"]
+    aux = [c for c in calls if c.get("reader")] if usage_log else readers
+    all_calls = main + aux
+    # Missing steps, timeouts and unreported usage cannot be priced as zero.
+    complete = (status == "exit 0" and bool(main) and len(main) >= ev["steps"]
+                and len(aux) >= len(readers) and not ev.get("malformed"))
+    if not usage_log and sum(c["tool"].endswith("__web_fetch") for c in ev["calls"]) > sum(
+            t.get("tool") == "web_fetch" for t in tools):
+        complete = False
+    prompt, output = summed(all_calls, "prompt"), summed(all_calls, "completion")
+    total = prompt + output if complete and prompt is not None and output is not None else None
+    return dict(eval_id=trace, usage_source="proxy" if usage_log else "dsh+reader",
+                input_tokens=prompt if complete else None, all_output_tokens=output if complete else None,
+                total_tokens=total, cached_tokens=summed(all_calls, "cached") if complete else None,
+                reasoning_tokens=summed(all_calls, "reasoning") if complete else None,
+                reader_calls=len(aux), reader_input=summed(aux, "prompt"), reader_output=summed(aux, "completion"),
+                reader_sec=round(sum(t.get("reader_sec", 0) for t in tools), 2),
+                ttft_s=main[0].get("ttft") if main else None,
+                blocked=sum(g.get("decision") == "deny" for g in guard) + sum(bool(t.get("blocked")) for t in tools),
+                tool_errors=sum(bool(t.get("error")) for t in tools),
+                reviews=sum(bool(c.get("triggered")) for c in checks),
+                review_decisions=[(c["n"], c["limit"]) for c in checks if "limit" in c])
+
+
+def percentile(values, p):
+    return sorted(values)[math.ceil(len(values) * p) - 1]
+
+
+def table(rows):
+    lines = ["", "### Chi phí của tất cả lượt, kể cả lượt sai", "",
+             "| Nhánh | Đúng | P50 / P90 / P95 (s) | Giây / bài đúng | Đủ số liệu token | Vào / ra TB | Token / bài đúng | Lượt đọc hộ | Bị chặn |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for arm in dict.fromkeys(r["arm"] for r in rows if r.get("usage_source")):
+        group = [r for r in rows if r["arm"] == arm]
+        times = [r["wall"] for r in group]
+        n, k = len(group), sum(r["correct"] for r in group)
+        valid = sum(r.get("total_tokens") is not None for r in group)
+        average = (f"{summed(group,'input_tokens')/n:.0f} / {summed(group,'all_output_tokens')/n:.0f}"
+                   if valid == n else "—")
+        cost = f"{summed(group,'total_tokens')/k:.0f}" if k and valid == n else "—"
+        per = f"{sum(times)/k:.1f}" if k else "—"
+        lines.append(f"| {arm} | {k}/{n} | {statistics.median(times):.1f} / {percentile(times,.9):.1f} / "
+                     f"{percentile(times,.95):.1f} | {per} | {valid}/{n} | {average} | {cost} | "
+                     f"{sum(r.get('reader_calls',0) for r in group)} | {sum(r.get('blocked',0) for r in group)} |")
+    return lines + ["", "Token vào gồm cả phần đọc từ cache. Token ra gồm phần suy luận. Dấu — chỉ dữ liệu thiếu hoặc không có bài đúng."] if len(lines) > 5 else []

@@ -1,0 +1,91 @@
+{
+  "suite": "pilot",
+  "seed": 14122026,
+  "plan": [
+    {
+      "family": "shipping",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "adaptive",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "stock",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "adaptive"
+      ]
+    },
+    {
+      "family": "release",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "adaptive",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "shift",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "adaptive"
+      ]
+    },
+    {
+      "family": "price",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "adaptive",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "route",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "adaptive"
+      ]
+    },
+    {
+      "family": "missing",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "adaptive",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "conflict",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "adaptive"
+      ]
+    },
+    {
+      "family": "noise",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "adaptive",
+        "harness-v3"
+      ]
+    }
+  ],
+  "fingerprint": "b868a00225f1725257f6de0166b39d331daf821100ccf14e3863f064c6f93343",
+  "timeout": 180,
+  "model": "qwen4-35b-a3b-orca-abliterated",
+  "reps": 1
+}

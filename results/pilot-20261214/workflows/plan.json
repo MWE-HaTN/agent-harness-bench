@@ -1,0 +1,28 @@
+{
+  "suite": "workflows",
+  "seed": 14122026,
+  "plan": [
+    {
+      "family": "deployments",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "adaptive",
+        "harness-v3"
+      ]
+    },
+    {
+      "family": "policy",
+      "variant": 0,
+      "rep": 0,
+      "arms": [
+        "harness-v3",
+        "adaptive"
+      ]
+    }
+  ],
+  "fingerprint": "fa2662a66149187c9d9a33935f3bcbcbc53c7e04198262ba815016bade50d0c4",
+  "timeout": 180,
+  "model": "qwen4-35b-a3b-orca-abliterated",
+  "reps": 1
+}

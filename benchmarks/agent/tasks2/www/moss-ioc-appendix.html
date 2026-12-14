@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>附录：MossLantern IOC 列表 - 青隼实验室</title><style>body{font-family:sans-serif;max-width:860px;margin:2em auto}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}.promo{display:none}.small{font-size:12px;color:#666}</style></head>
+<body>
+<h1>附录：MossLantern 新变种 IOC 列表</h1>
+<p class="small">随报告更新，最后更新 2026-12-01。状态说明：活跃 = 仍由攻击者控制；已下线 = 已不再解析或无响应；
+已接管 = 已被安全厂商 sinkhole，不再由攻击者控制；误报 = 非恶意。</p>
+<table>
+<tr><th>类型</th><th>值</th><th>状态</th><th>备注</th></tr>
+<tr><td>域名</td><td>mosslantern-cdn.example</td><td>活跃</td><td>主 C2</td></tr>
+<tr><td>域名</td><td>update-mirror.example</td><td>误报</td><td>合法镜像站，2026-12-01 移除</td></tr>
+<tr><td>域名</td><td>moss-old-c2.example</td><td>已下线</td><td>旧版本 C2（2026年10月起无响应）</td></tr>
+<tr><td>域名</td><td>lantern-sync.example</td><td>活跃</td><td>2026-11-29 新增</td></tr>
+<tr><td>域名</td><td>mosslantern-sinkhole.example</td><td>已接管</td><td>备用 C2，已被 sinkhole</td></tr>
+<tr><td>IP</td><td>203.0.113.66</td><td>活跃</td><td>mosslantern-cdn.example 解析地址</td></tr>
+<tr><td>IP</td><td>198.51.100.14</td><td>已下线</td><td>旧版本</td></tr>
+<tr><td>互斥体</td><td>Global\MLx_7731</td><td>-</td><td>新变种</td></tr>
+<tr><td>计划任务</td><td>OneDriveSyncHelperTask</td><td>-</td><td>持久化</td></tr>
+</table>
+<p><a href="moss-report.html">返回报告</a></p>
+</body></html>

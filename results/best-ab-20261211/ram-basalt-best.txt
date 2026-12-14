@@ -1,0 +1,7 @@
+
+ProcessName RAM_GB PeakRAM_GB
+----------- ------ ----------
+basalt         0.1        0.1
+basalt         5.3       24.4
+
+

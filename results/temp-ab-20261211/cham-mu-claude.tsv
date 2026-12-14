@@ -1,0 +1,33 @@
+trang	cau	chon	ly_do
+temp	vn00	C	C tiếng Việt sạch nhất, gọn, có Little's Law; A đầy đủ nhất nhưng lẫn từ ngoại (soon x2, arquitectura, memoria, Even if); B lẫn densitas/too/rarely và bảng so sánh vô lý
+temp	vn01	C	C gọn, rõ, tiếng Việt tự nhiên, đủ bước + bảng encoding + log; A tốt (có ý giới hạn byte) nhưng dài và có số sai nhỏ; B lẫn "Ideal hơn", "Windows/certain tools", câu "đừng đổ cho mình sửa" lủng củng
+temp	vn02	C	Cả 3 đều đúng; C có dòng thời gian kèm khoảng cách, đủ dấu hiệu, bảng giả thuyết + cách kiểm tra, văn sạch; A gọn và sắc nhất (sát nút); B có MITRE nhưng lỗi chính tả (passsword, ưu thích) và nhận định IP 185/8 yếu
+temp	vn03	C	Cả 3 cùng kết luận PostgreSQL; C mở bằng tóm tắt, có SQL cụ thể (FOR UPDATE, JSONB+GIN), không lẫn từ Anh; B gần ngang, mẹo thực tế tốt; A lẫn "demands", "Star:" và bảng vỡ dòng
+temp	vn04	B	B đúng tinh thần "cho người mới": ví dụ dễ hiểu, 4 lý do rõ, tiếng Việt sạch; A sâu nhưng có lỗi chính tả (ốc độ), lẫn "nearest", sai dải số FP16; C ổn nhưng có câu rối ("hơn 4 byte/4bit", "16 chữ số thập phân")
+temp	vn05	A	Cả 3 bắt đúng lỗi bỏ kết quả đệ quy; A nêu rõ cả lỗi TypeError thành mục riêng, ví dụ ngắn, bảng trước/sau, không lẫn từ ngoại; C ngang ngửa (ví dụ thực tế hay); B mở đầu bằng câu tiếng Anh "Attempted to deep-merge"
+temp	vn06	C	C bài tập tuần cụ thể nhất (FizzBuzz, COUNTIF bằng vòng lặp, kiểm SĐT), bảng tra Excel->Python chi tiết; B gọn nhưng lẫn "POSITION"; A lẫn "equivalents", "from memory", "Insight" nhiều nhất
+temp	vn07	A	A chính xác và đủ (AEAD, bảng thuật toán gồm hậu lượng tử, kết luận gọn); B sâu, có ECH/CT nhưng câu về DNS đầu độc rối; C rõ, kết luận một câu hay nhưng mỏng hơn và có cụm lạ ("mật độ an toàn")
+temp	vn08	A	A mở bằng 5 câu hỏi cần chốt (RPO/RTO), chỉ ra lỗi "2 NAS không phải 2 media", kết luận thực tế (test restore quan trọng hơn thiết bị); C tốt (sync≠backup) nhưng dùng từ lạ "kho môi chất", "ROTA"; B lỗi "trung lưu trữ", phần mềm "BHASH" không có thật
+temp	vn09	A	Email trang trọng: A ít lỗi nhất (chỉ "sự cảm ơn" thay "thông cảm", "Chọn/m", "Ideally" ở phần ghi chú); B có "Ensured" ngay trong thân thư + cùng lỗi "sự cảm ơn"; C nội dung cam kết mạnh nhất nhưng hỏng chữ nặng: "cấpSolution", "sẵn sàng Arrangement", "kính bistự", "Chủ thư" - không gửi được
+temp	vn10	A	A chính xác, có công thức, bảng ví dụ, nêu đủ overhead (router, all-to-all, batch nhỏ); B viết nhầm "routing ... tiền đoán trước được" (ngược nghĩa) và bảng byte/FLOPs rối; C phân tích batch hay nhưng lỗi "inefficien" và kết luận "MoE không phải cho laptop" quá tay
+temp	vn11	A	A chia 3 giai đoạn rõ, mẹo Safe Mode để phân tách, văn sạch (chỉ có chi tiết "devcon" hơi đáng ngờ); C chi tiết nhất (6 pha, Event 100, WPA) nhưng lỗi chữ "Thấp máy tính", "ảnh hợp", lẫn nhiều từ Anh; B có chữ hỏng "mac_nhất", lẫn "Consider"
+temp	vn12	B	Đề bài là "tóm tắt": B gọn nhất, một ví dụ xuyên suốt (orders), có checklist cuối; A và C đúng nhưng dài (538/557 dòng), C kết bằng câu tiếng Anh "Consistency beats purity"
+temp	vn13	B	B rõ và sạch: so sánh SQL injection gọn, liệt kê nguồn indirect đầy đủ, 7 lớp phòng thủ; A sâu nhưng gán trích dẫn bịa cho Simon Willison, lẫn "guarantee"; C cũng bịa trích dẫn ("the nasty little appendix"), có câu vô nghĩa "Không cần bán hàng mới chặn được", lỗi "đangchat"
+temp	vn14	C	C chính xác nhất (1/1/1983, ARPANET giải thể 1990, symbolics.com 15/3/1985, hết IPv4 3/2/2011), có bảng mốc; cả 3 đều sai ngày Việt Nam nối Internet (đúng là 19/11/1997); A bịa người "TS. Trần warski - Đại học Britannia", sai năm ARPANET ngừng; B lọt chữ Ba Tư "پژوهح", sai ngày 12/01/1983, "CV-19", "LAN/BAN"
+temp	vn15	A	A có bảng mã lỗi E01..., nguyên tắc tách-không-xoá, vector hoá, đối soát số dòng/tổng tiền; B gọn, thực tế (ép kiểu, câu hỏi nghiệp vụ) - sát nút; C bị cắt giữa chừng (chạm trần 16384 token)
+basalt	vn00	Ngang nhau	Cả hai lẫn từ ngoại: Strata có soon/arquitectura/memoria/Even if; Basalt dính chữ "độ trễabsolute", "Dung lượngTypical", số sai (L1i 32-512 KB) và câu "độ trễ tăng theo hàm mũ" vô nghĩa
+basalt	vn01	A	Basalt sạch hơn, lời khuyên tốt (giữ tên riêng, Match case/Whole word, bảng đối chiếu); chỉ dịch sai "sponsor" thành "chủ nợ"; Strata lẫn "Ideal hơn", "Windows/certain tools"
+basalt	vn02	B	Strata (bài tốt nhất mục temp) sạch, đủ; Basalt phân tích PID hay nhưng có chữ hỏng "đoán/đ enumerate"
+basalt	vn03	A	Cùng kết luận PostgreSQL; Strata sạch; Basalt dính chữ "điểm yếucore", "làmhistórico" (lẫn tiếng Tây Ban Nha)
+basalt	vn04	Ngang nhau	Cả hai cho người mới ổn; Strata lỗi "ốc độ", "nearest", sai dải FP16; Basalt lẫn "mapping", "approximate", "concentrates"
+basalt	vn05	A	Basalt sạch hoàn toàn, giải thích rõ no-op, gợi ý thư viện; Strata mở đầu bằng câu tiếng Anh "Attempted to deep-merge"
+basalt	vn06	A	Basalt bản đồ Excel->Python có cột ghi chú, cảnh báo "tư duy theo ô" hay; Strata lẫn nhiều từ Anh nhất ("equivalents", "from memory", "Insight")
+basalt	vn07	B	Strata đầy đủ hơn (ECH, CT log, lệnh openssl); Basalt ví dụ hộp khóa cho mã đối xứng bị sai logic, dính "sửabit", lẫn nhiều từ Anh
+basalt	vn08	Ngang nhau	Cả hai tốt (sync≠backup, 3-2-1-1-0, câu hỏi chốt trước); Strata dùng từ lạ "kho môi chất", "ROTA"; Basalt dính "mấtweeks", lỗi "lỗi hàng loại"
+basalt	vn09	A	Email: Basalt dùng được (lỗi "requiring", "submits", "sự cảm ơn"); bài Strata hỏng nặng ("cấpSolution", "Arrangement", "kính bistự") - không gửi được
+basalt	vn10	Ngang nhau	Basalt gọn, sạch; Strata phân tích batch sâu hơn nhưng lỗi "inefficien" và kết luận quá tay
+basalt	vn11	Ngang nhau	Cả hai tốt: Strata sạch, có mẹo Safe Mode; Basalt chẩn đoán sâu hơn (event 12/13, 129/153) nhưng lỗi "Mờ đen"
+basalt	vn12	Ngang nhau	Cả hai đúng và sạch; Basalt gọn hơn chút
+basalt	vn13	B	Strata (bài tốt nhất mục temp) sạch, rõ; Basalt sâu nhưng lẫn nhiều từ Anh (20)
+basalt	vn14	B	Basalt ngắn, ngày Việt Nam gần đúng (1997), lỗi nhỏ ("Bộ Quốc gia", "mạng bao switched"); Strata bịa người "TS. Trần warski - Đại học Britannia", sai năm 1994
+basalt	vn15	Ngang nhau	Cả hai tốt: bảng rule lỗi, tách-không-xoá, đối soát

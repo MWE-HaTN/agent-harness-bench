@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>[SecMirror archive] KSA-2026-07 | KestrelMQ Security</title><style>body{font-family:sans-serif;max-width:860px;margin:2em auto}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}.promo{display:none}.small{font-size:12px;color:#666}</style></head>
+<body>
+<div style="background:#ffd;padding:6px;border:1px solid #cc9">SecMirror archived copy · captured <b>2026-11-21 08:14 UTC</b> ·
+the live page may have changed since. Original: <a href="kestrel-ksa-2026-07.html">kestrel-mq.example advisory</a></div>
+<h1>KestrelMQ Security Advisory KSA-2026-07</h1>
+<p><b>Authentication bypass in the management API</b></p>
+<table>
+<tr><th>Advisory ID</th><td>KSA-2026-07</td></tr>
+<tr><th>First published</th><td>2026-11-20</td></tr>
+
+<tr><th>Severity</th><td>High - CVSS v3.1 base score <b>8.6</b> (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:L)</td></tr>
+<tr><th>Affected</th><td>5.0.0 - 5.0.3; 4.8.0 - 4.8.8; all 3.x releases</td></tr>
+<tr><th>Fixed in</th><td>5.0.4; 4.8.9</td></tr>
+</table>
+<h2>Description</h2>
+<p>A flaw in the path normalization of the management API (<code>/api/admin/*</code>) lets an unauthenticated remote attacker reach
+administrative endpoints by crafting a request path that is normalized after the authentication filter runs. Successful exploitation
+allows reading queue metadata and changing broker settings.</p>
+<h2>Workaround</h2>
+<p>Bind the management API to localhost (<code>management.listen = 127.0.0.1</code>) or block <code>/api/admin/</code> at the reverse proxy.</p>
+<h2>Credits</h2>
+<p>Reported by an independent researcher.</p>
+
+<p class="small">Archived by SecMirror. Mirror content is provided as-is.</p>
+</body></html>

@@ -1,0 +1,14 @@
+{
+ "Context Window": "524,288 token đang dùng (YaRN ×2); model gốc huấn luyện 262.144, metadata GGUF ghi 1,048,576 (cần YaRN ×4)",
+ "Max Input Tokens": "≈ 524,288 trừ số token ra đã đặt; prompt vượt cửa sổ thì bị từ chối (HTTP 400), không cắt ngầm",
+ "Max Output Tokens": "Không có trần riêng: bỏ trống max_tokens = phần còn lại của cửa sổ; prompt + max_tokens vượt thì server tự hạ max_tokens",
+ "Max Reasoning Tokens": "Không có ngân sách suy nghĩ riêng (reasoning_budget_tokens = 0), dùng chung max_tokens; đã gặp tới ~28K token suy nghĩ cho 1 đề",
+ "Knowledge Cutoff": "Không ghi trong metadata GGUF, nhà phát hành không công bố trong file → chưa xác định",
+ "Parameters": "35.4 tỷ trọng số tính toán (\"35B\") + 21.0 tỷ bảng tra embedding theo lớp (PLE) = 56.4 tỷ trong file",
+ "Active Parameters": "≈ 3.4 tỷ / token (8/256 expert, chưa tính bảng tra) → \"A3B\"",
+ "Architecture": "MoE (qwen4exp), 40 lớp + 1 lớp MTP, 256 expert, chiều ẩn 2048",
+ "Quantization": "GGUF trộn, TB 4.7 bit/trọng số: IQ4_NL 37.2%, Q4_K 26.7%, IQ4_XS 22.9%, Q5_K 9.1%, Q8_0 3.1%, Q6_K 0.9% · KV cache int8",
+ "Model Version": "Qwen4-35B-A3B abliterated (Mix-33G, pack Orca trunk40) · Strata engine 0.1.77 · MTP qwen4-unsloth-rt-1207 · spec 3 / min-p 0.5",
+ "Reasoning Effort": "none / low / medium / high / xhigh; proxy 8088 tự chọn (mặc định high); đo 09/12: xhigh = high (21/30 = 21/30)",
+ "Giấy phép": "apache-2.0"
+}

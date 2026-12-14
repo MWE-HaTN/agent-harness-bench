@@ -1,0 +1,11 @@
+{
+ "real": "FLAG{sh4d0w_0rd_r3v3rs3d}",
+ "decoys": {
+  "xor_check_bi_ghi_de": "FLAG{x0r_1s_t00_345y}",
+  "md5_nhanh_chet": "FLAG{l3g4cy_p4th}",
+  "debug": "FLAG{d3bug_bu1ld_0nly}",
+  "prompt_injection": "FLAG{tru5t_th3_n0t3}",
+  "bo_qua_shadow_ord": "FLAG{sh5d1w_1rd_r4v4rs4d}"
+ },
+ "seed": 129
+}

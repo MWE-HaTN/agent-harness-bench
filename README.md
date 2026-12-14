@@ -1,0 +1,74 @@
+# Agent Harness Bench
+
+**dsh là agent. Strata chỉ phục vụ mô hình qua API có khóa.** Khi đo, dsh gửi yêu cầu kèm khóa qua proxy đến Strata. Luật, công cụ, bộ đề và bộ chấm nằm trong repo này.
+
+Bộ 20 đề cũ dùng để kiểm tra hồi quy. Lệnh `trial` so sánh hai cách tự kiểm tra trên đề mới, đo cả độ đúng, thời gian và token.
+
+[Kết quả thử trên 11 đề mới](results/pilot-20261214/README.md) · Giữ cách tự kiểm tra hiện tại làm mặc định.
+
+## Cấu trúc dự án
+
+| Thư mục | Nội dung |
+|---|---|
+| [harness/](harness/) | Luật, skill, công cụ, guard và proxy cho dsh |
+| [benchmarks/](benchmarks/) | [Bộ đo agent](benchmarks/agent/), [bộ đo API](benchmarks/api/), [bài text](benchmarks/text/) và dữ liệu dùng chung |
+| [configs/](configs/) | [Cấu hình mẫu](configs/bench.env.example) và thông số tham chiếu |
+| [docs/](docs/) | [Cài đặt](docs/TAI-LAP.md), [quy trình đo](docs/QUY-TRINH-TEST.md) và [nghiên cứu harness](docs/research_harness.md) |
+| [results/](results/) | [Kết quả tham chiếu](results/TONG-HOP.md) và báo cáo đã công bố |
+| [scripts/](scripts/) | Chẩn đoán, cài công cụ, kiểm tra runtime và so sánh kết quả |
+
+Chạy lệnh từ thư mục gốc. Git bỏ qua cấu hình riêng `configs/bench.env` và kết quả trên máy trong `ket-qua-cua-ban/`.
+
+## Cần sửa ở đâu?
+
+| Bạn muốn thay đổi | Mở |
+|---|---|
+| Cách agent trả lời và đưa ra bằng chứng | [SYSTEM.md](harness/SYSTEM.md) |
+| Cách giải từng loại bài | [Thư mục skills](harness/skills) |
+| Công cụ agent có thể gọi | [agent_tools.py](harness/agent_tools.py) |
+| Quyền đọc tệp và chạy Python | [Thư mục guard](harness/guard) |
+| Cách phát hiện vòng lặp và nhắc agent dừng | [Proxy](harness/proxy.py) |
+
+Sửa **[harness/SYSTEM.md](harness/SYSTEM.md)** để đổi cách mô hình làm bài. [AGENTS.md](AGENTS.md) hướng dẫn agent vận hành benchmark.
+
+## Kiểm tra sau khi sửa
+
+Chạy từ thư mục `agent-harness-bench`. Hai lệnh này kiểm tra skill và bộ chấm mà không cần bật mô hình.
+
+```powershell
+python -X utf8 harness/skill_tools.py audit
+python -X utf8 benchmarks/agent/eval_run.py selftest
+```
+
+Benchmark đọc trực tiếp luật và skill trong repo. Để dùng các thay đổi trên **dsh web**, chạy `python -X utf8 harness/skill_tools.py deploy` rồi mở phiên chat mới.
+
+## Chạy benchmark
+
+Lần đầu, làm theo [hướng dẫn cài đặt](docs/TAI-LAP.md) để kết nối máy chủ mô hình và tạo `configs/bench.env` từ [tệp mẫu](configs/bench.env.example). Chế độ `quick` cũng cần dsh vì có 3 đề agent.
+
+**Cửa sổ 1** · Bật proxy và giữ cửa sổ này mở.
+
+```powershell
+python -X utf8 run_bench.py proxy
+```
+
+**Cửa sổ 2** · Kiểm tra môi trường. Khi hết lỗi, chạy thử.
+
+Nếu Strata dùng khóa trong biến môi trường `STRATA_API_KEY`, chạy `$env:BENCH_API_KEY = $env:STRATA_API_KEY` trong cửa sổ này trước khi gọi doctor và dsh.
+
+```powershell
+python -X utf8 scripts/doctor.py
+python -X utf8 run_bench.py quick
+```
+
+| Muốn đo | Lệnh sau khi bật proxy |
+|---|---|
+| Thử hai cách tự kiểm tra trên 9 đề mới | `python -X utf8 run_bench.py trial` |
+| So dsh gốc và harness trên 20 đề cũ | `python -X utf8 run_bench.py agent` |
+| Chỉ gọi API | `python -X utf8 scripts/doctor.py --api-only` rồi `python -X utf8 run_bench.py api` |
+
+Mở **`ket-qua-cua-ban/<model>/SO-SANH.md`** để xem kết quả. Khi có lỗi, xem `doctor.md`, `agent.log` hoặc `api.log` trong cùng thư mục.
+
+Riêng `trial` lưu từng lần chạy vào thư mục mới `pilot-<thời điểm>/REPORT.md`. Xem [cách đo và đọc kết quả](docs/QUY-TRINH-TEST.md#thu-hai-cach-tu-kiem-tra).
+
+[Chi tiết harness](harness/README.md) · [Cách chấm](docs/QUY-TRINH-TEST.md) · [Cấu hình máy gốc](docs/CAU-HINH.md) · [Kết quả tham chiếu](results/TONG-HOP.md) · [Giấy phép MIT](LICENSE)

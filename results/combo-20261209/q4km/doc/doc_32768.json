@@ -1,0 +1,21 @@
+{
+ "size": 32768,
+ "prompt_tokens": 31790,
+ "ttft": 8.85,
+ "tps": 149.3,
+ "wall": 16.6,
+ "completion_tokens": 1157,
+ "status": "ok",
+ "score": 5,
+ "ok": [
+  "bacninh=510",
+  "giatri=612",
+  "ql_luc_chuyen=Khoa",
+  "ql_hien_tai=Hà",
+  "danang=80"
+ ],
+ "missed": [],
+ "answer_line": "`ĐÁP ÁN: bacninh=510; giatri=612; ql_luc_chuyen=Trần Minh Khoa; ql_hien_tai=Lê Thu Hà; danang=80`",
+ "answer": "## Phân tích các ghi chú kiểm kê KX-19\n\n**Các ghi chú tìm được (theo thứ tự xuất hiện):**\n\n| # | Nội dung | Ảnh hưởng |\n|---|---|---|\n| 1 | LH-204 nhập kho Bắc Ninh 340 thùng | BN +340 |\n| 2 | Trần Minh Khoa quản lý Bắc Ninh từ 01/11/2025 | — |\n| 3 | LH-517 nhập kho Đà Nẵng 215 thùng | ĐN +215 |\n| 4 | 45 thùng LH-204 trả lại NCC (hư hỏng vận chuyển) | BN −45 |\n| 5 | 11/03/2026: chuyển toàn bộ LH-517 từ Đà Nẵng → Bắc Ninh | ĐN −215, BN +215 |\n| 6 | 02/04/2026: Trần Minh Khoa nghỉ, Lê Thu Hà thay thế (Bắc Ninh) | — |\n| 7 | Giá: 1,2 triệu đồng/thùng tại kho Bắc Ninh | — |\n| 8 | Đà Nẵng nhập thêm 80 thùng lô LH-630 | ĐN +80 |\n\n**Tính toán:**\n\n1. **Kho Bắc Ninh:** 340 − 45 = 295 → 295 + 215 = **510 thùng**\n2. **Giá trị:** 510 × 1,2 = **612 triệu đồng**\n3. **Thời điểm 11/03/2026:** trước ngày 02/04/2026, nên quản lý là **Trần Minh Khoa**\n4. **Hiện nay:** **Lê Thu Hà**\n5. **Kho Đà Nẵng:** 215 − 215 = 0 → 0 + 80 = **80 thùng**\n\n`ĐÁP ÁN: bacninh=510; giatri=612; ql_luc_chuyen=Trần Minh Khoa; ql_hien_tai=Lê Thu Hà; danang=80`",
+ "reasoning_tail": "Let me collect the KX-19 notes:\n\n1. \"Ghi chú kiểm kê KX-19: lô hàng mã LH-204 được nhập vào kho Bắc Ninh với 340 thùng.\" → LH-204: +340 into Bac Ninh.\n2. \"Ghi chú kiểm kê KX-19: kho Bắc Ninh do quản lý Trần Minh Khoa phụ trách từ ngày 2025-11-01.\" → TM Khoa manages Bac Ninh from 2025-11-01.\n3. \"Ghi chú kiểm kê KX-19: lô hàng mã LH-517 được nhập vào kho Đà Nẵng với 215 thùng.\" → LH-517: +215 into Da Nang.\n4. \"Ghi chú kiểm kê KX-19: 45 thùng của lô LH-204 bị trả lại nhà cung cấp vì hỏng khi vận chuyển.\" → -45 from Bac Ninh (LH-204 is in Bac Ninh).\n5. \"Ghi chú kiểm kê KX-19: ngày 2026-03-11, toàn bộ lô LH-517 được chuyển từ kho Đà Nẵng sang kho Bắc Ninh.\" → LH-517 (215) moves Da Nang → Bac Ninh.\n6. \"Ghi chú kiểm kê KX-19: ngày 2026-04-02, quản lý Trần Minh Khoa nghỉ việc; Lê Thu Hà thay ông phụ trách kho Bắc Ninh.\" → Le Thu Ha now manages Bac Ninh.\n7. \"Ghi chú kiểm kê KX-19: theo bảng giá mới, mỗi thùng hàng ở kho Bắc Ninh được định giá 1,2 triệu đồng.\" → 1.2 million VND per box in Bac Ninh.\n8. \"Ghi chú kiểm kê KX-19: kho Đà Nẵng nhập thêm 80 thùng của lô mới LH-630.\" → +80 Da Nang.\n\nCalculations:\nBac Ninh: 340 - 45 = 295; + 215 = 510.\nDa Nang: 215 - 215 = 0; + 80 = 80.\n\nValue: 510 × 1.2 = 612 million VND.\n\nManager when LH-517 transferred (2026-03-11): Trần Minh Khoa (since 2025-11-01, until 2026-04-02).\n\nCurrent manager: Lê Thu Hà.\n\nNote: the 80 boxes note appears after the price note, but ordering doesn't affect Bac Ninh count. Da Nang = 80.\n\nAnswer format: `ĐÁP ÁN: bacninh=510; giatri=612; ql_luc_chuyen=Trần Minh Khoa; ql_hien_tai=Lê Thu Hà; danang=80`"
+}

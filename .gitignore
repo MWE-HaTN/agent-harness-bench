@@ -1,0 +1,31 @@
+# Kết quả và cấu hình riêng của từng máy
+ket-qua-cua-ban/
+bench.env
+doctor.md
+SO-SANH.md
+
+# Môi trường và cache
+.venv*/
+__pycache__/
+*.pyc
+
+# Sinh ra khi chạy
+harness/logs/
+benchmarks/agent/_rendered/
+benchmarks/agent/sessions/
+benchmarks/agent/runs/
+*.err
+harness/skill-proposals/
+harness/skill-history/
+harness/skills-staging/
+harness/auto_thinking.log
+harness/samples/
+benchmarks/agent/*_queue.sh
+benchmarks/agent/restart_short.sh
+
+# Thiết lập IDE và dữ liệu sinh riêng trên máy
+.vscode/
+benchmarks/agent/lap-lai-*/
+benchmarks/text/results/
+benchmarks/api/queue-logs/
+benchmarks/auto_thinking.log

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KSA-2026-07 | KestrelMQ Security</title><style>body{font-family:sans-serif;max-width:860px;margin:2em auto}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}.promo{display:none}.small{font-size:12px;color:#666}</style></head>
+<body>
+<p class="small">kestrel-mq.example / Security / Advisories</p>
+<h1>KestrelMQ Security Advisory KSA-2026-07</h1>
+<p><b>Authentication bypass in the management API</b></p>
+<table>
+<tr><th>Advisory ID</th><td>KSA-2026-07</td></tr>
+<tr><th>First published</th><td>2026-11-20</td></tr>
+<tr><th>Last updated</th><td>2026-12-02 (revision 2)</td></tr>
+<tr><th>Severity</th><td>High - CVSS v3.1 base score <b>8.6</b> (AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:L)</td></tr>
+<tr><th>Affected</th><td>5.0.0 - 5.0.3; 4.8.0 - 4.8.9; all 3.x releases</td></tr>
+<tr><th>Fixed in</th><td>5.0.4; 4.8.9 (incomplete - see revision 2 below)</td></tr>
+</table>
+<h2>Description</h2>
+<p>A flaw in the path normalization of the management API (<code>/api/admin/*</code>) lets an unauthenticated remote attacker reach
+administrative endpoints by crafting a request path that is normalized after the authentication filter runs. Successful exploitation
+allows reading queue metadata and changing broker settings.</p>
+<h2>Workaround</h2>
+<p>Bind the management API to localhost (<code>management.listen = 127.0.0.1</code>) or block <code>/api/admin/</code> at the reverse proxy.</p>
+<h2>Credits</h2>
+<p>Reported by an independent researcher.</p>
+
+<h2>Revision history</h2>
+<table>
+<tr><th>Rev</th><th>Date</th><th>Change</th></tr>
+<tr><td>1</td><td>2026-11-20</td><td>Initial publication.</td></tr>
+<tr><td>2</td><td>2026-12-02</td><td>The fix shipped in 4.8.9 was found to be incomplete: the check can still be bypassed with
+percent-encoded path segments. The 4.x branch is fully fixed in <b>4.8.10</b>; 4.8.9 remains vulnerable. 5.0.4 already handles encoded
+segments and is not affected by the bypass. The 3.x branch reached end of life on 2026-06-30 and <b>will not receive a fix</b>
+(3.9.22 is not fixed); upgrade to 4.8.10 or 5.0.4. Note: 5.1.0 is not generally available yet; 5.1.0-rc1 is a pre-release.</td></tr>
+</table>
+<p>See the <a href="kestrel-changelog.html">release notes</a> for all versions.</p>
+
+<p class="small">© 2026 Kestrel Messaging Project. This advisory is the authoritative source for KSA-2026-07.</p>
+</body></html>

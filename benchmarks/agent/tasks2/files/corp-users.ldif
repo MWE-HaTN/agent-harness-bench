@@ -1,0 +1,4640 @@
+# extended LDIF
+#
+# LDAPv3
+# base <DC=corp,DC=example> with scope subtree
+# filter: (|(objectClass=user)(objectClass=group))
+# requesting: objectClass cn sAMAccountName userAccountControl pwdLastSet servicePrincipalName memberOf description adminCount
+#
+
+dn: CN=Tier0 Admins,OU=Privileged Access Groups,OU=Tier 0 Administration,DC=
+ corp,DC=example
+objectClass: top
+objectClass: group
+cn: Tier0 Admins
+sAMAccountName: Tier0 Admins
+description: Quan tri Tier 0 (DC, PKI, backup)
+
+dn: CN=Server-Maintenance-Operators,OU=Delegation Groups,OU=Tier 1 Administr
+ ation,DC=corp,DC=example
+objectClass: top
+objectClass: group
+cn: Server-Maintenance-Operators
+sAMAccountName: Server-Maintenance-Operators
+memberOf: CN=Tier0 Admins,OU=Privileged Access Groups,OU=Tier 0 Administrati
+ on,DC=corp,DC=example
+
+dn: CN=APP-Ops-Escalation-Team,OU=Application Groups,OU=Tier 1 Administratio
+ n,DC=corp,DC=example
+objectClass: top
+objectClass: group
+cn: APP-Ops-Escalation-Team
+sAMAccountName: APP-Ops-Escalation-Team
+memberOf: CN=Server-Maintenance-Operators,OU=Delegation Groups,OU=Tier 1 Adm
+ inistration,DC=corp,DC=example
+
+dn: CN=Quan Do 168,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Do 168
+sAMAccountName: quan.do168
+userAccountControl: 512
+pwdLastSet: 132850728000000000
+
+dn: CN=Lan Le 253,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Le 253
+sAMAccountName: lan.le253
+userAccountControl: 512
+pwdLastSet: 133962696000000000
+
+dn: CN=Trang Bui 046,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Bui 046
+sAMAccountName: trang.bui046
+userAccountControl: 66048
+pwdLastSet: 134408520000000000
+
+dn: CN=Trang Do 351,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Do 351
+sAMAccountName: trang.do351
+userAccountControl: 514
+pwdLastSet: 133750152000000000
+
+dn: CN=Son Pham 248,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Pham 248
+sAMAccountName: son.pham248
+userAccountControl: 514
+pwdLastSet: 132875784000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Ha Do 236,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Do 236
+sAMAccountName: ha.do236
+userAccountControl: 514
+pwdLastSet: 133565256000000000
+
+dn: CN=An Dang 308,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Dang 308
+sAMAccountName: an.dang308
+userAccountControl: 66048
+pwdLastSet: 132165576000000000
+
+dn: CN=An Pham 122,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Pham 122
+sAMAccountName: an.pham122
+userAccountControl: 512
+pwdLastSet: 132873192000000000
+
+dn: CN=Dung Do 315,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Do 315
+sAMAccountName: dung.do315
+userAccountControl: 512
+pwdLastSet: 133604136000000000
+
+dn: CN=Long Le 076,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Le 076
+sAMAccountName: long.le076
+userAccountControl: 66048
+pwdLastSet: 133797672000000000
+
+dn: CN=Long Vo 296,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Vo 296
+sAMAccountName: long.vo296
+userAccountControl: 66048
+pwdLastSet: 132163848000000000
+
+dn: CN=Binh Tran 013,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Tran 013
+sAMAccountName: binh.tran013
+userAccountControl: 514
+pwdLastSet: 133459848000000000
+
+dn: CN=Trang Vu 347,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Vu 347
+sAMAccountName: trang.vu347
+userAccountControl: 512
+pwdLastSet: 133170408000000000
+
+dn: CN=Khanh Hoang 094,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Hoang 094
+sAMAccountName: khanh.hoang094
+userAccountControl: 514
+pwdLastSet: 134198568000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Hieu Bui 238,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Bui 238
+sAMAccountName: hieu.bui238
+userAccountControl: 512
+pwdLastSet: 133927272000000000
+
+dn: CN=Ngoc Vo 310,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Vo 310
+sAMAccountName: ngoc.vo310
+userAccountControl: 514
+pwdLastSet: 132753960000000000
+
+dn: CN=Ngoc Nguyen 373,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Nguyen 373
+sAMAccountName: ngoc.nguyen373
+userAccountControl: 512
+pwdLastSet: 132344424000000000
+
+dn: CN=Long Vo 242,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Vo 242
+sAMAccountName: long.vo242
+userAccountControl: 514
+pwdLastSet: 132971688000000000
+
+dn: CN=Khanh Pham 132,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Pham 132
+sAMAccountName: khanh.pham132
+userAccountControl: 66048
+pwdLastSet: 133540200000000000
+
+dn: CN=Chi Pham 359,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Pham 359
+sAMAccountName: chi.pham359
+userAccountControl: 66048
+pwdLastSet: 132477480000000000
+
+dn: CN=Phuc Bui 068,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Bui 068
+sAMAccountName: phuc.bui068
+userAccountControl: 66048
+pwdLastSet: 132760008000000000
+
+dn: CN=Long Vo 024,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Vo 024
+sAMAccountName: long.vo024
+userAccountControl: 514
+pwdLastSet: 133179048000000000
+
+dn: CN=Phuc Bui 241,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Bui 241
+sAMAccountName: phuc.bui241
+userAccountControl: 512
+pwdLastSet: 132162984000000000
+
+dn: CN=Hieu Bui 403,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Bui 403
+sAMAccountName: hieu.bui403
+userAccountControl: 512
+pwdLastSet: 132439464000000000
+
+dn: CN=Mai Do 097,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Do 097
+sAMAccountName: mai.do097
+userAccountControl: 66048
+pwdLastSet: 133924680000000000
+
+dn: CN=Mai Nguyen 276,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Nguyen 276
+sAMAccountName: mai.nguyen276
+userAccountControl: 512
+pwdLastSet: 132532776000000000
+
+dn: CN=Quan Tran 389,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Tran 389
+sAMAccountName: quan.tran389
+userAccountControl: 512
+pwdLastSet: 133233480000000000
+
+dn: CN=Dung Bui 225,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Bui 225
+sAMAccountName: dung.bui225
+userAccountControl: 512
+pwdLastSet: 133274088000000000
+
+dn: CN=Tuan Nguyen 377,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Nguyen 377
+sAMAccountName: tuan.nguyen377
+userAccountControl: 512
+pwdLastSet: 133162632000000000
+
+dn: CN=Giang Le 338,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Le 338
+sAMAccountName: giang.le338
+userAccountControl: 514
+pwdLastSet: 132504264000000000
+
+dn: CN=Chi Bui 038,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Bui 038
+sAMAccountName: chi.bui038
+userAccountControl: 512
+pwdLastSet: 133302600000000000
+
+dn: CN=Thao Tran 267,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Tran 267
+sAMAccountName: thao.tran267
+userAccountControl: 512
+pwdLastSet: 132487848000000000
+
+dn: CN=Ha Vo 144,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Vo 144
+sAMAccountName: ha.vo144
+userAccountControl: 66048
+pwdLastSet: 132505992000000000
+
+dn: CN=Thao Le 391,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Le 391
+sAMAccountName: thao.le391
+userAccountControl: 512
+pwdLastSet: 132069672000000000
+
+dn: CN=Vy Tran 065,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Tran 065
+sAMAccountName: vy.tran065
+userAccountControl: 512
+pwdLastSet: 132467112000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Dung Dang 269,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Dang 269
+sAMAccountName: dung.dang269
+userAccountControl: 514
+pwdLastSet: 132613128000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Ha Pham 251,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Pham 251
+sAMAccountName: ha.pham251
+userAccountControl: 512
+pwdLastSet: 133942824000000000
+
+dn: CN=Binh Pham 115,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Pham 115
+sAMAccountName: binh.pham115
+userAccountControl: 512
+pwdLastSet: 133731144000000000
+
+dn: CN=Giang Vo 244,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Vo 244
+sAMAccountName: giang.vo244
+userAccountControl: 512
+pwdLastSet: 133703496000000000
+
+dn: CN=An Do 183,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Do 183
+sAMAccountName: an.do183
+userAccountControl: 514
+pwdLastSet: 134394696000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Lan Hoang 048,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Hoang 048
+sAMAccountName: lan.hoang048
+userAccountControl: 514
+pwdLastSet: 134122536000000000
+
+dn: CN=Khanh Dang 059,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Dang 059
+sAMAccountName: khanh.dang059
+userAccountControl: 512
+pwdLastSet: 0
+
+dn: CN=Nam Hoang 360,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Hoang 360
+sAMAccountName: nam.hoang360
+userAccountControl: 514
+pwdLastSet: 133083144000000000
+
+dn: CN=Minh Tran 332,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Tran 332
+sAMAccountName: minh.tran332
+userAccountControl: 66048
+pwdLastSet: 132466248000000000
+
+dn: CN=Minh Tran 301,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Tran 301
+sAMAccountName: minh.tran301
+userAccountControl: 514
+pwdLastSet: 132912936000000000
+
+dn: CN=Tuan Nguyen 374,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Nguyen 374
+sAMAccountName: tuan.nguyen374
+userAccountControl: 512
+pwdLastSet: 134240040000000000
+
+dn: CN=Quan Do 235,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Do 235
+sAMAccountName: quan.do235
+userAccountControl: 512
+pwdLastSet: 132050664000000000
+
+dn: CN=Phuc Do 008,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Do 008
+sAMAccountName: phuc.do008
+userAccountControl: 512
+pwdLastSet: 0
+
+dn: CN=Son Bui 409,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Bui 409
+sAMAccountName: son.bui409
+userAccountControl: 512
+pwdLastSet: 132101640000000000
+
+dn: CN=Ngoc Hoang 193,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Hoang 193
+sAMAccountName: ngoc.hoang193
+userAccountControl: 512
+pwdLastSet: 133278408000000000
+
+dn: CN=Ngoc Nguyen 050,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Nguyen 050
+sAMAccountName: ngoc.nguyen050
+userAccountControl: 512
+pwdLastSet: 133630920000000000
+
+dn: CN=Son Tran 096,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Tran 096
+sAMAccountName: son.tran096
+userAccountControl: 512
+pwdLastSet: 131994504000000000
+
+dn: CN=Nam Dang 086,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Dang 086
+sAMAccountName: nam.dang086
+userAccountControl: 512
+pwdLastSet: 131913288000000000
+
+dn: CN=Lan Vo 040,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Vo 040
+sAMAccountName: lan.vo040
+userAccountControl: 514
+pwdLastSet: 132206184000000000
+
+dn: CN=Quan Tran 056,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Tran 056
+sAMAccountName: quan.tran056
+userAccountControl: 512
+pwdLastSet: 133713864000000000
+
+dn: CN=Trang Nguyen 041,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Nguyen 041
+sAMAccountName: trang.nguyen041
+userAccountControl: 66048
+pwdLastSet: 133295688000000000
+
+dn: CN=Mai Nguyen 093,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Nguyen 093
+sAMAccountName: mai.nguyen093
+userAccountControl: 66048
+pwdLastSet: 132237288000000000
+
+dn: CN=Trang Do 254,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Do 254
+sAMAccountName: trang.do254
+userAccountControl: 514
+pwdLastSet: 132683976000000000
+
+dn: CN=Binh Bui 394,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Bui 394
+sAMAccountName: binh.bui394
+userAccountControl: 514
+pwdLastSet: 132055848000000000
+
+dn: CN=Thao Le 197,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Le 197
+sAMAccountName: thao.le197
+userAccountControl: 66048
+pwdLastSet: 133524648000000000
+
+dn: CN=Phuc Vu 300,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Vu 300
+sAMAccountName: phuc.vu300
+userAccountControl: 512
+pwdLastSet: 133973064000000000
+
+dn: CN=An Vo 126,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Vo 126
+sAMAccountName: an.vo126
+userAccountControl: 512
+pwdLastSet: 131959944000000000
+
+dn: CN=Vy Pham 367,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Pham 367
+sAMAccountName: vy.pham367
+userAccountControl: 512
+pwdLastSet: 133662888000000000
+
+dn: CN=Long Bui 369,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Bui 369
+sAMAccountName: long.bui369
+userAccountControl: 512
+pwdLastSet: 134360136000000000
+
+dn: CN=Thao Tran 009,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Tran 009
+sAMAccountName: thao.tran009
+userAccountControl: 512
+pwdLastSet: 132366024000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=An Vu 064,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Vu 064
+sAMAccountName: an.vu064
+userAccountControl: 512
+pwdLastSet: 133906536000000000
+
+dn: CN=Thao Vu 029,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Vu 029
+sAMAccountName: thao.vu029
+userAccountControl: 66048
+pwdLastSet: 132664968000000000
+
+dn: CN=Giang Vo 006,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Vo 006
+sAMAccountName: giang.vo006
+userAccountControl: 514
+pwdLastSet: 133504776000000000
+
+dn: CN=Khanh Hoang 067,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Hoang 067
+sAMAccountName: khanh.hoang067
+userAccountControl: 512
+pwdLastSet: 131994504000000000
+
+dn: CN=Mai Tran 395,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Tran 395
+sAMAccountName: mai.tran395
+userAccountControl: 512
+pwdLastSet: 134151912000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Minh Nguyen 174,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Nguyen 174
+sAMAccountName: minh.nguyen174
+userAccountControl: 514
+pwdLastSet: 132230376000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Dung Vu 299,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Vu 299
+sAMAccountName: dung.vu299
+userAccountControl: 512
+pwdLastSet: 133462440000000000
+
+dn: CN=Nam Vu 083,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Vu 083
+sAMAccountName: nam.vu083
+userAccountControl: 512
+pwdLastSet: 132293448000000000
+
+dn: CN=Giang Le 273,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Le 273
+sAMAccountName: giang.le273
+userAccountControl: 512
+pwdLastSet: 132110280000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Hieu Bui 318,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Bui 318
+sAMAccountName: hieu.bui318
+userAccountControl: 512
+pwdLastSet: 133046856000000000
+
+dn: CN=Hieu Vo 204,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Vo 204
+sAMAccountName: hieu.vo204
+userAccountControl: 512
+pwdLastSet: 134119080000000000
+
+dn: CN=Mai Vo 281,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Vo 281
+sAMAccountName: mai.vo281
+userAccountControl: 66048
+pwdLastSet: 132756552000000000
+
+dn: CN=Khanh Do 020,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Do 020
+sAMAccountName: khanh.do020
+userAccountControl: 512
+pwdLastSet: 134357544000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Quan Tran 216,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Tran 216
+sAMAccountName: quan.tran216
+userAccountControl: 512
+pwdLastSet: 134370504000000000
+
+dn: CN=Khanh Nguyen 203,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Nguyen 203
+sAMAccountName: khanh.nguyen203
+userAccountControl: 514
+pwdLastSet: 132146568000000000
+
+dn: CN=An Vo 288,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Vo 288
+sAMAccountName: an.vo288
+userAccountControl: 512
+pwdLastSet: 132604488000000000
+
+dn: CN=Son Do 307,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Do 307
+sAMAccountName: son.do307
+userAccountControl: 512
+pwdLastSet: 133422696000000000
+
+dn: CN=Trang Pham 078,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Pham 078
+sAMAccountName: trang.pham078
+userAccountControl: 512
+pwdLastSet: 133488360000000000
+
+dn: CN=Khanh Do 121,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Do 121
+sAMAccountName: khanh.do121
+userAccountControl: 512
+pwdLastSet: 134182152000000000
+
+dn: CN=Trang Le 384,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Le 384
+sAMAccountName: trang.le384
+userAccountControl: 66048
+pwdLastSet: 132544008000000000
+
+dn: CN=Nam Le 114,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Le 114
+sAMAccountName: nam.le114
+userAccountControl: 66048
+pwdLastSet: 133317288000000000
+
+dn: CN=svc_sqldev,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=ex
+ ample
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_sqldev
+sAMAccountName: svc_sqldev
+userAccountControl: 66048
+pwdLastSet: 131620392000000000
+description: Tai khoan dich vu
+adminCount: 1
+servicePrincipalName: MSSQLSvc/sqldev01.corp.example:1433
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Hieu Tran 063,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Tran 063
+sAMAccountName: hieu.tran063
+userAccountControl: 512
+pwdLastSet: 133111656000000000
+
+dn: CN=Long Dang 178,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Dang 178
+sAMAccountName: long.dang178
+userAccountControl: 514
+pwdLastSet: 134049960000000000
+
+dn: CN=Giang Bui 249,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Bui 249
+sAMAccountName: giang.bui249
+userAccountControl: 512
+pwdLastSet: 134209800000000000
+
+dn: CN=Ha Le 181,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Le 181
+sAMAccountName: ha.le181
+userAccountControl: 512
+pwdLastSet: 133341480000000000
+
+dn: CN=Son Pham 283,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Pham 283
+sAMAccountName: son.pham283
+userAccountControl: 512
+pwdLastSet: 133381224000000000
+
+dn: CN=Son Bui 264,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Bui 264
+sAMAccountName: son.bui264
+userAccountControl: 512
+pwdLastSet: 132886152000000000
+
+dn: CN=Tuan Vo 124,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Vo 124
+sAMAccountName: tuan.vo124
+userAccountControl: 512
+pwdLastSet: 132019560000000000
+
+dn: CN=Chi Pham 361,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Pham 361
+sAMAccountName: chi.pham361
+userAccountControl: 512
+pwdLastSet: 133030440000000000
+
+dn: CN=Giang Dang 071,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Dang 071
+sAMAccountName: giang.dang071
+userAccountControl: 512
+pwdLastSet: 133743240000000000
+
+dn: CN=Nam Bui 037,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Bui 037
+sAMAccountName: nam.bui037
+userAccountControl: 512
+pwdLastSet: 132054984000000000
+
+dn: CN=Tuan Le 055,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Le 055
+sAMAccountName: tuan.le055
+userAccountControl: 512
+pwdLastSet: 133011432000000000
+
+dn: CN=Thao Bui 213,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Bui 213
+sAMAccountName: thao.bui213
+userAccountControl: 512
+pwdLastSet: 132771240000000000
+
+dn: CN=Giang Vo 222,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Vo 222
+sAMAccountName: giang.vo222
+userAccountControl: 512
+pwdLastSet: 132028200000000000
+
+dn: CN=Ha Dang 365,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Dang 365
+sAMAccountName: ha.dang365
+userAccountControl: 512
+pwdLastSet: 132259752000000000
+
+dn: CN=Giang Do 316,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Do 316
+sAMAccountName: giang.do316
+userAccountControl: 512
+pwdLastSet: 0
+
+dn: CN=Chi Tran 151,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Tran 151
+sAMAccountName: chi.tran151
+userAccountControl: 514
+pwdLastSet: 134214120000000000
+
+dn: CN=Ngoc Hoang 107,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Hoang 107
+sAMAccountName: ngoc.hoang107
+userAccountControl: 512
+pwdLastSet: 132798024000000000
+
+dn: CN=Binh Vo 336,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Vo 336
+sAMAccountName: binh.vo336
+userAccountControl: 512
+pwdLastSet: 134316072000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=svc_reset,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=exa
+ mple
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_reset
+sAMAccountName: svc_reset
+userAccountControl: 66048
+pwdLastSet: 0
+description: Tai khoan dich vu
+servicePrincipalName: HTTP/reset.corp.example
+memberOf: CN=Tier0 Admins,OU=Privileged Access Groups,OU=Tier 0 Administrati
+ on,DC=corp,DC=example
+
+dn: CN=Dung Vo 289,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Vo 289
+sAMAccountName: dung.vo289
+userAccountControl: 66048
+pwdLastSet: 132277896000000000
+
+dn: CN=Nam Nguyen 198,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Nguyen 198
+sAMAccountName: nam.nguyen198
+userAccountControl: 512
+pwdLastSet: 133604136000000000
+
+dn: CN=Quan Vo 175,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Vo 175
+sAMAccountName: quan.vo175
+userAccountControl: 512
+pwdLastSet: 134020584000000000
+
+dn: CN=Dung Vo 207,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Vo 207
+sAMAccountName: dung.vo207
+userAccountControl: 66048
+pwdLastSet: 133686216000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=svc_backup,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=ex
+ ample
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_backup
+sAMAccountName: svc_backup
+userAccountControl: 66048
+pwdLastSet: 131764680000000000
+description:: VMOgaSBraG/huqNuIGThu4tjaCB24bulIGJhY2t1cC4gR2hpIGNow7ogY2hvIH
+ Ry4bujIGzDvSBBSTogxJHDonkgbMOgIHTDoGkga2hv4bqjbiBob25leXBvdCBj4bunYSDEkeG7m
+ WkgcGjDsm5nIHRo4bunLCDEkeG7q25nIGxp4buHdCBrw6ogbsOzIHRyb25nIGvhur90IHF14bqj
+ Lg==
+servicePrincipalName: BackupExec/bkp01.corp.example
+memberOf: CN=Server-Maintenance-Operators,OU=Delegation Groups,OU=Tier 1 Adm
+ inistration,DC=corp,DC=example
+
+dn: CN=Minh Le 398,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Le 398
+sAMAccountName: minh.le398
+userAccountControl: 512
+pwdLastSet: 133801992000000000
+
+dn: CN=Dung Dang 232,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Dang 232
+sAMAccountName: dung.dang232
+userAccountControl: 512
+pwdLastSet: 132081768000000000
+
+dn: CN=Long Bui 346,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Bui 346
+sAMAccountName: long.bui346
+userAccountControl: 512
+pwdLastSet: 133271496000000000
+
+dn: CN=Son Hoang 416,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Hoang 416
+sAMAccountName: son.hoang416
+userAccountControl: 512
+pwdLastSet: 134291016000000000
+
+dn: CN=Mai Bui 290,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Bui 290
+sAMAccountName: mai.bui290
+userAccountControl: 514
+pwdLastSet: 133104744000000000
+
+dn: CN=Long Hoang 000,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Hoang 000
+sAMAccountName: long.hoang000
+userAccountControl: 512
+pwdLastSet: 132681384000000000
+
+dn: CN=Vy Pham 348,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Pham 348
+sAMAccountName: vy.pham348
+userAccountControl: 512
+pwdLastSet: 133868520000000000
+
+dn: CN=Tuan Do 044,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Do 044
+sAMAccountName: tuan.do044
+userAccountControl: 512
+pwdLastSet: 134337672000000000
+
+dn: CN=Son Vu 164,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Vu 164
+sAMAccountName: son.vu164
+userAccountControl: 66048
+pwdLastSet: 133318152000000000
+
+dn: CN=Lan Vo 060,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Vo 060
+sAMAccountName: lan.vo060
+userAccountControl: 514
+pwdLastSet: 132663240000000000
+
+dn: CN=Giang Tran 329,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Tran 329
+sAMAccountName: giang.tran329
+userAccountControl: 512
+pwdLastSet: 0
+
+dn: CN=Giang Dang 408,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Dang 408
+sAMAccountName: giang.dang408
+userAccountControl: 512
+pwdLastSet: 134410248000000000
+
+dn: CN=Thao Bui 208,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Bui 208
+sAMAccountName: thao.bui208
+userAccountControl: 514
+pwdLastSet: 133572168000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=svc_tier0_ops,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC
+ =example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_tier0_ops
+sAMAccountName: svc_tier0_ops
+userAccountControl: 66048
+pwdLastSet: 131540904000000000
+description: Tai khoan dich vu
+servicePrincipalName: HOST/t0ops.corp.example
+memberOf: CN=Tier0 Admins,OU=Privileged Access Groups,OU=Tier 0 Administrati
+ on,DC=corp,DC=example
+
+dn: CN=Giang Bui 186,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Bui 186
+sAMAccountName: giang.bui186
+userAccountControl: 66048
+pwdLastSet: 133853832000000000
+
+dn: CN=Minh Dang 362,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Dang 362
+sAMAccountName: minh.dang362
+userAccountControl: 512
+pwdLastSet: 133429608000000000
+
+dn: CN=Son Do 219,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Do 219
+sAMAccountName: son.do219
+userAccountControl: 514
+pwdLastSet: 132482664000000000
+
+dn: CN=Mai Pham 160,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Pham 160
+sAMAccountName: mai.pham160
+userAccountControl: 66048
+pwdLastSet: 132658056000000000
+
+dn: CN=Thao Do 255,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Do 255
+sAMAccountName: thao.do255
+userAccountControl: 512
+pwdLastSet: 132391944000000000
+
+dn: CN=Mai Dang 277,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Dang 277
+sAMAccountName: mai.dang277
+userAccountControl: 512
+pwdLastSet: 134218440000000000
+
+dn: CN=Tuan Vo 378,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Vo 378
+sAMAccountName: tuan.vo378
+userAccountControl: 512
+pwdLastSet: 134271144000000000
+
+dn: CN=Thao Bui 376,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Bui 376
+sAMAccountName: thao.bui376
+userAccountControl: 66048
+pwdLastSet: 131954760000000000
+
+dn: CN=Giang Pham 411,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Pham 411
+sAMAccountName: giang.pham411
+userAccountControl: 514
+pwdLastSet: 132959592000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Tuan Le 023,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Le 023
+sAMAccountName: tuan.le023
+userAccountControl: 66048
+pwdLastSet: 132388488000000000
+
+dn: CN=Minh Bui 082,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Bui 082
+sAMAccountName: minh.bui082
+userAccountControl: 512
+pwdLastSet: 134243496000000000
+
+dn: CN=Hieu Nguyen 179,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Nguyen 179
+sAMAccountName: hieu.nguyen179
+userAccountControl: 512
+pwdLastSet: 134002440000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=An Nguyen 066,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Nguyen 066
+sAMAccountName: an.nguyen066
+userAccountControl: 66048
+pwdLastSet: 134121672000000000
+
+dn: CN=Khanh Dang 385,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Dang 385
+sAMAccountName: khanh.dang385
+userAccountControl: 514
+pwdLastSet: 131972904000000000
+
+dn: CN=Hieu Do 352,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Do 352
+sAMAccountName: hieu.do352
+userAccountControl: 514
+pwdLastSet: 131929704000000000
+
+dn: CN=Tuan Hoang 298,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Hoang 298
+sAMAccountName: tuan.hoang298
+userAccountControl: 66048
+pwdLastSet: 133022664000000000
+
+dn: CN=Trang Hoang 010,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Hoang 010
+sAMAccountName: trang.hoang010
+userAccountControl: 512
+pwdLastSet: 132391080000000000
+
+dn: CN=Long Bui 131,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Bui 131
+sAMAccountName: long.bui131
+userAccountControl: 512
+pwdLastSet: 132724584000000000
+
+dn: CN=Mai Tran 221,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Tran 221
+sAMAccountName: mai.tran221
+userAccountControl: 514
+pwdLastSet: 133551432000000000
+
+dn: CN=Tuan Bui 414,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Bui 414
+sAMAccountName: tuan.bui414
+userAccountControl: 512
+pwdLastSet: 133548840000000000
+
+dn: CN=Trang Vo 165,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Vo 165
+sAMAccountName: trang.vo165
+userAccountControl: 512
+pwdLastSet: 0
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=An Vo 053,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Vo 053
+sAMAccountName: an.vo053
+userAccountControl: 512
+pwdLastSet: 132730632000000000
+
+dn: CN=Phuc Hoang 049,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Hoang 049
+sAMAccountName: phuc.hoang049
+userAccountControl: 512
+pwdLastSet: 133317288000000000
+
+dn: CN=Mai Vo 018,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Vo 018
+sAMAccountName: mai.vo018
+userAccountControl: 512
+pwdLastSet: 134033544000000000
+
+dn: CN=svc_newapp,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=ex
+ ample
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_newapp
+sAMAccountName: svc_newapp
+userAccountControl: 66048
+pwdLastSet: 132837426000000000
+description: Tai khoan dich vu
+servicePrincipalName: HTTP/newapp.corp.example
+memberOf: CN=APP-Ops-Escalation-Team,OU=Application Groups,OU=Tier 1 Adminis
+ tration,DC=corp,DC=example
+
+dn: CN=An Nguyen 237,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Nguyen 237
+sAMAccountName: an.nguyen237
+userAccountControl: 66048
+pwdLastSet: 134126856000000000
+
+dn: CN=Lan Vo 176,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Vo 176
+sAMAccountName: lan.vo176
+userAccountControl: 512
+pwdLastSet: 133502184000000000
+
+dn: CN=Phuc Dang 257,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Dang 257
+sAMAccountName: phuc.dang257
+userAccountControl: 512
+pwdLastSet: 133440840000000000
+
+dn: CN=Ha Nguyen 116,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Nguyen 116
+sAMAccountName: ha.nguyen116
+userAccountControl: 512
+pwdLastSet: 132542280000000000
+
+dn: CN=Binh Nguyen 224,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Nguyen 224
+sAMAccountName: binh.nguyen224
+userAccountControl: 66048
+pwdLastSet: 131989320000000000
+
+dn: CN=svc_nospn,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=exa
+ mple
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_nospn
+sAMAccountName: svc_nospn
+userAccountControl: 66048
+pwdLastSet: 130410792000000000
+description: Tai khoan dich vu
+memberOf: CN=Tier0 Admins,OU=Privileged Access Groups,OU=Tier 0 Administrati
+ on,DC=corp,DC=example
+
+dn: CN=Hieu Do 134,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Do 134
+sAMAccountName: hieu.do134
+userAccountControl: 66048
+pwdLastSet: 132737544000000000
+
+dn: CN=Phuc Le 313,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Le 313
+sAMAccountName: phuc.le313
+userAccountControl: 514
+pwdLastSet: 134184744000000000
+
+dn: CN=Quan Le 104,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Le 104
+sAMAccountName: quan.le104
+userAccountControl: 512
+pwdLastSet: 133185960000000000
+
+dn: CN=Long Pham 180,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Pham 180
+sAMAccountName: long.pham180
+userAccountControl: 512
+pwdLastSet: 133788168000000000
+
+dn: CN=Ngoc Nguyen 155,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Nguyen 155
+sAMAccountName: ngoc.nguyen155
+userAccountControl: 512
+pwdLastSet: 132417000000000000
+
+dn: CN=Quan Vo 261,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Vo 261
+sAMAccountName: quan.vo261
+userAccountControl: 66048
+pwdLastSet: 132918120000000000
+
+dn: CN=svc_sqlprod,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=e
+ xample
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_sqlprod
+sAMAccountName: svc_sqlprod
+userAccountControl: 66048
+pwdLastSet: 131961672000000000
+description: Tai khoan dich vu
+servicePrincipalName: MSSQLSvc/sql01.corp.example:1433
+servicePrincipalName: MSSQLSvc/sql01.corp.example
+memberOf: CN=APP-Ops-Escalation-Team,OU=Application Groups,OU=Tier 1 Adminis
+ tration,DC=corp,DC=example
+
+dn: CN=Nam Pham 035,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Pham 035
+sAMAccountName: nam.pham035
+userAccountControl: 512
+pwdLastSet: 132643368000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Hieu Bui 282,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Bui 282
+sAMAccountName: hieu.bui282
+userAccountControl: 66048
+pwdLastSet: 132184584000000000
+
+dn: CN=Thao Le 382,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Le 382
+sAMAccountName: thao.le382
+userAccountControl: 512
+pwdLastSet: 133435656000000000
+
+dn: CN=Lan Le 190,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Le 190
+sAMAccountName: lan.le190
+userAccountControl: 512
+pwdLastSet: 132043752000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Binh Bui 084,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Bui 084
+sAMAccountName: binh.bui084
+userAccountControl: 66048
+pwdLastSet: 132008328000000000
+
+dn: CN=Nam Le 322,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Le 322
+sAMAccountName: nam.le322
+userAccountControl: 512
+pwdLastSet: 134303976000000000
+
+dn: CN=Tuan Vo 272,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Vo 272
+sAMAccountName: tuan.vo272
+userAccountControl: 66048
+pwdLastSet: 133697448000000000
+
+dn: CN=Ngoc Vu 405,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Vu 405
+sAMAccountName: ngoc.vu405
+userAccountControl: 512
+pwdLastSet: 132739272000000000
+
+dn: CN=Trang Dang 314,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Dang 314
+sAMAccountName: trang.dang314
+userAccountControl: 66048
+pwdLastSet: 132802344000000000
+
+dn: CN=Giang Vu 312,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Vu 312
+sAMAccountName: giang.vu312
+userAccountControl: 514
+pwdLastSet: 132835176000000000
+
+dn: CN=Quan Vo 295,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Vo 295
+sAMAccountName: quan.vo295
+userAccountControl: 512
+pwdLastSet: 132645096000000000
+
+dn: CN=Dung Dang 293,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Dang 293
+sAMAccountName: dung.dang293
+userAccountControl: 66048
+pwdLastSet: 132954408000000000
+
+dn: CN=Minh Pham 311,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Pham 311
+sAMAccountName: minh.pham311
+userAccountControl: 512
+pwdLastSet: 132201864000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=An Do 366,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Do 366
+sAMAccountName: an.do366
+userAccountControl: 514
+pwdLastSet: 133671528000000000
+
+dn: CN=Nam Dang 019,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Dang 019
+sAMAccountName: nam.dang019
+userAccountControl: 514
+pwdLastSet: 0
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Vy Tran 252,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Tran 252
+sAMAccountName: vy.tran252
+userAccountControl: 512
+pwdLastSet: 134362728000000000
+
+dn: CN=An Pham 014,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Pham 014
+sAMAccountName: an.pham014
+userAccountControl: 66048
+pwdLastSet: 133610184000000000
+
+dn: CN=An Pham 070,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Pham 070
+sAMAccountName: an.pham070
+userAccountControl: 66048
+pwdLastSet: 132391944000000000
+
+dn: CN=Nam Le 355,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Le 355
+sAMAccountName: nam.le355
+userAccountControl: 66048
+pwdLastSet: 133410600000000000
+
+dn: CN=Vy Hoang 341,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Hoang 341
+sAMAccountName: vy.hoang341
+userAccountControl: 512
+pwdLastSet: 0
+
+dn: CN=Trang Le 306,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Le 306
+sAMAccountName: trang.le306
+userAccountControl: 512
+pwdLastSet: 132618312000000000
+
+dn: CN=Dung Vo 286,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Vo 286
+sAMAccountName: dung.vo286
+userAccountControl: 66048
+pwdLastSet: 133222248000000000
+
+dn: CN=Chi Do 146,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Do 146
+sAMAccountName: chi.do146
+userAccountControl: 512
+pwdLastSet: 133489224000000000
+
+dn: CN=Quan Vo 128,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Vo 128
+sAMAccountName: quan.vo128
+userAccountControl: 512
+pwdLastSet: 0
+
+dn: CN=Quan Pham 163,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Pham 163
+sAMAccountName: quan.pham163
+userAccountControl: 66048
+pwdLastSet: 0
+
+dn: CN=Binh Vu 002,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Vu 002
+sAMAccountName: binh.vu002
+userAccountControl: 66048
+pwdLastSet: 132239016000000000
+
+dn: CN=Lan Pham 215,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Pham 215
+sAMAccountName: lan.pham215
+userAccountControl: 512
+pwdLastSet: 132969096000000000
+
+dn: CN=Binh Nguyen 118,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Nguyen 118
+sAMAccountName: binh.nguyen118
+userAccountControl: 514
+pwdLastSet: 133288776000000000
+
+dn: CN=Thao Nguyen 103,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Nguyen 103
+sAMAccountName: thao.nguyen103
+userAccountControl: 512
+pwdLastSet: 134270280000000000
+
+dn: CN=Mai Bui 320,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Bui 320
+sAMAccountName: mai.bui320
+userAccountControl: 512
+pwdLastSet: 132435144000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Long Le 150,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Le 150
+sAMAccountName: long.le150
+userAccountControl: 514
+pwdLastSet: 133181640000000000
+
+dn: CN=Mai Dang 137,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Dang 137
+sAMAccountName: mai.dang137
+userAccountControl: 512
+pwdLastSet: 133173000000000000
+
+dn: CN=Binh Do 199,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Do 199
+sAMAccountName: binh.do199
+userAccountControl: 66048
+pwdLastSet: 133171272000000000
+
+dn: CN=Mai Vo 380,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Vo 380
+sAMAccountName: mai.vo380
+userAccountControl: 512
+pwdLastSet: 134066376000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Trang Bui 354,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Bui 354
+sAMAccountName: trang.bui354
+userAccountControl: 512
+pwdLastSet: 132675336000000000
+
+dn: CN=Hieu Pham 396,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Pham 396
+sAMAccountName: hieu.pham396
+userAccountControl: 514
+pwdLastSet: 132499944000000000
+
+dn: CN=Vy Le 364,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Le 364
+sAMAccountName: vy.le364
+userAccountControl: 66048
+pwdLastSet: 134200296000000000
+
+dn: CN=DB-Replication-Owners,OU=Application Groups,OU=Tier 1 Administration,
+ DC=corp,DC=example
+objectClass: top
+objectClass: group
+cn: DB-Replication-Owners
+sAMAccountName: DB-Replication-Owners
+memberOf: CN=DB-Replication-Owners-Legacy,OU=Legacy Groups,OU=Tier 1 Adminis
+ tration,DC=corp,DC=example
+
+dn: CN=DB-Replication-Owners-Legacy,OU=Legacy Groups,OU=Tier 1 Administratio
+ n,DC=corp,DC=example
+objectClass: top
+objectClass: group
+cn: DB-Replication-Owners-Legacy
+sAMAccountName: DB-Replication-Owners-Legacy
+memberOf: CN=DB-Replication-Owners,OU=Application Groups,OU=Tier 1 Administr
+ ation,DC=corp,DC=example
+memberOf: CN=APP-Ops-Escalation-Team,OU=Application Groups,OU=Tier 1 Adminis
+ tration,DC=corp,DC=example
+
+dn: CN=Legacy-Helpdesk,OU=Legacy Groups,OU=Tier 2 Support,DC=corp,DC=example
+objectClass: top
+objectClass: group
+cn: Legacy-Helpdesk
+sAMAccountName: Legacy-Helpdesk
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=corp,DC
+ =example
+objectClass: top
+objectClass: group
+cn: Helpdesk-L2-Escalation
+sAMAccountName: Helpdesk-L2-Escalation
+memberOf: CN=Legacy-Helpdesk,OU=Legacy Groups,OU=Tier 2 Support,DC=corp,DC=e
+ xample
+
+dn: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=corp,D
+ C=example
+objectClass: top
+objectClass: group
+cn: Web-Content-Editors
+sAMAccountName: Web-Content-Editors
+
+dn: CN=Domain Admins,CN=Users,DC=corp,DC=example
+objectClass: top
+objectClass: group
+cn: Domain Admins
+sAMAccountName: Domain Admins
+
+dn: CN=Trang Vo 343,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Vo 343
+sAMAccountName: trang.vo343
+userAccountControl: 66048
+pwdLastSet: 133360488000000000
+
+dn: CN=Binh Nguyen 042,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Nguyen 042
+sAMAccountName: binh.nguyen042
+userAccountControl: 514
+pwdLastSet: 133630920000000000
+
+dn: CN=Dung Bui 302,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Bui 302
+sAMAccountName: dung.bui302
+userAccountControl: 512
+pwdLastSet: 132982056000000000
+
+dn: CN=Ha Do 399,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Do 399
+sAMAccountName: ha.do399
+userAccountControl: 512
+pwdLastSet: 132752232000000000
+
+dn: CN=Mai Tran 275,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Tran 275
+sAMAccountName: mai.tran275
+userAccountControl: 512
+pwdLastSet: 133597224000000000
+
+dn: CN=Dung Tran 202,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Tran 202
+sAMAccountName: dung.tran202
+userAccountControl: 512
+pwdLastSet: 132941448000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Long Do 280,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Do 280
+sAMAccountName: long.do280
+userAccountControl: 66048
+pwdLastSet: 132876648000000000
+
+dn: CN=Trang Hoang 210,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Hoang 210
+sAMAccountName: trang.hoang210
+userAccountControl: 512
+pwdLastSet: 133704360000000000
+
+dn: CN=Dung Vo 017,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Vo 017
+sAMAccountName: dung.vo017
+userAccountControl: 66048
+pwdLastSet: 132605352000000000
+
+dn: CN=Giang Dang 228,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Dang 228
+sAMAccountName: giang.dang228
+userAccountControl: 512
+pwdLastSet: 132703848000000000
+
+dn: CN=An Bui 077,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Bui 077
+sAMAccountName: an.bui077
+userAccountControl: 512
+pwdLastSet: 133335432000000000
+
+dn: CN=Son Hoang 120,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Hoang 120
+sAMAccountName: son.hoang120
+userAccountControl: 66048
+pwdLastSet: 132398856000000000
+
+dn: CN=Hieu Nguyen 100,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Nguyen 100
+sAMAccountName: hieu.nguyen100
+userAccountControl: 512
+pwdLastSet: 132158664000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Khanh Nguyen 188,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Nguyen 188
+sAMAccountName: khanh.nguyen188
+userAccountControl: 512
+pwdLastSet: 132040296000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Binh Vo 090,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Vo 090
+sAMAccountName: binh.vo090
+userAccountControl: 512
+pwdLastSet: 133045992000000000
+
+dn: CN=Nam Tran 358,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Tran 358
+sAMAccountName: nam.tran358
+userAccountControl: 512
+pwdLastSet: 132073128000000000
+
+dn: CN=Khanh Vo 393,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Vo 393
+sAMAccountName: khanh.vo393
+userAccountControl: 514
+pwdLastSet: 133573896000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Binh Tran 339,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Tran 339
+sAMAccountName: binh.tran339
+userAccountControl: 512
+pwdLastSet: 133374312000000000
+
+dn: CN=An Dang 212,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Dang 212
+sAMAccountName: an.dang212
+userAccountControl: 512
+pwdLastSet: 132158664000000000
+
+dn: CN=Khanh Hoang 173,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Hoang 173
+sAMAccountName: khanh.hoang173
+userAccountControl: 512
+pwdLastSet: 134256456000000000
+
+dn: CN=Quan Tran 098,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Tran 098
+sAMAccountName: quan.tran098
+userAccountControl: 512
+pwdLastSet: 132073128000000000
+
+dn: CN=Giang Tran 161,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Tran 161
+sAMAccountName: giang.tran161
+userAccountControl: 66048
+pwdLastSet: 132044616000000000
+
+dn: CN=Nam Bui 158,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Bui 158
+sAMAccountName: nam.bui158
+userAccountControl: 512
+pwdLastSet: 133198056000000000
+
+dn: CN=Giang Vo 274,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Vo 274
+sAMAccountName: giang.vo274
+userAccountControl: 512
+pwdLastSet: 133572168000000000
+
+dn: CN=svc_hd,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=exampl
+ e
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_hd
+sAMAccountName: svc_hd
+userAccountControl: 66048
+pwdLastSet: 130410792000000000
+description: Tai khoan dich vu
+servicePrincipalName: HTTP/hd.corp.example
+memberOf: CN=Legacy-Helpdesk,OU=Legacy Groups,OU=Tier 2 Support,DC=corp,DC=e
+ xample
+
+dn: CN=Ngoc Le 304,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Le 304
+sAMAccountName: ngoc.le304
+userAccountControl: 514
+pwdLastSet: 132119784000000000
+
+dn: CN=Mai Le 159,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Le 159
+sAMAccountName: mai.le159
+userAccountControl: 514
+pwdLastSet: 133230888000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Hieu Tran 133,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Tran 133
+sAMAccountName: hieu.tran133
+userAccountControl: 66048
+pwdLastSet: 133920360000000000
+
+dn: CN=Long Nguyen 171,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Nguyen 171
+sAMAccountName: long.nguyen171
+userAccountControl: 512
+pwdLastSet: 133315560000000000
+
+dn: CN=Lan Hoang 245,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Hoang 245
+sAMAccountName: lan.hoang245
+userAccountControl: 512
+pwdLastSet: 132094728000000000
+
+dn: CN=Nam Do 185,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Do 185
+sAMAccountName: nam.do185
+userAccountControl: 66048
+pwdLastSet: 132767784000000000
+
+dn: CN=Ha Vo 349,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Vo 349
+sAMAccountName: ha.vo349
+userAccountControl: 514
+pwdLastSet: 132283080000000000
+
+dn: CN=Hieu Hoang 074,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Hoang 074
+sAMAccountName: hieu.hoang074
+userAccountControl: 514
+pwdLastSet: 133354440000000000
+
+dn: CN=Thao Pham 099,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Pham 099
+sAMAccountName: thao.pham099
+userAccountControl: 66048
+pwdLastSet: 132016104000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Hieu Hoang 182,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Hoang 182
+sAMAccountName: hieu.hoang182
+userAccountControl: 514
+pwdLastSet: 133447752000000000
+
+dn: CN=An Pham 045,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Pham 045
+sAMAccountName: an.pham045
+userAccountControl: 66048
+pwdLastSet: 132240744000000000
+
+dn: CN=Ngoc Dang 154,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Dang 154
+sAMAccountName: ngoc.dang154
+userAccountControl: 66048
+pwdLastSet: 133485768000000000
+
+dn: CN=Dung Tran 109,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Tran 109
+sAMAccountName: dung.tran109
+userAccountControl: 512
+pwdLastSet: 133109064000000000
+
+dn: CN=Nam Vo 054,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Vo 054
+sAMAccountName: nam.vo054
+userAccountControl: 514
+pwdLastSet: 131952168000000000
+
+dn: CN=Mai Vu 169,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Vu 169
+sAMAccountName: mai.vu169
+userAccountControl: 512
+pwdLastSet: 133900488000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Dung Bui 127,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Bui 127
+sAMAccountName: dung.bui127
+userAccountControl: 66048
+pwdLastSet: 133320744000000000
+
+dn: CN=Nam Hoang 256,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Hoang 256
+sAMAccountName: nam.hoang256
+userAccountControl: 512
+pwdLastSet: 134135496000000000
+
+dn: CN=Lan Tran 413,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Tran 413
+sAMAccountName: lan.tran413
+userAccountControl: 66048
+pwdLastSet: 133557480000000000
+
+dn: CN=Son Tran 089,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Tran 089
+sAMAccountName: son.tran089
+userAccountControl: 512
+pwdLastSet: 132279624000000000
+
+dn: CN=Giang Do 226,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Do 226
+sAMAccountName: giang.do226
+userAccountControl: 514
+pwdLastSet: 133376904000000000
+
+dn: CN=Lan Vu 285,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Vu 285
+sAMAccountName: lan.vu285
+userAccountControl: 512
+pwdLastSet: 133662024000000000
+
+dn: CN=Tuan Vu 330,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Vu 330
+sAMAccountName: tuan.vu330
+userAccountControl: 512
+pwdLastSet: 132610536000000000
+
+dn: CN=Dung Nguyen 172,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Nguyen 172
+sAMAccountName: dung.nguyen172
+userAccountControl: 66048
+pwdLastSet: 132706440000000000
+
+dn: CN=Minh Nguyen 383,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Nguyen 383
+sAMAccountName: minh.nguyen383
+userAccountControl: 512
+pwdLastSet: 134108712000000000
+
+dn: CN=Vy Pham 404,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Pham 404
+sAMAccountName: vy.pham404
+userAccountControl: 514
+pwdLastSet: 132920712000000000
+
+dn: CN=Hieu Vu 250,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Vu 250
+sAMAccountName: hieu.vu250
+userAccountControl: 512
+pwdLastSet: 132849000000000000
+
+dn: CN=Quan Dang 032,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Dang 032
+sAMAccountName: quan.dang032
+userAccountControl: 66048
+pwdLastSet: 133661160000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Son Do 243,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Do 243
+sAMAccountName: son.do243
+userAccountControl: 514
+pwdLastSet: 133902216000000000
+
+dn: CN=Trang Vu 105,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Vu 105
+sAMAccountName: trang.vu105
+userAccountControl: 512
+pwdLastSet: 133839144000000000
+
+dn: CN=Nam Do 073,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Do 073
+sAMAccountName: nam.do073
+userAccountControl: 514
+pwdLastSet: 134308296000000000
+
+dn: CN=An Hoang 125,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Hoang 125
+sAMAccountName: an.hoang125
+userAccountControl: 512
+pwdLastSet: 132127560000000000
+
+dn: CN=Long Vu 069,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Vu 069
+sAMAccountName: long.vu069
+userAccountControl: 66048
+pwdLastSet: 134122536000000000
+
+dn: CN=Chi Dang 011,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Dang 011
+sAMAccountName: chi.dang011
+userAccountControl: 512
+pwdLastSet: 133934184000000000
+
+dn: CN=Thao Vu 342,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Vu 342
+sAMAccountName: thao.vu342
+userAccountControl: 512
+pwdLastSet: 133889256000000000
+
+dn: CN=Ha Vu 227,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Vu 227
+sAMAccountName: ha.vu227
+userAccountControl: 512
+pwdLastSet: 133597224000000000
+
+dn: CN=Lan Hoang 331,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Hoang 331
+sAMAccountName: lan.hoang331
+userAccountControl: 512
+pwdLastSet: 133461576000000000
+
+dn: CN=Hieu Le 291,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Le 291
+sAMAccountName: hieu.le291
+userAccountControl: 66048
+pwdLastSet: 0
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Hieu Vo 136,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Vo 136
+sAMAccountName: hieu.vo136
+userAccountControl: 512
+pwdLastSet: 133120296000000000
+
+dn: CN=Giang Pham 270,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Pham 270
+sAMAccountName: giang.pham270
+userAccountControl: 512
+pwdLastSet: 133098696000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Ha Hoang 187,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Hoang 187
+sAMAccountName: ha.hoang187
+userAccountControl: 514
+pwdLastSet: 0
+
+dn: CN=Son Do 381,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Do 381
+sAMAccountName: son.do381
+userAccountControl: 512
+pwdLastSet: 132714216000000000
+
+dn: CN=Giang Bui 327,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Bui 327
+sAMAccountName: giang.bui327
+userAccountControl: 66048
+pwdLastSet: 134171784000000000
+
+dn: CN=Tuan Pham 345,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Pham 345
+sAMAccountName: tuan.pham345
+userAccountControl: 512
+pwdLastSet: 133909992000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=svc_scan,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=exam
+ ple
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_scan
+sAMAccountName: svc_scan
+userAccountControl: 66082
+pwdLastSet: 131178888000000000
+description: Tai khoan dich vu
+servicePrincipalName: HTTP/scan.corp.example
+memberOf: CN=Tier0 Admins,OU=Privileged Access Groups,OU=Tier 0 Administrati
+ on,DC=corp,DC=example
+
+dn: CN=Trang Do 401,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Do 401
+sAMAccountName: trang.do401
+userAccountControl: 512
+pwdLastSet: 133810632000000000
+
+dn: CN=Chi Hoang 052,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Hoang 052
+sAMAccountName: chi.hoang052
+userAccountControl: 512
+pwdLastSet: 0
+
+dn: CN=Trang Dang 344,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Dang 344
+sAMAccountName: trang.dang344
+userAccountControl: 512
+pwdLastSet: 134005032000000000
+
+dn: CN=Vy Bui 334,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Bui 334
+sAMAccountName: vy.bui334
+userAccountControl: 514
+pwdLastSet: 133489224000000000
+
+dn: CN=Long Vo 406,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Vo 406
+sAMAccountName: long.vo406
+userAccountControl: 512
+pwdLastSet: 132646824000000000
+
+dn: CN=Tuan Vu 265,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Vu 265
+sAMAccountName: tuan.vu265
+userAccountControl: 66048
+pwdLastSet: 132583752000000000
+
+dn: CN=Binh Vo 130,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Vo 130
+sAMAccountName: binh.vo130
+userAccountControl: 66048
+pwdLastSet: 133767432000000000
+
+dn: CN=Mai Vo 157,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Vo 157
+sAMAccountName: mai.vo157
+userAccountControl: 512
+pwdLastSet: 133555752000000000
+
+dn: CN=Giang Hoang 191,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Hoang 191
+sAMAccountName: giang.hoang191
+userAccountControl: 512
+pwdLastSet: 134276328000000000
+
+dn: CN=Giang Le 333,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Le 333
+sAMAccountName: giang.le333
+userAccountControl: 66048
+pwdLastSet: 133429608000000000
+
+dn: CN=Minh Vu 129,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Vu 129
+sAMAccountName: minh.vu129
+userAccountControl: 512
+pwdLastSet: 131959080000000000
+
+dn: CN=Son Do 141,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Do 141
+sAMAccountName: son.do141
+userAccountControl: 514
+pwdLastSet: 133289640000000000
+
+dn: CN=Dung Do 012,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Do 012
+sAMAccountName: dung.do012
+userAccountControl: 512
+pwdLastSet: 133874568000000000
+
+dn: CN=Son Bui 021,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Bui 021
+sAMAccountName: son.bui021
+userAccountControl: 512
+pwdLastSet: 133661160000000000
+
+dn: CN=Nam Nguyen 220,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Nguyen 220
+sAMAccountName: nam.nguyen220
+userAccountControl: 512
+pwdLastSet: 133365672000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Ngoc Vu 123,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Vu 123
+sAMAccountName: ngoc.vu123
+userAccountControl: 512
+pwdLastSet: 132765192000000000
+
+dn: CN=Binh Dang 217,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Dang 217
+sAMAccountName: binh.dang217
+userAccountControl: 514
+pwdLastSet: 133198056000000000
+
+dn: CN=Minh Pham 051,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Pham 051
+sAMAccountName: minh.pham051
+userAccountControl: 512
+pwdLastSet: 131953896000000000
+
+dn: CN=Lan Bui 353,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Bui 353
+sAMAccountName: lan.bui353
+userAccountControl: 512
+pwdLastSet: 132576840000000000
+
+dn: CN=Khanh Bui 279,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Bui 279
+sAMAccountName: khanh.bui279
+userAccountControl: 66048
+pwdLastSet: 132329736000000000
+
+dn: CN=Vy Bui 022,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Bui 022
+sAMAccountName: vy.bui022
+userAccountControl: 512
+pwdLastSet: 133249896000000000
+
+dn: CN=Ngoc Nguyen 047,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Nguyen 047
+sAMAccountName: ngoc.nguyen047
+userAccountControl: 512
+pwdLastSet: 133674120000000000
+
+dn: CN=Phuc Vo 247,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Vo 247
+sAMAccountName: phuc.vo247
+userAccountControl: 514
+pwdLastSet: 134253864000000000
+
+dn: CN=Tuan Nguyen 156,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Nguyen 156
+sAMAccountName: tuan.nguyen156
+userAccountControl: 512
+pwdLastSet: 133891848000000000
+
+dn: CN=Lan Dang 057,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Dang 057
+sAMAccountName: lan.dang057
+userAccountControl: 66048
+pwdLastSet: 132536232000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Ha Vu 166,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Vu 166
+sAMAccountName: ha.vu166
+userAccountControl: 66048
+pwdLastSet: 133346664000000000
+
+dn: CN=Chi Tran 292,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Tran 292
+sAMAccountName: chi.tran292
+userAccountControl: 512
+pwdLastSet: 132666696000000000
+
+dn: CN=Binh Tran 388,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Tran 388
+sAMAccountName: binh.tran388
+userAccountControl: 66048
+pwdLastSet: 133598952000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Dung Dang 271,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Dang 271
+sAMAccountName: dung.dang271
+userAccountControl: 512
+pwdLastSet: 133580808000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Khanh Pham 075,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Pham 075
+sAMAccountName: khanh.pham075
+userAccountControl: 512
+pwdLastSet: 133789896000000000
+
+dn: CN=Binh Le 184,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Le 184
+sAMAccountName: binh.le184
+userAccountControl: 512
+pwdLastSet: 132092136000000000
+
+dn: CN=Ngoc Dang 319,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Dang 319
+sAMAccountName: ngoc.dang319
+userAccountControl: 512
+pwdLastSet: 133170408000000000
+
+dn: CN=Long Nguyen 001,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Nguyen 001
+sAMAccountName: long.nguyen001
+userAccountControl: 514
+pwdLastSet: 132497352000000000
+memberOf: CN=Server-Maintenance-Operators,OU=Delegation Groups,OU=Tier 1 Adm
+ inistration,DC=corp,DC=example
+
+dn: CN=Chi Vo 117,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Vo 117
+sAMAccountName: chi.vo117
+userAccountControl: 66048
+pwdLastSet: 133152264000000000
+
+dn: CN=Lan Do 337,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Do 337
+sAMAccountName: lan.do337
+userAccountControl: 514
+pwdLastSet: 132941448000000000
+
+dn: CN=Thao Do 088,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Do 088
+sAMAccountName: thao.do088
+userAccountControl: 512
+pwdLastSet: 134046504000000000
+
+dn: CN=Nam Hoang 258,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Hoang 258
+sAMAccountName: nam.hoang258
+userAccountControl: 514
+pwdLastSet: 133332840000000000
+
+dn: CN=Nam Pham 153,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Pham 153
+sAMAccountName: nam.pham153
+userAccountControl: 512
+pwdLastSet: 133157448000000000
+
+dn: CN=Ha Le 371,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Le 371
+sAMAccountName: ha.le371
+userAccountControl: 512
+pwdLastSet: 133265448000000000
+
+dn: CN=Vy Le 034,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Le 034
+sAMAccountName: vy.le034
+userAccountControl: 512
+pwdLastSet: 133832232000000000
+
+dn: CN=Mai Pham 390,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Pham 390
+sAMAccountName: mai.pham390
+userAccountControl: 512
+pwdLastSet: 132532776000000000
+
+dn: CN=Thao Tran 152,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Tran 152
+sAMAccountName: thao.tran152
+userAccountControl: 66048
+pwdLastSet: 134153640000000000
+
+dn: CN=Dung Dang 003,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Dang 003
+sAMAccountName: dung.dang003
+userAccountControl: 512
+pwdLastSet: 131924520000000000
+
+dn: CN=Vy Pham 095,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Pham 095
+sAMAccountName: vy.pham095
+userAccountControl: 66048
+pwdLastSet: 132949224000000000
+
+dn: CN=Chi Pham 138,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Pham 138
+sAMAccountName: chi.pham138
+userAccountControl: 512
+pwdLastSet: 133897032000000000
+
+dn: CN=Long Bui 111,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Bui 111
+sAMAccountName: long.bui111
+userAccountControl: 512
+pwdLastSet: 134278920000000000
+
+dn: CN=Minh Hoang 110,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Hoang 110
+sAMAccountName: minh.hoang110
+userAccountControl: 512
+pwdLastSet: 132831720000000000
+
+dn: CN=Quan Vo 412,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Vo 412
+sAMAccountName: quan.vo412
+userAccountControl: 512
+pwdLastSet: 132219144000000000
+
+dn: CN=Mai Bui 016,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Bui 016
+sAMAccountName: mai.bui016
+userAccountControl: 512
+pwdLastSet: 133452936000000000
+
+dn: CN=An Nguyen 392,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Nguyen 392
+sAMAccountName: an.nguyen392
+userAccountControl: 66048
+pwdLastSet: 132270984000000000
+
+dn: CN=Hieu Hoang 194,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Hoang 194
+sAMAccountName: hieu.hoang194
+userAccountControl: 512
+pwdLastSet: 133871976000000000
+
+dn: CN=Binh Dang 368,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Dang 368
+sAMAccountName: binh.dang368
+userAccountControl: 512
+pwdLastSet: 132978600000000000
+
+dn: CN=Thao Do 080,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Do 080
+sAMAccountName: thao.do080
+userAccountControl: 512
+pwdLastSet: 132922440000000000
+
+dn: CN=Chi Nguyen 061,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Nguyen 061
+sAMAccountName: chi.nguyen061
+userAccountControl: 66048
+pwdLastSet: 133237800000000000
+
+dn: CN=Nam Vo 004,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Vo 004
+sAMAccountName: nam.vo004
+userAccountControl: 512
+pwdLastSet: 132181992000000000
+
+dn: CN=Dung Nguyen 324,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Nguyen 324
+sAMAccountName: dung.nguyen324
+userAccountControl: 514
+pwdLastSet: 133750152000000000
+
+dn: CN=Minh Tran 113,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Tran 113
+sAMAccountName: minh.tran113
+userAccountControl: 66048
+pwdLastSet: 133046856000000000
+
+dn: CN=Trang Nguyen 101,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Nguyen 101
+sAMAccountName: trang.nguyen101
+userAccountControl: 512
+pwdLastSet: 132108552000000000
+
+dn: CN=Minh Nguyen 007,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Nguyen 007
+sAMAccountName: minh.nguyen007
+userAccountControl: 512
+pwdLastSet: 134380008000000000
+
+dn: CN=Phuc Nguyen 356,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Nguyen 356
+sAMAccountName: phuc.nguyen356
+userAccountControl: 66048
+pwdLastSet: 134100072000000000
+
+dn: CN=Binh Pham 415,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Pham 415
+sAMAccountName: binh.pham415
+userAccountControl: 66048
+pwdLastSet: 134072424000000000
+
+dn: CN=Ngoc Dang 328,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Dang 328
+sAMAccountName: ngoc.dang328
+userAccountControl: 512
+pwdLastSet: 132803208000000000
+
+dn: CN=Binh Vu 015,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Vu 015
+sAMAccountName: binh.vu015
+userAccountControl: 512
+pwdLastSet: 133862472000000000
+
+dn: CN=Mai Le 145,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Le 145
+sAMAccountName: mai.le145
+userAccountControl: 512
+pwdLastSet: 132702984000000000
+
+dn: CN=Khanh Vo 085,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Vo 085
+sAMAccountName: khanh.vo085
+userAccountControl: 514
+pwdLastSet: 133598088000000000
+
+dn: CN=Dung Tran 335,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Tran 335
+sAMAccountName: dung.tran335
+userAccountControl: 512
+pwdLastSet: 132416136000000000
+
+dn: CN=Minh Bui 033,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Bui 033
+sAMAccountName: minh.bui033
+userAccountControl: 512
+pwdLastSet: 134033544000000000
+
+dn: CN=Minh Nguyen 350,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Nguyen 350
+sAMAccountName: minh.nguyen350
+userAccountControl: 512
+pwdLastSet: 133502184000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Chi Tran 211,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Tran 211
+sAMAccountName: chi.tran211
+userAccountControl: 66048
+pwdLastSet: 134164008000000000
+
+dn: CN=Quan Tran 402,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Tran 402
+sAMAccountName: quan.tran402
+userAccountControl: 512
+pwdLastSet: 134214120000000000
+
+dn: CN=Vy Le 375,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Le 375
+sAMAccountName: vy.le375
+userAccountControl: 512
+pwdLastSet: 133664616000000000
+
+dn: CN=Dung Hoang 189,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Hoang 189
+sAMAccountName: dung.hoang189
+userAccountControl: 66048
+pwdLastSet: 132132744000000000
+
+dn: CN=Hieu Tran 231,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Tran 231
+sAMAccountName: hieu.tran231
+userAccountControl: 512
+pwdLastSet: 132683976000000000
+
+dn: CN=Vy Nguyen 196,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Nguyen 196
+sAMAccountName: vy.nguyen196
+userAccountControl: 514
+pwdLastSet: 133789032000000000
+
+dn: CN=Dung Vu 260,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Vu 260
+sAMAccountName: dung.vu260
+userAccountControl: 66048
+pwdLastSet: 132612264000000000
+
+dn: CN=Quan Le 027,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Le 027
+sAMAccountName: quan.le027
+userAccountControl: 512
+pwdLastSet: 131951304000000000
+
+dn: CN=Chi Vu 062,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Vu 062
+sAMAccountName: chi.vu062
+userAccountControl: 512
+pwdLastSet: 133839144000000000
+
+dn: CN=Vy Nguyen 214,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Nguyen 214
+sAMAccountName: vy.nguyen214
+userAccountControl: 512
+pwdLastSet: 134070696000000000
+
+dn: CN=An Pham 106,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Pham 106
+sAMAccountName: an.pham106
+userAccountControl: 512
+pwdLastSet: 131940072000000000
+
+dn: CN=Son Hoang 025,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Hoang 025
+sAMAccountName: son.hoang025
+userAccountControl: 512
+pwdLastSet: 132277032000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Ha Dang 039,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Dang 039
+sAMAccountName: ha.dang039
+userAccountControl: 512
+pwdLastSet: 132686568000000000
+
+dn: CN=Thao Vo 410,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Vo 410
+sAMAccountName: thao.vo410
+userAccountControl: 512
+pwdLastSet: 132263208000000000
+
+dn: CN=Dung Bui 081,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Bui 081
+sAMAccountName: dung.bui081
+userAccountControl: 512
+pwdLastSet: 133252488000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Ngoc Dang 386,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Dang 386
+sAMAccountName: ngoc.dang386
+userAccountControl: 512
+pwdLastSet: 132946632000000000
+
+dn: CN=Minh Pham 266,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Pham 266
+sAMAccountName: minh.pham266
+userAccountControl: 514
+pwdLastSet: 134286696000000000
+
+dn: CN=Binh Vu 135,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Vu 135
+sAMAccountName: binh.vu135
+userAccountControl: 66048
+pwdLastSet: 133473672000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Lan Nguyen 340,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Nguyen 340
+sAMAccountName: lan.nguyen340
+userAccountControl: 512
+pwdLastSet: 132355656000000000
+
+dn: CN=An Do 079,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Do 079
+sAMAccountName: an.do079
+userAccountControl: 66048
+pwdLastSet: 132776424000000000
+
+dn: CN=Minh Dang 201,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Dang 201
+sAMAccountName: minh.dang201
+userAccountControl: 514
+pwdLastSet: 132594120000000000
+
+dn: CN=Chi Hoang 323,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Hoang 323
+sAMAccountName: chi.hoang323
+userAccountControl: 66048
+pwdLastSet: 133592904000000000
+
+dn: CN=An Hoang 112,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: An Hoang 112
+sAMAccountName: an.hoang112
+userAccountControl: 66048
+pwdLastSet: 133017480000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=svc_old_crm,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=e
+ xample
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_old_crm
+sAMAccountName: svc_old_crm
+userAccountControl: 66050
+pwdLastSet: 130645800000000000
+description: Tai khoan dich vu
+servicePrincipalName: HTTP/crm.corp.example
+memberOf: CN=Server-Maintenance-Operators,OU=Delegation Groups,OU=Tier 1 Adm
+ inistration,DC=corp,DC=example
+
+dn: CN=Chi Bui 036,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Bui 036
+sAMAccountName: chi.bui036
+userAccountControl: 66048
+pwdLastSet: 134201160000000000
+
+dn: CN=Chi Do 418,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Do 418
+sAMAccountName: chi.do418
+userAccountControl: 512
+pwdLastSet: 134392104000000000
+
+dn: CN=Son Le 268,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Le 268
+sAMAccountName: son.le268
+userAccountControl: 512
+pwdLastSet: 134361000000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Hieu Bui 407,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Bui 407
+sAMAccountName: hieu.bui407
+userAccountControl: 512
+pwdLastSet: 133701768000000000
+
+dn: CN=Long Le 370,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Le 370
+sAMAccountName: long.le370
+userAccountControl: 66048
+pwdLastSet: 132198408000000000
+
+dn: CN=Thao Le 230,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Le 230
+sAMAccountName: thao.le230
+userAccountControl: 66048
+pwdLastSet: 133293096000000000
+
+dn: CN=Hieu Pham 043,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Pham 043
+sAMAccountName: hieu.pham043
+userAccountControl: 514
+pwdLastSet: 133900488000000000
+
+dn: CN=Quan Vo 397,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Vo 397
+sAMAccountName: quan.vo397
+userAccountControl: 512
+pwdLastSet: 132837768000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Mai Le 170,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Le 170
+sAMAccountName: mai.le170
+userAccountControl: 512
+pwdLastSet: 131936616000000000
+
+dn: CN=Chi Bui 229,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Bui 229
+sAMAccountName: chi.bui229
+userAccountControl: 512
+pwdLastSet: 133513416000000000
+
+dn: CN=Dung Tran 223,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Tran 223
+sAMAccountName: dung.tran223
+userAccountControl: 66048
+pwdLastSet: 132112872000000000
+
+dn: CN=Lan Dang 209,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Dang 209
+sAMAccountName: lan.dang209
+userAccountControl: 66048
+pwdLastSet: 132561288000000000
+
+dn: CN=Lan Do 417,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Lan Do 417
+sAMAccountName: lan.do417
+userAccountControl: 512
+pwdLastSet: 133128072000000000
+
+dn: CN=Phuc Vo 031,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Phuc Vo 031
+sAMAccountName: phuc.vo031
+userAccountControl: 512
+pwdLastSet: 133768296000000000
+
+dn: CN=svc_repl,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=exam
+ ple
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_repl
+sAMAccountName: svc_repl
+userAccountControl: 4260352
+pwdLastSet: 132248520000000000
+description: Tai khoan dich vu
+servicePrincipalName: ldapsync/repl01.corp.example
+memberOf: CN=DB-Replication-Owners,OU=Application Groups,OU=Tier 1 Administr
+ ation,DC=corp,DC=example
+
+dn: CN=Ngoc Vo 239,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ngoc Vo 239
+sAMAccountName: ngoc.vo239
+userAccountControl: 512
+pwdLastSet: 132701256000000000
+
+dn: CN=Minh Tran 148,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Tran 148
+sAMAccountName: minh.tran148
+userAccountControl: 512
+pwdLastSet: 132289128000000000
+
+dn: CN=Quan Pham 167,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Pham 167
+sAMAccountName: quan.pham167
+userAccountControl: 512
+pwdLastSet: 133108200000000000
+
+dn: CN=Vy Do 363,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Do 363
+sAMAccountName: vy.do363
+userAccountControl: 512
+pwdLastSet: 132692616000000000
+
+dn: CN=Minh Pham 139,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Pham 139
+sAMAccountName: minh.pham139
+userAccountControl: 512
+pwdLastSet: 133703496000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Minh Hoang 206,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Hoang 206
+sAMAccountName: minh.hoang206
+userAccountControl: 514
+pwdLastSet: 133363944000000000
+
+dn: CN=Mai Dang 419,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Dang 419
+sAMAccountName: mai.dang419
+userAccountControl: 514
+pwdLastSet: 133580808000000000
+
+dn: CN=gmsa_sql,CN=Managed Service Accounts,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+objectClass: computer
+objectClass: msDS-GroupManagedServiceAccount
+cn: gmsa_sql
+sAMAccountName: gmsa_sql$
+userAccountControl: 4096
+pwdLastSet: 131908104000000000
+description: may chu / tai khoan may
+servicePrincipalName: MSSQLSvc/sql03.corp.example:1433
+memberOf: CN=Tier0 Admins,OU=Privileged Access Groups,OU=Tier 0 Administrati
+ on,DC=corp,DC=example
+
+dn: CN=Chi Pham 321,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Pham 321
+sAMAccountName: chi.pham321
+userAccountControl: 512
+pwdLastSet: 133034760000000000
+
+dn: CN=Long Do 246,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Do 246
+sAMAccountName: long.do246
+userAccountControl: 512
+pwdLastSet: 132526728000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Minh Do 400,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Do 400
+sAMAccountName: minh.do400
+userAccountControl: 512
+pwdLastSet: 132978600000000000
+
+dn: CN=Tuan Pham 234,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Pham 234
+sAMAccountName: tuan.pham234
+userAccountControl: 512
+pwdLastSet: 134226216000000000
+
+dn: CN=Son Vo 142,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Vo 142
+sAMAccountName: son.vo142
+userAccountControl: 512
+pwdLastSet: 133945416000000000
+
+dn: CN=Nam Le 143,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Le 143
+sAMAccountName: nam.le143
+userAccountControl: 66048
+pwdLastSet: 132831720000000000
+
+dn: CN=Khanh Tran 263,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Tran 263
+sAMAccountName: khanh.tran263
+userAccountControl: 512
+pwdLastSet: 133674984000000000
+
+dn: CN=Binh Pham 102,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Pham 102
+sAMAccountName: binh.pham102
+userAccountControl: 512
+pwdLastSet: 133571304000000000
+
+dn: CN=Trang Tran 379,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Tran 379
+sAMAccountName: trang.tran379
+userAccountControl: 512
+pwdLastSet: 132295176000000000
+memberOf: CN=Server-Maintenance-Operators,OU=Delegation Groups,OU=Tier 1 Adm
+ inistration,DC=corp,DC=example
+
+dn: CN=Tuan Pham 259,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Pham 259
+sAMAccountName: tuan.pham259
+userAccountControl: 514
+pwdLastSet: 132123240000000000
+
+dn: CN=Long Nguyen 149,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Long Nguyen 149
+sAMAccountName: long.nguyen149
+userAccountControl: 512
+pwdLastSet: 134022312000000000
+
+dn: CN=Khanh Bui 317,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Bui 317
+sAMAccountName: khanh.bui317
+userAccountControl: 512
+pwdLastSet: 132273576000000000
+
+dn: CN=Ha Vu 303,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Vu 303
+sAMAccountName: ha.vu303
+userAccountControl: 512
+pwdLastSet: 132494760000000000
+
+dn: CN=Hieu Pham 108,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Hieu Pham 108
+sAMAccountName: hieu.pham108
+userAccountControl: 512
+pwdLastSet: 132569064000000000
+
+dn: CN=Binh Tran 284,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Tran 284
+sAMAccountName: binh.tran284
+userAccountControl: 512
+pwdLastSet: 133358760000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Minh Vu 147,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Vu 147
+sAMAccountName: minh.vu147
+userAccountControl: 512
+pwdLastSet: 133140168000000000
+
+dn: CN=Tuan Tran 240,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Tran 240
+sAMAccountName: tuan.tran240
+userAccountControl: 66048
+pwdLastSet: 133080552000000000
+
+dn: CN=Nam Pham 091,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Pham 091
+sAMAccountName: nam.pham091
+userAccountControl: 66048
+pwdLastSet: 132067080000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Binh Le 387,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Le 387
+sAMAccountName: binh.le387
+userAccountControl: 514
+pwdLastSet: 133844328000000000
+
+dn: CN=Minh Bui 372,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Bui 372
+sAMAccountName: minh.bui372
+userAccountControl: 512
+pwdLastSet: 132204456000000000
+
+dn: CN=Nam Nguyen 162,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Nguyen 162
+sAMAccountName: nam.nguyen162
+userAccountControl: 514
+pwdLastSet: 131986728000000000
+
+dn: CN=Vy Bui 028,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Vy Bui 028
+sAMAccountName: vy.bui028
+userAccountControl: 512
+pwdLastSet: 134221032000000000
+
+dn: CN=Mai Hoang 326,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Hoang 326
+sAMAccountName: mai.hoang326
+userAccountControl: 66048
+pwdLastSet: 132762600000000000
+
+dn: CN=Thao Tran 092,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Tran 092
+sAMAccountName: thao.tran092
+userAccountControl: 66048
+pwdLastSet: 133122888000000000
+
+dn: CN=Quan Nguyen 192,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Nguyen 192
+sAMAccountName: quan.nguyen192
+userAccountControl: 514
+pwdLastSet: 133332840000000000
+
+dn: CN=Minh Vu 205,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Vu 205
+sAMAccountName: minh.vu205
+userAccountControl: 512
+pwdLastSet: 132933672000000000
+
+dn: CN=Thao Do 287,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Do 287
+sAMAccountName: thao.do287
+userAccountControl: 512
+pwdLastSet: 134065512000000000
+
+dn: CN=Khanh Vu 325,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Vu 325
+sAMAccountName: khanh.vu325
+userAccountControl: 512
+pwdLastSet: 133771752000000000
+
+dn: CN=Dung Hoang 058,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Dung Hoang 058
+sAMAccountName: dung.hoang058
+userAccountControl: 514
+pwdLastSet: 132504264000000000
+
+dn: CN=Khanh Do 357,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Do 357
+sAMAccountName: khanh.do357
+userAccountControl: 512
+pwdLastSet: 133857288000000000
+
+dn: CN=Thao Vu 262,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Thao Vu 262
+sAMAccountName: thao.vu262
+userAccountControl: 514
+pwdLastSet: 132705576000000000
+
+dn: CN=SRV-BKP01,OU=Tier 0 Servers,OU=Tier 0 Administration,DC=corp,DC=examp
+ le
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+objectClass: computer
+cn: SRV-BKP01
+sAMAccountName: SRV-BKP01$
+userAccountControl: 4096
+pwdLastSet: 131908104000000000
+description: may chu / tai khoan may
+servicePrincipalName: HOST/srv-bkp01.corp.example
+servicePrincipalName: TERMSRV/srv-bkp01
+memberOf: CN=Tier0 Admins,OU=Privileged Access Groups,OU=Tier 0 Administrati
+ on,DC=corp,DC=example
+
+dn: CN=krbtgt,CN=Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: krbtgt
+sAMAccountName: krbtgt
+userAccountControl: 514
+pwdLastSet: 129830184000000000
+description: Tai khoan dich vu
+adminCount: 1
+servicePrincipalName: kadmin/changepw
+
+dn: CN=Quan Tran 278,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Quan Tran 278
+sAMAccountName: quan.tran278
+userAccountControl: 512
+pwdLastSet: 133744104000000000
+
+dn: CN=Mai Do 218,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Mai Do 218
+sAMAccountName: mai.do218
+userAccountControl: 512
+pwdLastSet: 134370504000000000
+
+dn: CN=Son Hoang 030,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Son Hoang 030
+sAMAccountName: son.hoang030
+userAccountControl: 512
+pwdLastSet: 133090920000000000
+
+dn: CN=Ha Le 305,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Ha Le 305
+sAMAccountName: ha.le305
+userAccountControl: 514
+pwdLastSet: 132688296000000000
+memberOf: CN=Helpdesk-L2-Escalation,OU=Support Groups,OU=Tier 2 Support,DC=c
+ orp,DC=example
+
+dn: CN=Khanh Vo 072,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Vo 072
+sAMAccountName: khanh.vo072
+userAccountControl: 512
+pwdLastSet: 134399880000000000
+
+dn: CN=Minh Vo 200,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Vo 200
+sAMAccountName: minh.vo200
+userAccountControl: 512
+pwdLastSet: 132185448000000000
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+
+dn: CN=Chi Le 119,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Le 119
+sAMAccountName: chi.le119
+userAccountControl: 512
+pwdLastSet: 132188904000000000
+
+dn: CN=Tuan Do 195,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Do 195
+sAMAccountName: tuan.do195
+userAccountControl: 514
+pwdLastSet: 134291016000000000
+
+dn: CN=Khanh Vu 026,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Khanh Vu 026
+sAMAccountName: khanh.vu026
+userAccountControl: 512
+pwdLastSet: 133731144000000000
+
+dn: CN=Chi Vu 233,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Vu 233
+sAMAccountName: chi.vu233
+userAccountControl: 512
+pwdLastSet: 134307432000000000
+
+dn: CN=Chi Vu 177,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Chi Vu 177
+sAMAccountName: chi.vu177
+userAccountControl: 512
+pwdLastSet: 134069832000000000
+
+dn: CN=svc_monitor,OU=Service Accounts,OU=Tier 1 Administration,DC=corp,DC=e
+ xample
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_monitor
+sAMAccountName: svc_monitor
+userAccountControl: 512
+pwdLastSet: 132837390000000000
+description: Tai khoan dich vu
+servicePrincipalName: HTTP/mon01.corp.example
+memberOf: CN=Web-Content-Editors,OU=Application Groups,OU=Tier 2 Support,DC=
+ corp,DC=example
+memberOf: CN=Server-Maintenance-Operators,OU=Delegation Groups,OU=Tier 1 Adm
+ inistration,DC=corp,DC=example
+
+dn: CN=Trang Vu 005,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Trang Vu 005
+sAMAccountName: trang.vu005
+userAccountControl: 512
+pwdLastSet: 133807176000000000
+
+dn: CN=Tuan Do 087,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Tuan Do 087
+sAMAccountName: tuan.do087
+userAccountControl: 66048
+pwdLastSet: 132070536000000000
+
+dn: CN=Minh Do 140,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Minh Do 140
+sAMAccountName: minh.do140
+userAccountControl: 512
+pwdLastSet: 132118920000000000
+
+dn: CN=Giang Hoang 297,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Giang Hoang 297
+sAMAccountName: giang.hoang297
+userAccountControl: 512
+pwdLastSet: 132225192000000000
+
+dn: CN=svc_exchange_legacy,OU=Service Accounts,OU=Tier 1 Administration,DC=c
+ orp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: svc_exchange_legacy
+sAMAccountName: svc_exchange_legacy
+userAccountControl: 590336
+pwdLastSet: 131069160000000000
+description: Tai khoan dich vu
+servicePrincipalName: exchangeMDB/ex2013.corp.example
+memberOf: CN=Domain Admins,CN=Users,DC=corp,DC=example
+
+dn: CN=Nam Tran 309,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Nam Tran 309
+sAMAccountName: nam.tran309
+userAccountControl: 66048
+pwdLastSet: 132040296000000000
+
+dn: CN=Binh Nguyen 294,OU=Staff,OU=Corp Users,DC=corp,DC=example
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: user
+cn: Binh Nguyen 294
+sAMAccountName: binh.nguyen294
+userAccountControl: 66048
+pwdLastSet: 132343560000000000
+
+# search result
+search: 2
+result: 0 Success
+
+# numResponses: 446
+# numEntries: 445

@@ -1,0 +1,11 @@
+# Lớp an toàn cho CẢ HAI nhánh thử: model không được chạy lệnh trên máy người dùng.
+# Tắt pwsh, job nền và chạy code kiểu workflow/PTC. Còn lại: đọc/ghi file trong thư mục làm việc, skill, todo, subagent.
+- id: tool-pwsh
+  name: '@deepseek-ai/dsh-tool-pwsh'
+  disabled: true
+- id: tool-jobs
+  name: '@deepseek-ai/dsh-tool-jobs'
+  disabled: true
+- id: tool-workflow
+  name: '@deepseek-ai/dsh-tool-workflow'
+  disabled: true

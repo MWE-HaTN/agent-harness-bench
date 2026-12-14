@@ -1,0 +1,20 @@
+# Plugin dsh gốc agent-guard (harness/guard/agent-guard.mjs):
+#  - tools/pre-execute -> fs_guard.py: chặn công cụ file đọc/sửa nơi chứa khóa, sửa file luật; (outside) truy cập ngoài thư mục làm việc;
+#    run_python qua py_policy (chặn/hỏi); chặn web dựng sẵn của dsh; hỏi trước khi chạy shell.
+#  - agent/turn-stopping: "kiểm trước khi chốt" — lượt đã gọi >= 3 công cụ thì nhắc MỘT lần đối chiếu kết luận với bằng chứng.
+# Không dùng dsh-hooks-claude-code vì nó chạy hook qua pwsh (máy không có pwsh -> hook lặng lẽ không chạy).
+- insert:
+    - id: agent-guard
+      name: <KIT>/harness/guard/agent-guard.mjs
+      config:
+        python: <PYTHON>
+        script: <KIT>/harness/guard/fs_guard.py
+        outside: deny
+        shell: deny
+        nativeWeb: deny
+        dshDir: <DSH_DIR>
+        selfCheck: <SELF_CHECK>
+        selfCheckMinTools: 3
+        adaptiveCheck: <ADAPTIVE_CHECK>
+        evalId: '<EVAL_ID>'
+        log: <KIT>/harness/logs/guard-selfcheck.jsonl

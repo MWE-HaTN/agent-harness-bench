@@ -1,0 +1,107 @@
+// agent-guard: plugin dsh gốc, móc vào `tools/pre-execute`, gọi fs_guard.py để quyết định cho / hỏi / chặn mỗi lời gọi công cụ file.
+//
+// Vì sao không dùng @deepseek-ai/dsh-hooks-claude-code: cầu nối đó chạy lệnh hook qua ctx.shell, trên Windows là pwsh
+// (PowerShell 7). Máy không có pwsh thì hook không chạy được và dsh cho qua (fail-open) mà không báo. Plugin này gọi
+// python trực tiếp bằng child_process (không qua shell) và CHẶN khi không gọi được bộ lọc (fail-closed) với công cụ file.
+//
+// Gắn vào profile: - id: agent-guard
+//                    name: <đường dẫn tuyệt đối tới file này>
+//                    config: { python: <python.exe>, script: <fs_guard.py>, outside: allow|ask|deny, allow: "đường;dẫn" }
+import { spawnSync } from 'node:child_process'
+import { appendFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+
+export const name = 'agent-guard'
+export const inject = { workingDirectory: { required: false } }
+
+const FS = new Set(['read', 'write', 'edit', 'multi_edit', 'multiedit', 'glob', 'grep', 'list', 'ls', 'notebook_edit',
+  'notebookedit', 'str_replace_editor', 'view', 'create', 'delete', 'move', 'rename', 'apply_patch', 'patch',
+  // ngoài công cụ file: run_python (rào chắn code), web dựng sẵn của dsh (chuyển sang agent_tools), shell dựng sẵn (hỏi)
+  'run_python', 'web_fetch', 'web_search', 'pwsh', 'bash', 'shell', 'powershell', 'run_command', 'terminal', 'exec_command'])
+
+// "Kiểm trước khi chốt" (học từ hook Stop của Claude Code + harness-lab: thêm lượt tự kiểm 19 -> 20/20): khi agent sắp dừng một lượt
+// đã gọi >= minTools công cụ, chèn MỘT lần câu nhắc đối chiếu kết luận với bằng chứng rồi viết lại câu trả lời cuối đầy đủ.
+const SELF_CHECK = '⟦NHẮC TỪ HARNESS⟧ Trước khi chốt (việc nhiều bước), kiểm một lần: '
+  + '1) đối chiếu từng kết luận với bằng chứng đã có từ công cụ (file:dòng, output, phép tính); kết luận nào chưa có bằng chứng thì kiểm '
+  + 'bằng công cụ hoặc ghi rõ "chưa kiểm chứng"; 2) đọc lại yêu cầu của người dùng, đếm đủ mọi ý/mọi lỗi/mọi giá trị được hỏi; '
+  + '3) nếu đề yêu cầu dòng cuối theo khuôn (ví dụ ĐÁP ÁN:), kiểm đúng thứ tự và dấu phân cách. '
+  + 'Sau đó viết lại CÂU TRẢ LỜI CUỐI HOÀN CHỈNH (không chỉ phần sửa). Không lặp lại bước kiểm này.'
+
+async function makeUserMessage(dshDir) {
+  try {
+    const req = createRequire(`${dshDir.replace(/\\/g, '/')}/apps/cli/package.json`)
+    const mod = await import(pathToFileURL(req.resolve('@deepseek-ai/dsh-llm')).href)
+    if (typeof mod.createUserMessage === 'function') return (text) => mod.createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'agent-guard' } })
+  } catch { /* dùng dạng tối thiểu bên dưới */ }
+  return (text) => Object.freeze({ id: randomUUID(), role: 'user', content: [{ type: 'text', text }], source: { kind: 'agent-guard' } })
+}
+
+export function apply(ctx, config = {}) {
+  const python = config.python || 'python'
+  const script = config.script
+  const minTools = Number(config.selfCheckMinTools ?? 3)
+  const counts = new WeakMap()     // agent -> số lời gọi công cụ từ lần dừng trước
+  const complex = new WeakSet()
+  const checked = new WeakSet()    // agent đã được nhắc kiểm trong lượt này
+  let mk
+  if (config.selfCheck !== false && config.dshDir) {
+    const note = (o) => { try { if (config.log) appendFileSync(config.log, JSON.stringify({ t: new Date().toISOString(), eval_id: config.evalId, ...o }) + '\n') } catch {} }
+    ctx.on('agent/turn-stopping', async (ev) => {
+      const agent = ev?.agent
+      if (!agent) { note({ selfCheck: 'không có agent trong sự kiện' }); return }
+      if (checked.has(agent)) { checked.delete(agent); counts.delete(agent); complex.delete(agent); note({ selfCheck: 'đã kiểm xong, cho dừng' }); return }
+      const n = counts.get(agent) ?? 0
+      counts.delete(agent)
+      // Optional experiment: postpone the extra review for short, read-only lookups.
+      const limit = config.adaptiveCheck && !complex.has(agent) ? Math.max(6, minTools) : minTools
+      complex.delete(agent)
+      if (n < limit) { note({ triggered: false, n, limit, selfCheck: `bỏ qua (${n} công cụ < ${limit})` }); return }
+      try {
+        mk ??= await makeUserMessage(config.dshDir)
+        checked.add(agent)
+        agent.steer(mk(SELF_CHECK))
+        note({ triggered: true, n, limit, selfCheck: `nhắc kiểm (${n} công cụ)` })
+      } catch (e) { checked.delete(agent); note({ selfCheck: 'lỗi', error: String(e?.stack || e).slice(0, 400) }) }
+    })
+  }
+  ctx.on('tools/pre-execute', async (exec, next) => {
+    if (exec.agent) counts.set(exec.agent, (counts.get(exec.agent) ?? 0) + 1)
+    const base = String(exec.name || '').toLowerCase().split('__').pop()
+    if (exec.agent && !['read', 'glob', 'grep', 'list', 'ls'].includes(base)) complex.add(exec.agent)
+    if (!FS.has(base)) return next()
+    let cwd
+    try {
+      cwd = exec.agent && ctx.workingDirectory ? ctx.workingDirectory.get(exec.agent.session) : undefined
+    } catch { cwd = undefined }
+    const payload = JSON.stringify({
+      session_id: exec.agent?.session?.header?.id ?? '', hook_event_name: 'PreToolUse',
+      tool_name: exec.name, tool_input: exec.arguments ?? {}, cwd: cwd ?? process.cwd(),
+    })
+    const env = { ...process.env }
+    if (config.evalId) env.AGENT_EVAL_ID = config.evalId
+    if (config.outside) env.AGENT_GUARD_OUTSIDE = config.outside
+    if (config.allow) env.AGENT_GUARD_ALLOW = config.allow
+    if (config.shell) env.AGENT_GUARD_SHELL = config.shell
+    if (config.nativeWeb) env.AGENT_GUARD_NATIVE_WEB = config.nativeWeb
+    const r = spawnSync(python, ['-X', 'utf8', script], { input: payload, encoding: 'utf8', env, timeout: 15000, windowsHide: true })
+    if (exec.agent && (r.error || r.status !== 0 || r.stdout?.trim())) complex.add(exec.agent)
+    if (r.error || r.status === null) {
+      return { kind: 'deny', reason: `Chặn: không chạy được bộ lọc đường dẫn (${r.error?.message ?? 'hết giờ'}); không cho công cụ file chạy khi chưa kiểm được.` }
+    }
+    if (r.status === 2) return { kind: 'deny', reason: (r.stderr || 'Chặn bởi bộ lọc đường dẫn').trim() }
+    const out = (r.stdout || '').trim()
+    if (out) {
+      try {
+        const d = JSON.parse(out).hookSpecificOutput || {}
+        if (d.permissionDecision === 'deny') return { kind: 'deny', reason: d.permissionDecisionReason || 'Chặn bởi bộ lọc đường dẫn' }
+        if (d.permissionDecision === 'ask') return { kind: 'ask', reason: d.permissionDecisionReason }
+      } catch { /* stdout không phải JSON: coi như không có quyết định */ }
+    }
+    if (r.status !== 0) {
+      return { kind: 'deny', reason: `Chặn: bộ lọc đường dẫn lỗi (mã ${r.status}): ${(r.stderr || '').trim().slice(0, 300)}` }
+    }
+    return next()
+  })
+}
