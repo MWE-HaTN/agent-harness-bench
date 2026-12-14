@@ -21,11 +21,11 @@ PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
 CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
-                 "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy"}
+                 "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
-               "staged-ab": ["worker", "staged"]}
+               "staged-ab": ["worker", "staged"], "data-ab": ["bounded", "data"]}
 
 
 def rule_versions(*, working=False):
@@ -215,8 +215,9 @@ def repeat_reads(calls):
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
-             "listedReads": "direct" if arm in ("bounded", "compact", "plain", "index", "worker", "staged") else arm == "listed",
-             "readWorker": arm in ("worker", "staged"), "readFirst": arm == "staged",
+             "listedReads": ("data" if arm == "data" else "direct" if arm in (
+                 "bounded", "compact", "plain", "index", "worker", "staged") else arm == "listed"),
+             "readWorker": arm in ("worker", "staged", "data"), "readFirst": arm == "staged",
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
     def setup(ws):
         if rules is not None:
@@ -254,6 +255,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     return dict(case=case, arm=arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
                 read_guard=next((r["readGuard"] for r in audit if r.get("readGuard")), None),
                 read_first=any(r.get("readFirst") for r in audit), opened=any(r.get("opened") for r in audit),
+                data_only=any(r.get("dataOnly") for r in audit),
                 catalog_chars_saved=max((r.get("catalogSaved", 0) for r in audit), default=0) if route else None,
                 listed=any(r.get("listed") for r in audit), **times,
                 malformed=bool(ev.get("malformed")),
@@ -416,6 +418,25 @@ def comparison(folder):
             "common_usage_subset": summarize([r for r in rows if r["case"] not in incomplete])}
 
 
+def compare_efficiency(old, new):
+    """Only compare cost on pairs that passed the same quality and scope checks."""
+    if not old["passed"] or not new["passed"]:
+        return "not_both_passed"
+    if any(r.get("total_tokens") is None for r in (old, new)):
+        return "missing_usage"
+    def cost(row):
+        return (row["seconds"], row["total_tokens"], row["steps"], len(row["calls"]),
+                row["duplicates"], row["reviews"])
+    delta = [b - a for a, b in zip(cost(old), cost(new))]
+    if not any(delta):
+        return "equal"
+    if max(delta) <= 0:
+        return "better"
+    if min(delta) >= 0:
+        return "worse"
+    return "tradeoff"
+
+
 def paired_summary(rows):
     """Compare matching attempts. Keep timeouts for grading and time comparisons."""
     labels = {r["arm"] for r in rows}
@@ -439,8 +460,10 @@ def paired_summary(rows):
         raise ValueError("Identical instruction versions")
     wins = losses = faster = faster_when_both_pass = 0
     missing, common, passed = [], [], []
+    efficiency = dict(better=0, worse=0, equal=0, tradeoff=0, not_both_passed=0, missing_usage=0)
     for key, pair in indexed.items():
         old, new = pair[arms[0]], pair[arms[1]]
+        efficiency[compare_efficiency(old, new)] += 1
         wins += new["passed"] and not old["passed"]
         losses += old["passed"] and not new["passed"]
         faster += new["seconds"] < old["seconds"]
@@ -451,7 +474,7 @@ def paired_summary(rows):
             missing.append(key)
         else:
             common.extend([old, new])
-    return dict(all_attempts=summarize(rows), pairs=len(indexed), gains=wins, losses=losses,
+    return dict(all_attempts=summarize(rows), pairs=len(indexed), gains=wins, losses=losses, efficiency=efficiency,
                 both_passed=summarize(passed), both_passed_pairs=len(passed) // 2,
                 candidate_faster_when_both_pass=faster_when_both_pass,
                 candidate_faster=faster, missing_usage=missing, matched_usage=summarize(common))

@@ -243,6 +243,25 @@ test('Worker preserves ask and fails closed for malformed or incomplete replies'
   }
 })
 
+test('Data-only trial limits explicit lists without dropping search or requested Python', async () => {
+  const {agent,claim,hooks,masks,pre} = rig({dailyFocus:'legacy',listedReads:'data'})
+  const user=request('Offline. Chỉ đọc README.md và amounts.csv.')
+  claim(user)
+  assert.deepEqual(masks,[['read']])
+  assert.deepEqual((await pre([user])).messages,[user])
+  const calc = 'mcp__agent_tools__run_python'
+  const denied = await hooks['tools/pre-execute']({agent,name:calc,arguments:{code:'print(1)'}},async()=>true)
+  assert.equal(denied.kind,'deny')
+  claim(request('Offline. Chỉ đọc README.md và amounts.csv. Lọc các dòng.'))
+  assert.deepEqual(masks,[['read','grep']])
+  claim(request('Offline. Chỉ đọc README.md và amounts.csv. Tính bằng Python.'))
+  assert.deepEqual(masks,[['read',calc]])
+  claim(request('Offline. Chỉ đọc *.csv.'))
+  assert.deepEqual(masks,[['read','glob','grep',calc]])
+  hooks['session/event'](agent.session,{type:'turn/end'})
+  assert.deepEqual(masks,[])
+})
+
 test('Calculation becomes available only after a successful read in the active listed turn', async () => {
   const {agent,claim,hooks,masks} = rig({dailyFocus:'legacy',listedReads:'direct',readFirst:true})
   const user=request('Offline. Chỉ đọc README.md và amounts.csv.')

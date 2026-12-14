@@ -205,6 +205,18 @@ class DailyBenchTests(unittest.TestCase):
             path.write_text("".join(json.dumps(r)+"\n" for r in rows))
             self.assertEqual(runner.events_summary(path), (None,None,2,1))
 
+    def test_efficiency_requires_success_usage_and_no_increase_in_any_cost(self):
+        a = dict(seconds=2, total_tokens=85, steps=2, calls=["read"], passed=True, duplicates=0, reviews=0)
+        self.assertEqual(runner.compare_efficiency(a, a), "equal")
+        for key, value in (("seconds",3), ("total_tokens",86), ("steps",3), ("calls",["read","grep"]),
+                           ("duplicates",1), ("reviews",1)):
+            b = {**a,key:value}
+            self.assertEqual(runner.compare_efficiency(a, b), "worse")
+            self.assertEqual(runner.compare_efficiency(b, a), "better")
+        self.assertEqual(runner.compare_efficiency(a,dict(a,seconds=1,steps=3)), "tradeoff")
+        self.assertEqual(runner.compare_efficiency(a,dict(a,seconds=1,passed=False)), "not_both_passed")
+        self.assertEqual(runner.compare_efficiency(a,dict(a,seconds=1,total_tokens=None)), "missing_usage")
+
     def test_paired_costs_exclude_both_members_when_one_usage_is_missing(self):
         old = dict(arm="previous", rules_sha256="a", case="task", round=1, calls=[], passed=False,
                    scope_ok=True, steps=2, seconds=180, total_tokens=None, duplicates=0, unrelated_skills=0,
@@ -220,6 +232,8 @@ class DailyBenchTests(unittest.TestCase):
         mixed = runner.paired_summary(rows + [dict(r, round=3, passed=True, seconds=t, status=0)
                                              for r, t in zip(rows[:2], (4, 3))])
         self.assertEqual(mixed["both_passed_pairs"], 1)
+        self.assertEqual(mixed["efficiency"]["missing_usage"], 1)
+        self.assertEqual(mixed["efficiency"]["not_both_passed"], 2)
         self.assertEqual(mixed["candidate_faster_when_both_pass"], 1)
         self.assertIsNone(mixed["both_passed"]["previous"]["tokens"])
         self.assertEqual(report["matched_usage"]["candidate"]["tokens"], 38)

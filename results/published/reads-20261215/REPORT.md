@@ -30,3 +30,20 @@ Chênh lệch thời gian toàn phiên chủ yếu do hành vi model. Một lư�
 Nhánh `worker` dùng một tiến trình Python cho các lần đọc gần nhau trong cùng lượt. Mỗi yêu cầu có mã riêng qua stdin/stdout. Kiểm tra lại đường dẫn và quyền cho mỗi lần gọi. Đóng khi kết thúc lượt, đổi lượt hoặc sau một giây rảnh. Không mở cổng hay lưu quyết định cho lần sau. Nếu nhận kết quả thiếu, sai mã hoặc lỗi giao thức, bộ lọc từ chối các yêu cầu đang đợi. Các lệnh sửa tệp, shell, Python tính toán và truy cập mạng không dùng tiến trình này.
 
 [Ba cặp thử](worker-pairs.jsonl) cho thấy hạn chế lớn hơn ở khâu chọn công cụ. Guard 6 đạt 3/3 trong 36,71 giây, nhánh worker đạt 1/3 trong 204,40 giây. Riêng bài signals, model gọi Python 21 lần mà chưa đọc gì, bốn thao tác bị chặn, hết hạn 180,03 giây và thiếu token. Bộ lọc đọc tệp chưa được gọi ở lượt đó. Replication không qua bộ chấm. Giữ nguyên cả hai lượt trượt. Trong hai phiên worker có đọc tệp, kiểm tra 10 lần bằng 2 tiến trình trong 121 ms.
+
+## Mở công cụ tính sau khi đọc
+
+Với danh sách tệp đơn giản do người dùng chỉ định rõ trong lượt chỉ đọc ngoại tuyến, nhánh `staged` ẩn và chặn Python cho tới khi có kết quả đọc hoặc tìm kiếm thành công trong cùng lượt. Yêu cầu bị từ chối, bị hủy, báo lỗi, hoặc kết quả từ lượt trước không được mở quyền. Sau lần đọc đầu, Python vẫn chịu chính sách cũ. Thử nghiệm không thêm hướng dẫn vào câu hỏi.
+
+[Đối chứng xen kẽ](staged-pairs.jsonl) có ba bài tổng hợp năm tệp và hai bài mới dùng số đo thật từ [thử nghiệm danh sách skill](../catalog-20261215/REPORT.md). Model nhận bảng số liệu với mã công việc ẩn danh. Một bài cần so thời gian trên các cặp cùng đạt. Bài kia cần tính số token giảm khi số bước không tăng. Các bảng đầu vào không chứa lời giải.
+
+| Cấu hình | Đạt | Giây | Token | Bước | Gọi công cụ | Thao tác bị chặn |
+|---|---:|---:|---:|---:|---:|---:|
+| Worker | 5/5 | 60,97 | 44.257 | 12 | 23 | 0 |
+| Staged | 4/5 | 62,67 | 53.272 | 15 | 26 | 1 |
+
+Cả hai nhánh đều đọc đủ 21 tệp qua 5 tiến trình và không gọi Python trước lần đọc đầu. Staged mở công cụ ở 5/5 phiên. Trong bài retention, Qwen đã đọc năm tệp rồi mới gọi Python hai lần, một lần bị chặn. Kết quả đúng nhưng không đạt tiêu chí thao tác. Cách này ngăn được gọi Python quá sớm trong nhóm áp dụng, vẫn có thể gọi thừa sau khi đọc xong.
+
+**Cách tính hiệu quả từng cặp.** Chỉ so chi phí khi hai lượt cùng đạt và đủ token. Một bên tốt hơn nếu có ít nhất một chỉ số giảm và không chỉ số nào tăng. Xét thời gian, tổng token, bước sinh, số lần gọi công cụ, số lần lặp cùng tham số và số lần tự kiểm do guard yêu cầu. Tách riêng các cặp phải đánh đổi, bằng nhau, thiếu số liệu và có ít nhất một lượt trượt. Trên bốn cặp cùng đạt, staged tốt hơn hai cặp và kém hơn hai cặp. Tổng thời gian giảm 51,18 → 49,99 giây nhưng token tăng 37.503 → 38.578 và số bước tăng 10 → 11. Không đủ bằng chứng để chọn cách này chỉ dựa vào tổng thời gian.
+
+Các bước sinh ghi theo sự kiện của dsh. Một bước có thể gọi nhiều công cụ. Có khối suy luận không cho biết chính xác số token suy luận. Token tổng bao gồm phần ngữ cảnh được đọc lại từ cache nếu dsh ghi nhận. Số lần gọi trùng tham số cũng có thể gồm lần kiểm tra lại sau khi sửa hợp lệ.

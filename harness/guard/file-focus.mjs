@@ -148,10 +148,13 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (!tools?.restrict || !tools.getAll) return
     const direct = (mode === 'direct' || mode === 'inline') && namedInputs(message)
     const files = listedReads && scope === 'read' ? readList(message) : undefined
-    const skipSearch = files && listedReads === 'direct' &&
+    const dataOnly = !!files && listedReads === 'data' &&
+      !/\b(?:python|run_python|script|code)\b/iu.test(message.content[0].text)
+    const skipSearch = files && (listedReads === 'direct' || listedReads === 'data') &&
       !/\b(?:grep|search|pattern|regex|match|filter|find)\b|tìm|lọc|khớp|biểu thức chính quy/iu.test(message.content[0].text)
     const allow = tools.getAll(agent).map(t => t.name).filter(name => scope
       ? scopedTools[scope].includes(name) && !(files && name === 'glob') && !(skipSearch && name === 'grep')
+        && !(dataOnly && name === 'mcp__agent_tools__run_python')
       : fileTools.has(name) && !(direct && (name === 'glob' || name === 'grep')))
     if (!scope && (!allow.includes('read') || !allow.includes('write'))) return
     const dispose = tools.restrict({allow})
@@ -159,7 +162,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     // can execute, without changing the tool catalog of the measured policy.
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
-    const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, catalogSaved:0}
+    const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, dataOnly, catalogSaved:0}
     const compute = 'mcp__agent_tools__run_python'
     if (readFirst && files && allow.includes('read') && allow.includes(compute)) {
       state.readFirst = true

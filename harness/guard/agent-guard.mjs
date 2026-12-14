@@ -45,7 +45,7 @@ export function apply(ctx, config = {}) {
   const focused = config.fileFocus === true
     ? installFileFocus(ctx, config.fileMode ?? 'inline',
       ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus,
-      config.listedReads === 'direct' ? 'direct' : config.listedReads === true,
+      ['direct', 'data'].includes(config.listedReads) ? config.listedReads : config.listedReads === true,
       config.compactCatalog, config.readFirst === true) : undefined
   const python = config.python || 'python'
   const script = config.script
@@ -81,7 +81,7 @@ export function apply(ctx, config = {}) {
       if (state?.scope && state.turn === ev.turn && !targeted) {
         note({triggered:false, n, limit, focused:true, scope:state.scope, listed:!!state.files,
           catalogSaved:state.catalogSaved, readGuard:state.readGuard,
-          readFirst:state.readFirst, opened:state.readFirst && !state.hold, error:state.error})
+          dataOnly:state.dataOnly || undefined, readFirst:state.readFirst, opened:state.readFirst && !state.hold, error:state.error})
         return
       }
       if (targeted ? issue === 'valid' : n < limit) {

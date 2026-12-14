@@ -13,7 +13,8 @@ export function apply(ctx, config = {}) {
         revision: 8, fileFocus: options.fileFocus === true, dailyFocus: options.dailyFocus,
         readWorker: options.readWorker === true, readFirst: options.readFirst === true,
         compactCatalog: options.compactCatalog === 'static' ? 'static' : options.compactCatalog === true,
-        listedReads: options.listedReads === 'direct' ? 'direct' : options.listedReads === true}) + '\n')
+        listedReads: ['direct','data'].includes(options.listedReads)
+          ? options.listedReads : options.listedReads === true}) + '\n')
     } catch { /* A logging failure must never unload the guard. */ }
   }
 }
