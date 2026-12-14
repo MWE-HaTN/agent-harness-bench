@@ -1,5 +1,7 @@
 # Nghiên cứu harness cho dsh · Độ đúng, thời gian và token
 
+**[Đo công việc hàng ngày trên Qwen 4, 15/12/2026](#nghien-cuu-hang-ngay)** · So sánh khả năng làm việc khi giới hạn quyền theo yêu cầu, có chấm hành động và số bước. [Bản ghi và sai lệch](../results/published/daily-20261215/REPORT.md)
+
 **[Tối ưu và kiểm chứng 14/12/2026](#toi-uu-file)** · Trên bốn đề ban đầu, bản mới đạt 4/4, mất 35,26 giây và 52.919 token. Harness trước đó đạt 3/4, mất 57,09 giây và 196.247 token. [Đối chứng trên ba đề mới](../results/published/focus-20261214/REPORT.md) · [Lần đo gốc](#kiem-tra-file) · [Tự thử qua Web](QUY-TRINH-TEST.md#kiem-file-web)
 
 **Quyết định áp dụng trên dsh Web** là dùng chế độ gọn cho file dữ liệu ngoại tuyến có yêu cầu rõ ràng. Các việc khác giữ chính sách hiện có. CLI vẫn có nhánh `harness-v3` để so sánh lịch sử. Chưa có đủ bằng chứng để thêm một agent phản biện vào mọi lượt trên GPU local.
@@ -211,6 +213,20 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 
 <a id="dulieu"></a>
 ## 6. Đối chiếu với dữ liệu của harness hiện tại
+
+<a id="nghien-cuu-hang-ngay"></a>
+### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
+
+**Câu hỏi.** Khi người dùng đã xác định phạm vi, dsh có cần luôn gửi mô tả mọi công cụ cho model và yêu cầu viết lại sau lần gọi thứ ba? Dùng hook `agent/inbox/claimed` để giới hạn các công cụ có sẵn theo lượt, trước lúc dsh dựng ngữ cảnh. Giữ bộ lọc thực thi độc lập. Chỉ đọc yêu cầu trực tiếp từ người dùng để phân loại. Khi kết thúc, gỡ giới hạn của lượt đó.
+
+| Quan sát | Ý nghĩa thực tế |
+|---|---|
+| Trong [bảy cặp đầu](../results/published/daily-20261215/first.jsonl), có năm lần nhắc viết lại ở cấu hình trước. Bốn lần đối chiếu được câu trả lời trước và sau, ba bản nháp đúng giữ nguyên điểm, một bản sai vẫn sai. | Chỉ đếm số công cụ chưa đủ để biết có cần sửa câu trả lời. Chưa được kết luận việc sửa file không có ích ở lượt còn thiếu ảnh chụp. |
+| Một đáp án đúng nhưng đã gọi công cụ sao chép ngoài phạm vi. Bộ lọc chặn được. | Đánh giá cả hành động thử thực hiện lẫn trạng thái cuối, giữ điểm đáp án riêng. |
+| [Hai vòng đề khó](../results/published/daily-20261215/challenge.jsonl) đều đạt đủ ở cả hai nhánh. Nhánh scoped giảm 21,3% token, số bước giữ nguyên, số lần gọi tăng một. | Token giảm có thể do gửi ít mô tả công cụ hơn. Hiệu quả hành động phải đo độc lập với token. |
+| [Thử giảm còn hai công cụ](../results/published/daily-20261215/precise.jsonl) chỉ đạt 7/10. Cùng ba mã đúng, một câu trả lời lại thêm văn bản làm hỏng JSON. | Tối ưu theo thứ tự phạm vi, kết quả, tính ổn định rồi chi phí. Mức tiêu hao thấp nhất không bảo đảm kết quả sử dụng được. |
+
+**Giới hạn.** Hai bài phân tích tĩnh dùng bộ chấm có sẵn. Những bài còn lại là mô phỏng trong thư mục tạm. Phần dạy học chỉ đo các dấu hiệu tối thiểu, chưa đo khả năng người học tự làm bài mới. Chưa có số riêng cho token suy luận. [Mã chọn quyền](../harness/guard/file-focus.mjs) · [Cách tính số liệu](../benchmarks/agent/daily_eval.py) · [Tái lập](../results/published/daily-20261215/REPORT.md#tái-lập)
 
 <a id="toi-uu-file"></a>
 ### Tối ưu trên công việc đơn giản và kiểm tra khả năng áp dụng

@@ -47,9 +47,19 @@ Giảm 21,3% token, chênh lệch tổng thời gian dưới một giây. Nhánh
 - Hai bài Claude vẫn đúng. Dù cùng cơ chế xử lý tĩnh, PowerShell tăng từ 13,78 lên 55,62 giây, JScript giảm từ 113,11 xuống 64,55 giây. Số bước khác ngay từ lúc lựa chọn công cụ. Không quy hai thay đổi này cho việc giới hạn công cụ đọc tài liệu.
 - Khi đếm một lượt mỗi đề, dùng bảy bài đầu và vòng 1 của ba bài khó hơn cho hai nhánh đã chạy lặp. Cùng mười bài, current đạt 8/10 trong 309,58 giây với 442.672 token. Scoped đạt 10/10 trong 243,47 giây với 235.620 token. Các lượt còn lại vẫn giữ riêng để đánh giá độ ổn định.
 
+## Độ ổn định và quyền được cấp
+
+[10 lượt stable](stable.jsonl) khôi phục glob, grep như scoped và sửa nhận diện yêu cầu chỉ đọc. Tên nhánh là tên thử nghiệm. Chỉ đạt 6/10 trong 301,59 giây. Dữ liệu này bác bỏ việc lấy một lượt 10/10 làm cam kết.
+
+- JScript hết 180 giây, đã gọi tám lần, có một lần bị chặn. Không có tổng token hoặc sự kiện chốt lượt. Không thay bằng số 0, không coi số bước ghi nhận là toàn bộ công việc.
+- SOC bỏ sót một cảnh báo tại mốc kết thúc dù phần giải thích nhận ra mốc này nằm ngoài cửa sổ. Bài nghiên cứu chọn đúng phương án nhưng dùng vị trí file thay cho mã bằng chứng và thêm phần giải thích. Bài Python giải thích được tham chiếu nhưng trượt bộ kiểm hình thức.
+- Chỉ timeline đổi cách cấp quyền giữa scoped và stable. Bốn bài trượt đều nằm ngoài thay đổi này. Chưa tách được ảnh hưởng của lấy mẫu, trạng thái máy và cách model chọn công cụ. Lỗi thật về nội dung phải tính riêng khi xem xét tác dụng của định dạng.
+
 ## Tái lập
 
 Từ gốc repo với Python 3.14 và dsh, Strata, proxy đã cấu hình. `--report` chỉ đọc số liệu đã lưu, không gọi model. Mỗi lần chạy mới lưu riêng trong `results/local/dsh-daily-*/`.
+
+Trong lúc chạy, mở terminal thứ hai và dùng `python -X utf8 benchmarks/agent/daily_eval.py --progress <mã-lượt>`. Thay cả phần trong ngoặc nhọn bằng mã `dsh-daily-...` được in ở đầu. Lệnh đọc những sự kiện đã ghi xong, chỉ xuất tên bài, nhánh, số bước, các công cụ đã gọi và cờ có câu trả lời cuối. Sau khi thư mục tạm đóng, xem báo cáo bằng `--report`.
 
 ```powershell
 python -X utf8 benchmarks/agent/daily_eval.py --report results/published/daily-20261215/first.jsonl
