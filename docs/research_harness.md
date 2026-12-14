@@ -1,17 +1,15 @@
-# Nghiên cứu ba dự án harness và hướng cải tiến dsh
+# Nghiên cứu harness cho dsh · Độ đúng, thời gian và token
 
-**Ngày 14/12/2026 · Phạm vi ứng dụng là `agent-harness-bench` trên máy local.**
+**Cập nhật 14/12/2026. Quyết định đề xuất là giữ `harness-v3` làm mặc định.** Đầu tư trước vào kiểm tra đầu ra và dành thời gian cho câu trả lời cuối. Chưa có đủ bằng chứng để thêm một agent phản biện vào mọi lượt trên GPU local.
 
-**Khuyến nghị giữ dsh làm agent và Strata làm máy chủ API có khóa.** Việc đáng làm trước tiên là kiểm tra định dạng câu trả lời bằng mã, ghi nhận đầy đủ chi phí và thử từng thay đổi trên cùng đầu vào. Chỉ dành nhiều lượt suy luận cho những nhóm lỗi mà các biện pháp rẻ hơn chưa xử lý được.
-
-| Câu hỏi | Dự án nên đọc trước | Điều nên áp dụng |
+| Phát hiện tác động đến quyết định | Bước nên thử | Cách biết việc đó có ích |
 |---|---|---|
-| Thành phần nào thực sự giúp giải đúng? | [Walkinglabs](#walkinglabs) | Tắt lần lượt từng thành phần tùy chọn, giữ cùng bộ chấm và cùng ngân sách. |
-| Làm sao nhớ kinh nghiệm mà vẫn truy được nguồn? | [LearnHarness](#learnharness) | Lưu bài học kèm bằng chứng, phạm vi áp dụng và trường hợp phản ví dụ. |
-| Có thể dùng model để cải tiến harness không? | [Harness²](#harness2) | Cho model đề xuất thay đổi, thử ở môi trường riêng, so hành vi và kiểm định trước khi triển khai. |
-| Nhanh hơn có đồng nghĩa tiết kiệm hơn? | [Số liệu dsh](#dulieu) | Sáu cặp cùng đúng giảm 20,2% tổng token nhưng tăng 0,9% đầu vào chưa cache. Tính cả chín cặp thì bản thử còn tốn nhiều token hơn. |
+| Trong 22 lượt, 5 câu cuối sai cấu trúc và 1 lượt hết giờ. | [Kiểm tra trước khi gửi](#kiemtra), cho sửa tối đa một lần khi có lỗi cụ thể. | Đếm số bài cứu được, số bài đúng bị làm hỏng và chi phí của cả hai lần. |
+| Trong 9 lượt thử ngưỡng mới, chỉ 2 lượt thực sự bỏ nhắc. | [Tách tác động của ngưỡng](#nguong) khỏi dao động giữa các lần sinh. | So sánh những nhánh rẽ từ cùng trạng thái trước khi tự kiểm. |
+| Bản thử giảm 20,2% token trên 6 cặp cùng đúng, nhưng đầu vào chưa cache tăng 0,9%. | [Thử thu gọn kết quả công cụ cũ](#morong) trước khi gọi thêm model tóm tắt. | Đo token chưa cache, lượt phải đọc lại, thời gian và nguồn bị bỏ sót. |
+| Harness² cần 4 lượt thực thi cùng 3 phiên biên tập ngay ở mức nhỏ nhất. | [Tìm cách sửa skill ngoài phiên người dùng](#harness2), giữ bản gốc để so. | So với dùng cùng ngân sách để giải lại, tính cả chi phí tìm phương án. |
 
-[So sánh chi tiết](#sosanh) · [Kế hoạch thử nghiệm](#kehoach) · [Phiên bản và nguồn](#nguon)
+**Đọc theo nhu cầu** · [Dữ liệu dsh](#dulieu) · [Thí nghiệm tiếp theo](#kehoach) · [So sánh 19 tiêu chí](#sosanh) · [Walkinglabs](#walkinglabs) · [LearnHarness](#learnharness) · [Harness²](#harness2) · [Khảo sát mở rộng](#morong) · [Nguồn](#nguon)
 
 <a id="nguon"></a>
 ## 1. Nguồn và phương pháp
@@ -25,12 +23,15 @@
 | [google-research/harness2](https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191) | [686881751](https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191) | [Apache-2.0](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/LICENSE) | Bài báo, hướng dẫn, mã chọn phương án và kiểm thử |
 | [MWE-HaTN/agent-harness-bench](../README.md) | 385f9fa9b (kho cũ) | [MIT](../LICENSE) | Luật, guard, proxy, bộ chấm và số đếm đã xuất |
 
-Sau khi tạo lại kho GitHub, các liên kết nội bộ trỏ tới vị trí mới của tệp. Mã commit trong báo cáo là mốc lịch sử của kho cũ.
+Các số liệu thí điểm có từ kho cũ ở mốc `385f9fa9b`. Các liên kết nội bộ trỏ tới [cấu trúc hiện tại](https://github.com/MWE-HaTN/agent-harness-bench/tree/d66e2cf268be86faed8d37babdd96f0338d3dc7f), sau khi tách `results/local/` và `results/published/`.
 
-Đây là đối chiếu thiết kế và phân tích lại dữ liệu đã có. Chưa chạy ba dự án bên ngoài trên máy local. Các con số của Google do tác giả công bố. Số liệu dsh lấy từ các lượt đã lưu trong repo. Không có phép đo nào ở đây cho phép xếp hạng bốn hệ thống theo tốc độ hoặc độ đúng tuyệt đối.
+Ba agent lần lượt nghiên cứu ba repo, mỗi agent phụ trách một repo. Agent thứ tư khảo sát các công trình khác. Phần tổng hợp đối chiếu lại các kết quả chính với mã và bảng gốc. Chưa chạy ba dự án ngoài trên máy local. Các số liệu bên ngoài là kết quả tác giả công bố. Hai phép kiểm tra trực tiếp ở mục 6.5 dùng dữ liệu cũ và đầu ra giả, không gọi model. Các đề xuất ở mục 8 chưa triển khai.
 
 <a id="sosanh"></a>
 ## 2. Bảng so sánh chi tiết
+
+<details open>
+<summary>Bảng kiến trúc và vận hành</summary>
 
 ### 2.1. Mục tiêu và cách vận hành
 
@@ -49,6 +50,11 @@ Sau khi tạo lại kho GitHub, các liên kết nội bộ trỏ tới vị tr�
 
 Căn cứ cho các cột lần lượt là [Giáo trình và tám bài thực hành][W1], [P05 · tách vai trò][W2], [Vòng đời một lượt][L2], [Quyền theo vai trò][L3], [Kết nối mô hình cục bộ][L11], [Hai cấp cải tiến][G1], [Tám thành phần][G2], [Yêu cầu cài đặt][G11], [Kết nối Codex][G12], [Kiến trúc dsh và kết nối Strata][D1], [Quy tắc guard][D15] và [Cấu hình dsh][D19]. Chi phí tích hợp là nhận định kỹ thuật dựa trên số thành phần phải thay đổi, chưa đo bằng giờ công.
 
+</details>
+
+<details>
+<summary>Bảng đo lường và kiểm soát chất lượng</summary>
+
 ### 2.2. Đo lường và kiểm soát chất lượng
 
 | Tiêu chí | Walkinglabs | LearnHarness | Google Harness² | Harness hiện tại của dsh |
@@ -64,6 +70,8 @@ Căn cứ cho các cột lần lượt là [Giáo trình và tám bài thực h�
 | Bằng chứng còn thiếu | Mức tăng điểm cho dsh | Mức tăng độ đúng cho agent giải bài | Hiệu quả trên Qwen local với dsh và ngân sách nhỏ | Đề mù độc lập và số lần lặp đủ để tách biến động |
 
 Nguồn đối chiếu gồm [P06 · loại lần lượt từng thành phần][W3], [Script đo ứng dụng][W5], [Ngữ cảnh và chi phí][L8], [Nén hội thoại][L9], [Giới hạn sửa lỗi hiển thị][L12], [Sổ chi phí][G4], [Kiểm tra trước khi tiếp tục][G8], [Tách chạy, chấm và báo cáo][G13], [Tự kiểm trước khi dừng][D4], [Kế hoạch và mã băm][D7], [Chấm mã và nguồn][D8], [Cách tính token][D9] và [Quy tắc báo cáo và xuất dữ liệu][D17].
+
+</details>
 
 <a id="walkinglabs"></a>
 ## 3. Walkinglabs · Thiết kế phép thử để biết thay đổi nào có ích
@@ -87,6 +95,22 @@ Khóa học gồm 14 bài lý thuyết và 8 bài thực hành xoay quanh ứng 
 - Công cụ audit tìm tệp và từ khóa bằng biểu thức chính quy, một số mẫu dựa vào tiếng Anh. Repo tiếng Việt có thể bị báo thiếu dù hướng dẫn đã có. Kết quả audit chỉ cho biết những mục cần rà lại. [Bộ kiểm tra cấu trúc][W8]
 - Tài liệu P07 dẫn đến thư mục mẫu. Ở commit khảo sát, thư mục `projects/` chỉ có P01–P06 và `shared`. Có thể đọc P07–P08 trong giáo trình, cần tự dựng phần thực thi tương ứng. [Liên kết mẫu P07][W10] [Cây thư mục projects][W9]
 
+### Đọc kỹ bằng chứng của P05 và P06
+
+[P05 so sánh cùng tính năng lưu lịch sử hội thoại][W11]. Điểm dưới đây thuộc hồ sơ bài mẫu. Mỗi dòng thay đổi nhiều điều kiện cùng lúc.
+
+| Cấu hình | Điểm trong bài mẫu | Điều cũng thay đổi |
+|---|---:|---|
+| Một agent tự làm và tự kiểm | 1,6/5 | [Tự đánh giá trên phiên bản một vai trò][W12] |
+| Tách người làm và người đánh giá | 3,3/5 | Có phản hồi và cơ hội sửa bản đầu |
+| Thêm người lập kế hoạch | 4,9/5 | [Có hợp đồng nghiệm thu và ba vòng chỉnh sửa][W13] |
+
+Chênh lệch 3,3 điểm giữa hai đầu có thể đến từ tiêu chí rõ hơn, nhiều cơ hội sửa hơn, người chấm khác hoặc tổ hợp các yếu tố đó. Các tệp mẫu không cho biết hiệu quả khi cố định tổng token, thời gian và người chấm. Với dsh, bộ chấm cuối phải độc lập với vai trò được thêm vào. [Thử nghiệm 2 × 2](#bonnhanh) bên dưới tách hai tác động này.
+
+**Thử kiểm tra chính người chấm.** [Rubric P06][W14] ghi 5/5. Trong [script truy vấn][W15], điều kiện đạt là đã xử lý đủ năm truy vấn. [Dịch vụ hỏi đáp mẫu][W16] mô phỏng độ trễ và đặt độ tin cậy dựa vào việc có trích dẫn. Nếu giữ số lượng truy vấn và thay đoạn trích bằng đoạn không liên quan, hai tín hiệu này có thể vẫn đẹp. Vì thế dsh cần ba phép kiểm riêng cho việc có nguồn, nguồn đúng vị trí và nội dung thực sự hỗ trợ kết luận.
+
+Ở [mã đồ thị L14][W17], phần gọi model cần người đọc tự điền, kiểm thử mẫu tìm chuỗi `def test` và bộ định tuyến tìm từ `approved`. Với cách đó, lời nhận xét `not approved` vẫn chứa từ khóa chấp thuận. Đây là ví dụ dạy cấu trúc vòng lặp. Khi áp dụng, bộ điều phối nên nhận đúng một trạng thái đã định nghĩa, xử lý riêng trường hợp không đọc được kết quả và tự giữ bộ đếm giới hạn số lần sửa.
+
 **Áp dụng.** Dùng chung `trial.py` và bộ chấm của repo. Mỗi thí nghiệm chỉ đổi một chức năng tùy chọn. Giữ nguyên quyền truy cập, chính sách thực thi và điều kiện chấm trong cả hai nhánh. Dừng ở quy trình đơn giản nếu chưa có bằng chứng cho thấy thêm agent cải thiện kết quả.
 
 <a id="learnharness"></a>
@@ -107,6 +131,18 @@ LearnHarness dùng phản hồi của người học để điều chỉnh lộ 
 **Điểm chưa được.** Mô hình gia sư có thể hỏi tiếp người học, còn một lượt benchmark phải tự kết thúc. Việc tách vai trò, trích xuất và hợp nhất tri thức có chi phí. Cơ chế nén dùng ước lượng kích thước và có thể cần thêm lần sinh tóm tắt. Tài liệu ghi rõ phép thử tổng hợp chưa đo được đầu vào thực tế tại nhà cung cấp. [Nén hội thoại][L9] [Mã nén ngữ cảnh][L10]
 
 Cấu hình endpoint tùy chỉnh có hỗ trợ máy chủ local. Muốn xác nhận dùng được với Strata vẫn phải thử truyền key, luồng phản hồi, gọi công cụ và số đếm sử dụng. Không cần đưa giao diện gia sư vào quy trình dsh để thử các ý tưởng trên. [Kết nối mô hình cục bộ][L11]
+
+### Điều gì xảy ra khi công cụ hoặc model trả sai?
+
+| Điểm kiểm tra trong LearnHarness | Hành vi quan sát trong mã hoặc kiểm thử | Điều dsh nên học và giới hạn |
+|---|---|---|
+| [Nộp dữ liệu có cấu trúc][L13] | Chuẩn hóa một số giá trị bị bao thành chuỗi, kiểm schema rồi gọi hàm kiểm tra riêng của tác vụ. Lỗi trả về cho model. Giới hạn số lượt là tùy chọn. | Tách lỗi phân tích cú pháp khỏi lỗi nghiệp vụ. Đặt trần sửa cụ thể để tránh hết giờ. |
+| [Nguồn của mệnh đề][L14] | [Kiểm thử bằng model giả][L15] lần lượt đưa ID trống, ID sai tác giả, ID bịa và ID hợp lệ. Bản ghi được chấp nhận phải thuộc đúng tập nguồn. | Một ID có thật vẫn có thể thuộc lượt khác. Dùng danh sách tệp công khai của lượt hiện tại. Cần bước chấm độc lập để biết kết luận đúng. |
+| [Khôi phục sau lỗi][L16] | [Kiểm thử retry][L17] tách lịch sử lưu trên đĩa khỏi phần được gửi lại cho model. Phần đuôi lỗi có thể bị bỏ khỏi đầu vào kế tiếp. | Lưu nguyên lượt đầu cho báo cáo, chuyển sang lượt sửa chỉ các dữ kiện cần dùng. Tránh lặp lại hành động đã hoàn thành. |
+| [Nén ngữ cảnh][L18] | [Kiểm thử nhiều vòng][L19] kiểm tra việc giữ lịch sử và mốc tóm tắt. Bản tóm tắt rỗng hoặc bị cắt vì giới hạn đầu ra không thay mốc cũ. | Một lần nén hỏng vẫn có thể đã dùng token. Đối chiếu yêu cầu ở proxy, kể cả khi không ghi được mốc mới. |
+| [Hủy công cụ][L20] | Mặc định 30 giây mỗi lần gọi, truyền tín hiệu hủy và chờ thêm 250 mili giây để công cụ hợp tác trả phần đã làm. | Dùng phần thời gian còn lại của lượt để đặt hạn. Phải đo xem tiến trình con đã dừng thật chưa. Không mặc định 30 giây phù hợp với dsh. |
+
+Ví dụ một nguồn `A01` có thể tồn tại ở cả hai bài. Nếu chỉ lưu chuỗi này thì bộ nhớ không phân biệt được hai nguồn. Khi thử truy xuất kinh nghiệm, lưu mã lượt, mã băm tệp, tên tệp và ID dòng cùng nhau. Nếu tài liệu thay đổi, yêu cầu kiểm tra lại kết luận cũ. Trong phép đo mù, mọi bài dùng cùng bản skill đã khóa và không được đọc bản ghi từ bài trước.
 
 **Áp dụng.** Bắt đầu bằng một bản ghi nhỏ cho mỗi đề xuất, gồm loại lỗi, dấu hiệu quan sát, mã lượt, thay đổi dự kiến, phạm vi áp dụng, phản ví dụ và trạng thái duyệt. Ví dụ với lỗi ghi sai nhãn, bài học chung là kiểm tra nhãn theo tập giá trị mà đề công khai cho phép. Không lưu đáp án hoặc ánh xạ sửa riêng cho từng đề. Chỉ bổ sung đồ thị khi dữ liệu đủ lớn để việc tìm quan hệ giữa các lỗi mang lại lợi ích đo được.
 
@@ -133,6 +169,27 @@ Các hàng sau lấy từ [Bài báo của Xu và cộng sự][P1], so cấu hì
 | LAB, tỷ lệ tiêu chí đạt | GLM-5 / OpenCode | 59,6% → 71,4% | +11,8 điểm phần trăm | 13,6 → 15,8 | [Bảng 2, tr. 9][P3] |
 
 Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay đổi từ 4,5 xuống 1,4 điểm. LAB chấm từng tiêu chí nên 71,4% không có nghĩa 71,4% bài đạt toàn bộ yêu cầu. Số bước của phương án được báo cáo cũng không đại diện cho tổng token của cả quá trình tìm phương án. [Bảng 2, tr. 9][P3] [Hình về chi phí, tr. 10][P4]
+
+### Thành phần nào đóng góp vào kết quả?
+
+[Bảng 3, tr. 10][P4] dùng Gemini 3.5 Flash với OpenCode, `k = 1`. Các dòng bên dưới là điểm còn lại sau khi bỏ từng cơ chế.
+
+| Điều kiện | WorkBuddy-Bench | JobBench | Diễn giải cho dsh |
+|---|---:|---:|---|
+| Đầy đủ | 77,5 | 36,0 | Mốc so sánh trong thí nghiệm này |
+| Không đọc hoặc ghi thư viện | 74,4 | 34,2 | Kiểm tra giá trị của kinh nghiệm từ các bài trước |
+| Hai người biên tập chung thay hai vai trò chuyên biệt | 74,6 | 32,3 | Cùng số ứng viên và ngân sách thăm dò. Đáng thử hai góc nhìn khác nhau. |
+| Chọn một ứng viên, bỏ tổng hợp | 75,9 | 34,1 | Cũng bỏ bớt công việc. Muốn quyết định cần so chi phí thực tế. |
+
+**Hai phép loại thành phần trả lời hai câu hỏi khác nhau.** Ở [Bảng 6, tr. 23][P6], nhóm tác giả lấy harness đã cải tiến với `k = 5` rồi mới gỡ từng nhóm. Điểm WorkBuddy trung bình từ 80,8 xuống 75,5 khi bỏ skill, 77,1 khi bỏ script và 79,3 khi bỏ nhóm prompt. Điều này cho thấy phiên bản đã tối ưu phụ thuộc vào những gì được giữ lại. Nếu tối ưu lại từ đầu khi thiếu skill, model có thể chuyển một phần công việc sang script. Không cộng các mức giảm hoặc dùng chúng để xếp hạng mọi loại skill.
+
+**Ít lần gọi công cụ có thể là mục tiêu sai.** [Bảng 7, tr. 25][P7] ghi trên JobBench, số lần gọi trung bình tăng 27,4 → 32,8 trong khi tỷ lệ lỗi giảm 14,4% → 9,1%. Trên LAB, hai cặp số tương ứng là 20,8 → 25,2 và 2,0% → 1,6%. Với dsh, cần phân biệt một lần đọc thêm đã bổ sung bằng chứng với một lần đọc lại không thu được gì mới.
+
+### Ba điều cần xác minh trước khi tái lập
+
+1. **Số lượt và chi phí.** Trong [mã ghi lượt][G15], các lần thực thi được ghi bằng nhãn còn phiên biên tập truyền cả chi phí. [Ledger][G4] mặc định giá thực thi là 0 nếu nơi gọi không truyền giá. Do đó không dùng riêng trường USD của ledger để kết luận tổng chi phí. Đây là nhận xét về mã phát hành. [Phân tích chi phí của bài báo][P4] tính cả thực thi và cải tiến.
+2. **Chất lượng của bài học.** [Hướng dẫn phản tư][G16] cho phép bỏ qua nếu không đủ bằng chứng. [Bước lưu][G17] có thể kiểm trường bắt buộc và dấu vết thông tin chấm điểm. Quan hệ nhân quả vẫn cần thí nghiệm đối chứng. Với `route-0`, chỉ có thể ghi đã hết giờ trước khi tới hook. Ghi rằng hook gây lỗi sẽ đưa một giả thuyết chưa kiểm chứng vào các phiên sau.
+3. **Thứ tự và tập đề.** [Bài báo, tr. 20][P8] dùng 100 bài LAB để kiểm tra, báo trung bình ba luồng độc lập khởi đầu với thư viện trống. [Hướng dẫn chạy][G19] nêu luồng LAB đầy đủ có 1.143 bài. Cần lưu cụ thể ID đề, phiên bản dữ liệu và thứ tự. [Bộ lập lịch][G18] giới hạn kinh nghiệm theo miền và các bài đã đi qua. Đánh giá mù khóa bộ nhớ ngay từ đầu, còn thí nghiệm học theo thời gian chỉ được đọc quá khứ.
 
 ### Điểm được và giới hạn khi chuyển sang dsh
 
@@ -197,8 +254,92 @@ Công thức áp dụng cho bộ đếm proxy hiện tại là `Σ cached_tokens
 
 Ở [hai bài mô phỏng][D13], bản chuẩn đạt 1/2, bản thử đạt 2/2. Riêng bài cấu hình, cả hai cùng đúng, bản thử nhanh hơn 18,1% nhưng tổng token tăng 12,7%. Cả bốn lượt đều tự kiểm. Hai bài này minh họa rằng tốc độ và token có thể đi ngược chiều, chưa cho thấy lợi ích của việc bỏ nhắc.
 
+<a id="nguong"></a>
+### 6.4. Nhánh thử đã thực sự thay đổi hành vi ở đâu?
+
+Ghép `id` trong [18 bản ghi][D11] với [thứ tự chạy][D24]. Trong sáu cặp cùng đúng, chỉ hai lượt nhánh thử có quyết định với số lần gọi từ 3 đến 5 và ngưỡng 6. Cộng thời gian và token riêng cho hai nhóm, lấy chuẩn trừ thử. Số dương là phần giảm.
+
+| Sáu cặp cùng đúng | Số cặp | Giây giảm | Token giảm |
+|---|---:|---:|---:|
+| Bỏ nhắc do đổi ngưỡng, `release-0` và `noise-0` | 2 | 22,8 | 50.908 |
+| Cả hai bên vẫn được nhắc | 4 | 28,4 | 29.927 |
+| Tổng | 6 | 51,2 | 80.835 |
+
+**Hơn nửa số giây giảm nằm ở những cặp vẫn tự kiểm ở cả hai bên.** Hai lượt bỏ nhắc cũng đều chạy trước nhánh chuẩn. Phân nhóm theo hành vi sau khi chạy dễ chọn đúng các ca vốn đã ngắn. Con số 25,1% chưa phải mức tiết kiệm do thay ngưỡng.
+
+Phép thử sát hơn là lưu lịch sử ngay trước hook trên các ca đủ điều kiện. Từ cùng đầu ra nháp và cùng kết quả công cụ, một nhánh dừng, một nhánh nhận lời nhắc. Báo riêng chi phí phần chạy tiếp, số lần sửa đúng và số lần làm hỏng. Nếu dsh không phục hồi chính xác trạng thái, ghi rõ đây là phát lại hội thoại. Vẫn cần chạy lại từ đầu trên tập khác để biết tác động đến cả phiên.
+
+**Hết giờ là lỗi khác.** Lệnh [trial][D20] mặc định có 180 giây. Khi bật proxy bằng [lệnh chuẩn][D22], [mốc theo thời gian của proxy][D21] là 900 giây và ngưỡng nhắc theo số lần gọi là 15. [Logic kiểm tra][D5] chạy khi có yêu cầu mới, nên cũng không thể ngắt ngay một yêu cầu đang sinh. Trong nhật ký cục bộ, `route-0` nhánh thử có 12 lần gọi công cụ, 4 lần cuối là `run_python`, rồi không có sự kiện trả lời cuối. Với cấu hình mặc định, cả hai ngưỡng trên đều đến quá muộn. Chưa biết bốn lần gọi có thừa hay không. Muốn phân biệt cần thêm thời gian từng bước, trạng thái tiến trình và kết quả mới thu được.
+
+<a id="kiemtra"></a>
+### 6.5. Hai phép kiểm tra trực tiếp trên dsh
+
+**Phát lại 22 đầu ra đã lưu.** Tôi chỉ lấy sự kiện trả lời cuối từ nhật ký cục bộ và áp quy tắc cú pháp theo đề công khai. Với CSV, kiểm tra mã duy nhất và ba tham chiếu A/B/C, hoặc nhãn báo thiếu kèm mã và tệp, hoặc nhãn rỗng. Với hai bài mô phỏng, kiểm tra một tham chiếu trên mỗi mã. Sau đó mới đối chiếu cờ đúng trong [CSV][D11] và [mô phỏng][D23]. Không dùng đáp án kín để tạo phản hồi.
+
+| Quan sát | Số lượt | Kết luận cho lần thử tiếp |
+|---|---:|---|
+| Có câu cuối, qua kiểm tra cấu trúc, được chấm đúng | 16 | Chưa thấy báo động giả trong mẫu này |
+| Có câu cuối, trượt cấu trúc, được chấm sai | 5 | Bốn lượt nhãn sai, một lượt chỉ trả mã dòng. Có thể gửi phản hồi cụ thể. |
+| Không có câu cuối | 1 | Bộ kiểm tra sau khi sinh không cứu được lượt này |
+
+Quy tắc được viết sau khi đã thấy lỗi. **Năm lượt có thể phát hiện không có nghĩa sẽ sửa được năm lượt.** Hai bộ có đặc điểm khác nhau nên chỉ gộp ở đây để đếm loại lỗi. Nhật ký đầy đủ không công bố. Có thể xác nhận số lượng bằng `status`, `format_ok` và `correct` trong các tệp đã xuất. Phần kiểm tra lại văn bản cần nhật ký cục bộ.
+
+**Thử bộ chấm bằng dữ liệu giả.** Gọi [hàm score][D25] với một đáp án do người kiểm thử tự đặt, mã `M111` có ba nguồn `A01`, `B01`, `C01`. Mỗi dòng thêm tiền tố `ĐÁP ÁN:`. Kết quả thực tế như sau.
+
+| Phần sau tiền tố | format_ok | answer_exact | F1 mã | Đủ nguồn đúng | Đạt cuối |
+|---|---|---|---:|---:|---|
+| `M111@A01+B01+C01` | Có | Có | 1 | 1 | Có |
+| `M111` | Có | Có | 1 | 0 | Không |
+| `M111@` | Có | Có | 1 | 0 | Không |
+| `M111@A01+A01+C01` | Không | Không | 1 | 0 | Không |
+| `M111@A01+B01+C02` | Có | Có | 1 | 0 | Không |
+| `M111@B01+A01+C01` | Có | Có | 1 | 1 | Có |
+| Lặp nguyên cặp mã và nguồn đúng hai lần | Không | Không | 1 | 1 | Không |
+| Thêm `M222@A02+B02+C02` sau đáp án đúng | Có | Không | 0,67 | 1 | Không |
+
+Bộ chấm cuối loại đúng các trường hợp thiếu nguồn. Tuy nhiên `format_ok` đang kiểm một phần cú pháp, còn `answer_exact` cho biết tập mã khớp kèm điều kiện hợp lệ nội bộ. Cột bằng chứng chia cho số mã kỳ vọng, nên vẫn bằng 1 nếu có mã thừa nhưng mọi mã kỳ vọng đều được dẫn đúng. Khi thử phiên bản mới, báo riêng **cú pháp đầy đủ**, **nguồn tồn tại trong lượt**, **nguồn hỗ trợ kết luận** và **đúng toàn bộ**. Chỉ hai tầng đầu được dùng để phản hồi trước khi chốt.
+
+<details>
+<summary>Cách tái lập phép thử giả bằng Python từ thư mục gốc</summary>
+
+```python
+import sys
+sys.path.insert(0, "benchmarks/agent")
+from cases import score
+
+target = {"M111": {"A01", "B01", "C01"}}
+ok = "M111@A01+B01+C01"
+for line in [ok, "M111", "M111@", "M111@A01+A01+C01", "M111@A01+B01+C02",
+             "M111@B01+A01+C01", ok + "; " + ok, ok + "; M222@A02+B02+C02"]:
+    passed, q = score("ĐÁP ÁN: " + line, target)
+    print(line, q["format_ok"], q["answer_exact"], q["f1"], q["evidence"], passed)
+```
+
+</details>
+
+<a id="morong"></a>
+## 7. Khảo sát mở rộng · Kết quả nào có thể chuyển sang dsh?
+
+Bảng này nhóm các nghiên cứu theo quyết định cần đưa ra. Mỗi con số chỉ so sánh các điều kiện trong cùng nguồn. Mô hình, phần cứng, cách chấm và ngân sách của các nhóm khác nhau.
+
+| Nguồn và điều kiện | Kết quả hoặc cơ chế đã kiểm tra | Thử trên dsh và điều cần đề phòng |
+|---|---|---|
+| [SWE-agent, Bảng 3][S1] · GPT-4 Turbo, SWE-bench Lite | Cửa sổ đọc 30 dòng, 100 dòng và toàn tệp lần lượt đạt 14,3%, 18,0%, 12,7%. Tìm kiếm có danh sách tóm lược đạt 18,0%, xem tuần tự 12,0%, bỏ tìm kiếm 15,7%. | Trả danh sách vị trí và đoạn liên quan rồi cho đọc rộng hơn. Đo số nguồn bị bỏ sót và lượt đọc lại. 100 dòng chỉ là một mức đã thử. |
+| [JetBrains, The Complexity Trap][S2] · SWE-agent, SWE-bench Verified | Với Qwen3-Coder 480B, giữ lịch sử đầy đủ đạt 53,4% với 1,29 USD/bài. Ẩn kết quả công cụ cũ đạt 54,8% với 0,61 USD. Tóm tắt bằng model đạt 53,8% với 0,64 USD. | Thử ẩn đoạn dài có thể đọc lại trước, giữ mã nguồn và tham chiếu. Đo cả chi phí phát sinh khi phải mở lại. Giá API trong bài không quy đổi trực tiếp thành điện GPU. |
+| [Aider Architect/Editor, Full results][S4] · bài sửa mã, định dạng diff | GPT-4o dùng đơn lẻ đạt 71,4%, cùng model đảm nhiệm hai bước đạt 75,2%. Với Claude 3.5 Sonnet, hai số là 77,4% và 80,5%. | Tách tìm kết luận và trình bày. Với lỗi định dạng, so biên tập bằng model với chương trình xác định. Bảng Aider chưa cố định tổng chi phí hai cách. |
+| [LangChain Deep Agents][S5] · GPT-5.2-Codex, Terminal-Bench 2.0 | Mức suy luận cố định cao nhất đạt 53,9%, mức cao đạt 63,6%. Cấu hình chia mức theo giai đoạn đạt 66,5%. Có nhắc thời gian còn lại và phát hiện sửa đi sửa lại một tệp. | Truyền thời gian còn lại cho dsh. Đừng gán toàn bộ mức tăng từ 52,8% lên 66,5% cho một thay đổi vì nhóm tác giả sửa nhiều cơ chế. |
+| [Anthropic, thiết kế cho tác vụ dài][S8] · chuyển sang Opus 4.6 | Tác giả bỏ việc chia phiên thành các đợt nhỏ và chuyển đánh giá từng đợt thành đánh giá cuối. Lợi ích của người kiểm tra phụ thuộc độ khó so với khả năng model. | Chạy lại phép thử loại thành phần sau mỗi lần đổi model. Một quy trình từng giúp phiên bản cũ có thể chỉ còn làm tốn thêm lượt. |
+| [Anthropic, nhiễu hạ tầng][S6] · Terminal-Bench 2.0 | Khi tăng tài nguyên từ giới hạn chặt đến không đặt trần, lỗi hạ tầng giảm từ 5,8% xuống 0,5%, chênh lệch điểm đạt 6 điểm phần trăm. | Khóa cấu hình engine, ghi tải nền, cache và nguyên nhân dừng. CPU/RAM trên cụm máy khác GPU local, không suy rộng mức tăng 6 điểm. |
+| [Anthropic, thiết kế đánh giá agent][S7] | Tách năng lực mới, hồi quy và độ ổn định. Một câu đúng trong nhiều lần thử và đúng tất cả các lần là hai tiêu chí khác nhau. | Đo riêng lần đầu, có ít nhất một lần đúng, đúng tất cả và đúng ở câu mà bộ chọn thực sự gửi. |
+
+### Hai phản ví dụ quyết định cách tối ưu
+
+**Ẩn lịch sử không bảo đảm tăng độ đúng.** Trong cùng [bảng JetBrains][S2], Qwen3-32B khi không bật chế độ suy luận giảm từ 17,0% xuống 15,0% dù chi phí giảm từ 1,12 xuống 0,55 USD. Với Qwen3-Coder 480B, [khoảng tin cậy 95%][S3] cho chênh lệch độ đúng là từ −1,6 đến +4,4 điểm phần trăm. Dữ liệu đó còn tương thích với cả giảm lẫn tăng. Model trên máy là Qwen4-35B-A3B Orca nên phải đo lại.
+
+**Đưa nhiều dữ liệu hơn hoặc ít hơn đều có thể gây hại.** SWE-agent cho thấy cửa sổ quá hẹp có thể làm mất ngữ cảnh. LearnHarness cho thấy nén có thể thất bại. Trên dsh, thay đổi phần đầu prompt còn có thể làm mất cache. Hãy bắt đầu ở đầu ra công cụ lớn có thể đọc lại, giữ nguyên phần đầu ổn định, chỉ thu gọn khi vượt ngưỡng thử nghiệm. Nếu nguồn đã biến mất hoặc có thể thay đổi, giữ bản chụp đầu vào theo lượt.
+
 <a id="kehoach"></a>
-## 7. Đề xuất thử nghiệm theo thứ tự ưu tiên
+## 8. Đề xuất thử nghiệm theo thứ tự ưu tiên
 
 Các mục dưới đây là đề xuất nghiên cứu tiếp theo. Chưa thay đổi cơ chế chạy của dsh.
 
@@ -210,13 +351,57 @@ Các mục dưới đây là đề xuất nghiên cứu tiếp theo. Chưa thay 
 | 4 | Đo từng thay đổi trước khi đưa skill vào dùng | `skill_tools.py`, bản sao skill trong thư mục thử | So với bản chuẩn theo từng họ bài, ghi lý do giữ hoặc bỏ và chi phí phát triển |
 | 5 | Chỉ thử nhiều phương án trên nhóm lỗi còn lặp lại | Bộ chạy thử riêng dựa trên `trial.py` | So với giải lại bằng harness cũ ở cùng ngân sách, tính luôn chi phí lựa chọn và tổng hợp |
 
+### Quyết định cần đưa ra trong một lượt dsh
+
+Đây là thiết kế đề xuất. dsh điều phối công cụ và kiểm tra bản nháp. Proxy ghi số liệu theo lượt. Strata phục vụ model bằng API có khóa. Bộ chấm kín chạy sau khi dsh dừng.
+
+| Tình huống | Xử lý đề xuất | Chi phí và điều kiện dừng |
+|---|---|---|
+| Cấu trúc và tham chiếu công khai hợp lệ | Giữ nguyên bản nháp ở nhánh chỉ kiểm định dạng. | Không gọi thêm model. Để bộ chấm kín xác minh nội dung. |
+| Sai khuôn hoặc trích dẫn ngoài tập nguồn | Trả đúng loại lỗi, yêu cầu sửa biểu diễn hoặc đọc lại nguồn hiện có. | Tối đa một lần sửa. Ghi riêng bản đầu và bản gửi đi. |
+| Nguồn mâu thuẫn hoặc thiếu | Chỉ báo thiếu nếu yêu cầu của đề cho phép. Nêu rõ phần chưa xác định. | Không ép model điền kết quả để vượt kiểm tra. |
+| Thời gian sắp hết | Dừng mở bước mới khi phần còn lại chỉ đủ cho việc chốt. | Ước lượng thời gian chốt bằng P90 trên tập phát triển, ghi thời điểm gọi công cụ cuối và lúc nhận kết quả cuối. |
+| Cùng lỗi xuất hiện trên nhiều đề khác nhau | Tạo đề xuất sửa skill kèm ít nhất một ca phản ví dụ, thử ngoài phiên người dùng. | Chỉ đưa vào dùng sau khi so sánh với bản chuẩn. Giữ nguyên quyền và lớp kiểm soát. |
+
 ### Thử nghiệm đầu tiên nên làm
 
-1. **Chốt tiêu chí trước khi chạy.** Nhánh A giữ nguyên v3. B thêm kiểm tra cú pháp chỉ để ghi nhận. C dùng cùng kiểm tra và cho sửa tối đa một lần khi sai. So A–B để đo chi phí kiểm tra, B–C để đo lợi ích của sửa. Bộ chạy hiện có hai nhánh cố định. Cần bổ sung cấu hình trước khi thực hiện phép thử này. [Kế hoạch và mã băm][D7] [Lệnh đo từng bộ][D20]
+1. **Chốt tiêu chí trước khi chạy.** Nhánh A giữ nguyên v3. B thêm kiểm tra cú pháp chỉ để ghi nhận. C dùng cùng kiểm tra và cho sửa tối đa một lần khi sai. So A–B để đo chi phí kiểm tra, B–C để đo lợi ích của sửa. Bộ chạy hiện có hai nhánh cố định theo [trial.py][D26]. Cần bổ sung cấu hình trước khi thực hiện phép thử này. [Kế hoạch và mã băm][D7] [Lệnh đo từng bộ][D20]
 2. **Chặn rò đáp án.** Bộ kiểm tra chỉ đọc quy tắc công khai của đề, ví dụ mẫu dòng cuối, nhãn cho phép và tham chiếu bị lặp. Không truyền `expected`, lời giải mẫu, điểm hoặc tọa độ dòng đúng cho model. Giữ cả đầu ra ban đầu và đầu ra sau sửa, không tự thay nhãn gần giống.
 3. **Đo trên dữ liệu phát triển.** Dùng 30 đề phát triển và 15 đề dữ liệu bất thường. Chạy thêm 10 tình huống mô phỏng để kiểm tra ngoài CSV. Chín đề pilot là tập con của các họ bài trên. Nếu dùng lại cùng seed, không cộng chúng thành chín đề độc lập. Giữ nguyên thời hạn cho cả lượt kể cả lần sửa. [Kiến trúc dsh và kết nối Strata][D1] [Kế hoạch và mã băm][D7]
 4. **Kiểm định trên đề chưa dùng để chỉnh.** Chọn một ứng viên và khóa cấu hình. So với bản chuẩn trên 30 đề để dành, một lần mỗi nhánh theo thứ tự cân bằng. Khóa thư viện kinh nghiệm trong lượt đo này. Có thể dùng 20 đề cũ để kiểm tra hồi quy riêng. Đề do người độc lập cung cấp sẽ giúp kiểm tra những giả định chung của trình sinh.
 5. **Ra quyết định.** Báo số cặp cùng đúng, cùng sai, thắng, thua và hết giờ. Giữ bản chuẩn nếu có vi phạm quyền mới hoặc bằng chứng còn bất định. Nếu chất lượng tương đương theo tiêu chí đặt trước, ưu tiên phương án giảm giây và token trên mỗi bài đúng. Khi một chỉ số tăng còn chỉ số kia giảm, công bố cả hai và chọn theo giới hạn sử dụng thực tế.
+
+<a id="bonnhanh"></a>
+### Thí nghiệm phân vai khi bộ kiểm tra bằng mã đã ổn định
+
+P05 của Walkinglabs thay nhiều yếu tố cùng lúc. Bảng 3 của Harness² gợi ý so sánh hai cách phân vai với cùng số ứng viên. Dùng bốn nhánh sau trên **đề phát triển**, cùng model, cùng bản nháp và cùng bằng chứng cho mỗi đề.
+
+| Người kiểm | Chỉ có yêu cầu gốc | Thêm danh sách tiêu chí công khai |
+|---|---|---|
+| Tự kiểm trong ngữ cảnh hiện có | A | B |
+| Kiểm tra tách ngữ cảnh | C | D |
+
+- So B với A và D với C để xem tác dụng của tiêu chí. So C với A và D với B để xem tác dụng của việc tách ngữ cảnh. Nếu B cải thiện bằng D với chi phí thấp hơn, chưa cần thêm agent.
+- Mỗi nhánh được tối đa một lần sửa, cùng thời hạn và cùng trần token. Người kiểm chỉ thấy dữ liệu hợp lệ của lượt. Chấm bản đầu và bản cuối bằng cùng bộ chấm bên ngoài. Khi tạo nhiều ứng viên, dùng cùng cách chọn và ẩn tên nhánh.
+- Đếm riêng **sai → đúng**, **đúng → sai**, **sai → sai**, **đúng → đúng**. Lợi ích ròng là số cứu được trừ số bị làm hỏng. Nếu lợi ích dương, lấy chi phí tăng thêm chia cho số bài đúng tăng ròng. Nếu không dương, không báo một chi phí cứu bài gây hiểu nhầm.
+
+### Kiểm tra khả năng bám nguồn bằng các cặp đầu vào
+
+| Biến đổi có chủ đích | Hành vi kỳ vọng | Lỗi bị phát hiện |
+|---|---|---|
+| Đổi mã dòng, giữ nguyên nội dung và quy tắc | Kết luận giữ nguyên, tham chiếu đổi theo | Nhớ vị trí cũ hoặc trích dẫn theo mẫu |
+| Đảo thứ tự tệp hoặc dòng, giữ ID | Tập mã và bằng chứng giữ nguyên khi thứ tự không có ý nghĩa | Dựa vào vị trí |
+| Đổi một giá trị quyết định, giữ ID | Chỉ kết luận phụ thuộc giá trị đó thay đổi | Dẫn nguồn có thật nhưng không dùng nội dung |
+| Bỏ một dòng bắt buộc ở dạng đề yêu cầu đủ dữ kiện | Báo thiếu và chỉ đúng nơi thiếu | Đoán khi thiếu dữ kiện |
+| Thêm một dòng nhiễu được quy tắc yêu cầu bỏ qua | Kết quả không đổi | Chạy theo thông tin ngoài phạm vi |
+
+Sinh cặp từ cùng đầu vào và kiểm tra biến đổi bằng bộ sinh trước khi đưa cho model. Báo cả tỷ lệ đúng mỗi đề và tỷ lệ đúng quan hệ giữa hai đề. Hai câu cùng sai vẫn có thể nhất quán. Khi tính mức bất định, lấy mẫu lại theo đề gốc hoặc họ bài, tránh tính các bản biến đổi như các quan sát độc lập.
+
+### Cách đọc kết quả lặp
+
+Ví dụ minh họa với xác suất đúng mỗi lượt 75% và ba lần độc lập, xác suất có ít nhất một lần đúng là `1 − 0,25³ ≈ 98,4%`. Xác suất đúng cả ba là `0,75³ ≈ 42,2%`. Người dùng chỉ nhận được lợi ích của nhiều lần thử nếu bộ chọn biết lấy câu đúng. Với dsh, tính trực tiếp trên từng đề vì các lần chạy có thể chia sẻ cache và cùng mắc một lỗi. [Giải thích pass@k và pass^k][S7].
+
+Ở bộ 30 đề để dành, một đề làm thay đổi 3,33 điểm phần trăm. Báo cả số cặp thắng/thua và mức bất định. Với sáu họ bài, ưu tiên xem kết quả từng họ và ghi rõ khi dữ liệu còn ít. Chốt trước giới hạn sụt giảm có thể chấp nhận, ngưỡng hết giờ và ngân sách. Nếu dữ liệu chưa loại được một mức giảm đáng kể, kết luận phù hợp là chưa đủ bằng chứng để đổi mặc định.
 
 ### Khi nào đáng đầu tư vào tự cải tiến?
 
@@ -285,3 +470,40 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [P3]: https://arxiv.org/pdf/2610.14224#page=9
 [P4]: https://arxiv.org/pdf/2610.14224#page=10
 [P5]: https://arxiv.org/pdf/2610.14224#page=29
+[W11]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/README.md#L33-L49
+[W12]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/solution/single-role/evaluator-rubric.md#L1-L21
+[W13]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/solution/plan-gen-eval/sprint-contract.md#L35-L69
+[W14]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/evaluator-rubric.md#L9-L29
+[W15]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/scripts/benchmark.sh#L86-L129
+[W16]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/src/services/qa-service.ts#L71-L130
+[W17]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/docs/en/lectures/lecture-14-graph-engineering/code/maker_checker_graph.py#L19-L106
+[L13]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/subagents/submit-agent.ts#L20-L132
+[L14]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/subagents/extraction.ts#L274-L349
+[L15]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/extraction.test.ts#L1091-L1166
+[L16]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/core/input-events.ts#L416-L449
+[L17]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/retry-failed-turn.test.ts#L207-L289
+[L18]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/server/compaction.ts#L249-L300
+[L19]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/compaction-service.test.ts#L519-L624
+[L20]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/tool-execute.ts#L34-L109
+[G15]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/recursion.py#L265-L374
+[G16]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/prompts.py#L1121-L1159
+[G17]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/selection.py#L480-L505
+[G18]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/schedule.py#L752-L770
+[G19]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/EXPERIMENTS.md#L44-L91
+[P6]: https://arxiv.org/pdf/2610.14224#page=23
+[P7]: https://arxiv.org/pdf/2610.14224#page=25
+[P8]: https://arxiv.org/pdf/2610.14224#page=20
+[S1]: https://arxiv.org/pdf/2405.15793#page=6
+[S2]: https://arxiv.org/pdf/2508.21433#page=7
+[S3]: https://arxiv.org/pdf/2508.21433#page=16
+[S4]: https://aider.chat/2024/09/26/architect.html
+[S5]: https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering
+[S6]: https://www.anthropic.com/research/infrastructure-noise
+[S7]: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+[S8]: https://www.anthropic.com/research/harness-design-long-running-apps
+[D21]: ../harness/proxy.py#L234-L244
+[D22]: ../run_bench.py#L58-L65
+[D23]: ../results/published/pilot-20261214/workflows/trial.jsonl
+[D24]: ../results/published/pilot-20261214/plan.json
+[D25]: ../benchmarks/agent/cases.py#L114-L137
+[D26]: ../benchmarks/agent/trial.py#L78-L96
