@@ -2,6 +2,8 @@
 
 **dsh là agent. Strata chỉ phục vụ mô hình qua API có khóa.** Khi đo, dsh gửi yêu cầu kèm khóa qua proxy đến Strata. Luật, công cụ, bộ đề và bộ chấm nằm trong repo này.
 
+**[dsh Web trên Windows](harness/README.md#dsh-web-trên-windows)** chạy trực tiếp trên máy chủ bằng Node.js và Python. Chế độ mặc định là `host`. Không cần Docker hoặc WSL.
+
 Bộ 20 đề cũ dùng để kiểm tra hồi quy. Lệnh `trial` so sánh hai cách tự kiểm tra trên đề mới, đo cả độ đúng, thời gian và token.
 
 [Giới hạn bước sửa trên 8 đề](results/published/bounded-20261214/REPORT.md) · [Phân tích chi phí](docs/research_harness.md#thu-bounded) · [Kiểm tra bản nháp](results/published/check-20261214/REPORT.md) · [Thử ngưỡng nhắc](results/published/pilot-20261214/README.md)

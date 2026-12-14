@@ -129,7 +129,7 @@ def check_host_tools():
 
 
 def check_agent_tools():
-    host = os.environ.get("AGENT_TOOLS_MODE", "vm").lower() == "host"
+    host = os.environ.get("AGENT_TOOLS_MODE", "host").strip().lower() == "host"
     env = dict(os.environ, AGENT_TOOLS_FETCH_ALLOW=os.environ.get("AGENT_TOOLS_WWW", "") or "127.0.0.1:8899")
     msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
@@ -222,9 +222,12 @@ def main():
     if not api_only:
         check_guard()
         check_skills()
-        if os.environ.get("AGENT_TOOLS_MODE", "vm").lower() == "host":
+        mode = os.environ.get("AGENT_TOOLS_MODE", "host").strip().lower()
+        if mode == "host":
             if check_host_tools():
                 check_agent_tools()
+        elif mode != "vm":
+            mark("fail", "AGENT_TOOLS_MODE", "chỉ nhận host hoặc vm", "đặt AGENT_TOOLS_MODE=host")
         elif check_vm():
             check_agent_tools()
         check_dsh()

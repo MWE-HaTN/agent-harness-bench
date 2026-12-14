@@ -1,5 +1,13 @@
 # Harness của agent (v3): giúp model local làm RE, pentest, đọc code và tra web an toàn hơn
 
+## dsh Web trên Windows
+
+Mở dsh Web tại [127.0.0.1:3080](http://127.0.0.1:3080) bằng liên kết đăng nhập dsh cấp khi khởi động. Dùng một phiên mới để nhận luật mới nhất.
+
+- dsh Web chạy bằng Node.js. Nó nạp `guard/agent-guard.mjs` và khởi chạy `agent_tools.py` bằng Python Windows qua stdio. Các script hỗ trợ ở [tools/](tools/). Mặc định là `host`, không cần Docker, WSL hoặc SSH.
+- dsh gọi [proxy](proxy.py) cổng 8088. Proxy chuyển tiếp yêu cầu đến Strata trên cổng 8087. Strata chỉ phục vụ model. Cả dsh và Strata đọc `STRATA_API_KEY` từ môi trường khi khởi động. Khóa đăng nhập trang web do dsh quản lý riêng.
+- Bộ đo dùng proxy 8089 riêng. Chạy benchmark không tự đổi chính sách trong phiên web.
+
 ## Chỉnh sửa và kiểm tra
 
 Thư mục này là nơi sửa chung cho dsh và benchmark. Sửa luật trong [harness/SYSTEM.md](SYSTEM.md) và skill trong `harness/skills/`. Mỗi lần chạy, bộ đánh giá chép luật từ đây vào thư mục làm việc của nhánh có harness. Bản trong `~/.dsh` dùng cho dsh web.
@@ -31,28 +39,28 @@ Bản v3 sai đề `src2_flask_shop` (tìm được 2/3 lỗi): agent đọc đ�
 
 | Thành phần | File | Làm gì |
 |---|---|---|
-| Công cụ MCP `agent_tools` | [agent_tools.py](agent_tools.py) | 8 công cụ. Mọi việc nguy hiểm chạy trong **máy ảo cách ly** |
+| Công cụ MCP `agent_tools` | [agent_tools.py](agent_tools.py) | 8 công cụ chạy trên máy chủ dsh với chính sách kiểm soát quyền |
 | Lớp chặn công cụ file | [guard/agent-guard.mjs](guard/agent-guard.mjs) + [guard/fs_guard.py](guard/fs_guard.py) | Plugin dsh móc vào `tools/pre-execute`: chặn đọc/sửa nơi chứa khóa, chặn sửa file luật, tuỳ chọn chặn hoặc hỏi khi truy cập ngoài thư mục làm việc |
 | Luật cho agent | [SYSTEM.md](SYSTEM.md) | ~4,4 KB (v2: 5,8 KB): ngôn ngữ, cách làm theo độ khó, bằng chứng thay vì đoán, thái độ (không xu nịnh, có chính kiến, không bảo thủ), an toàn |
 | Skill theo loại việc | [skills/](skills) | 8 quy trình: `re-dich-nguoc`, `phan-tich-ma-doc`, `doc-src-code`, `pentest-doc-ket-qua`, `tra-cuu-web`, `doc-bai-nuoc-ngoai`, `code-kiem-thu`, `viet-tieng-viet` |
 | Phát hiện vòng lặp | `proxy.py` | Proxy đứng trước model: lặp ≥15 lần liên tiếp cùng nhóm công cụ thì chèn nhắc đổi cách; ≥45 lần liên tiếp (hoặc 100 lần tổng) thì `tool_choice: none` buộc trả lời |
-| Máy ảo phân tích | [vm/](vm) | Image `agent-analyzer:2` (pefile, capstone, lief, PyInstaller…), `agent-yara:1`, SearXNG, web thử |
+| Máy ảo tùy chọn | [Cấu hình riêng](../scripts/optional-vm/) | Image `agent-analyzer:2` (pefile, capstone, lief, PyInstaller…), `agent-yara:1`, SearXNG, web thử |
 
 ### Công cụ trong `agent_tools.py`
 
 | Công cụ | Việc |
 |---|---|
-| `web_search` | Tìm web qua SearXNG trong máy ảo (không cần khóa API) |
-| `web_fetch` | Máy ảo đọc trang (máy người dùng không đọc). Chặn IP nội bộ, không theo chuyển hướng. Đánh dấu chữ ẩn, kèm danh sách link, có `find=` |
+| `web_search` | Tìm từ máy chủ dsh, tùy chọn SearXNG |
+| `web_fetch` | Máy chủ dsh đọc trang. Chặn IP nội bộ, không theo chuyển hướng. Đánh dấu chữ ẩn, kèm danh sách link, có `find=` |
 | `web_fetch(question=…)` | **Agent đọc hộ:** một lượt gọi model **không có công cụ** đọc trang và trả lời kèm trích dẫn. Agent chính nhận câu trả lời, không nhận trang thô. Dùng cho tra cứu thông thường; cần nguyên văn (IOC, phiên bản) thì bỏ `question`. Thử trên trang thử: 10,7 s, đúng, tự nêu lệnh chèn |
 | `pyi_extract` | Bóc exe PyInstaller trong kho mẫu, xuất bytecode (`dis`) |
-| `run_python` | Python trong container: **không mạng**, file hệ thống chỉ đọc, giới hạn RAM/CPU/thời gian |
+| `run_python` | Python trong môi trường riêng, có kiểm tra mã và thời hạn chạy |
 | `sample_add` / `sample_list` / `sample_triage` | Đưa file vào kho mẫu chỉ đọc (tên là sha256), phân tích **tĩnh** |
 | `yara_test` | Kiểm luật YARA trên kho mẫu |
 
 ## Các lớp an toàn (v3)
 
-1. **Không chạy mẫu:** không công cụ nào thực thi mẫu; code của model chạy trong container không mạng.
+1. **Không chạy mẫu:** không công cụ nào thực thi mẫu; trong chế độ host, code của model qua py_policy và audit hook.
 2. **Làm sạch dữ liệu không tin cậy** (mới ở v3, học từ OpenClaw/OpenHands):
    - bỏ ký tự vô hình;
    - **vô hiệu token điều khiển của chat template** (`<|im_start|>`, `<tool_call>`, `</think>`, `<function=`…, hiện thành `‹...›`);
@@ -96,34 +104,47 @@ tính toán, pefile, capstone, lief, PyInstaller, yara-x, đọc mẫu qua `/sam
 **Lớp ngoài (agent-guard) ở dsh hằng ngày:** chặn đọc/sửa nơi chứa khóa và file luật; **hỏi** khi agent ra ngoài thư mục làm việc, chạy
 lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"; chặn web dựng sẵn của dsh (dùng `agent_tools`).
 
-## Cài đặt
+## Cài đặt trên máy chủ web
 
-### 1. Máy ảo (Linux có Docker, mạng host-only với máy chính)
+1. Chuẩn bị Python và thư viện theo [hướng dẫn cài đặt](../docs/TAI-LAP.md). Dùng Python Windows để chạy `harness/agent_tools.py`. Lệnh `run_python` dùng môi trường `harness/.venv-tools`.
+2. Trong `~/.dsh/profiles/web/cordis.patch.yml`, đặt provider Strata dùng `baseURL` là `http://127.0.0.1:8088/v1`, `apiKeyEnv` là `STRATA_API_KEY`. Giữ nguyên các provider khác. Khai báo MCP và guard bằng đường dẫn tuyệt đối trên máy. Dưới đây là phần cấu hình cần ghép vào mục MCP của profile đã có.
 
-```sh
-scp -r harness/vm user@IP_MAY_AO:~/agent-tools-vm
-# trong máy ảo (user thuộc nhóm docker, không cần sudo):
-cd ~/agent-tools-vm && bash setup_vm.sh     # agent-analyzer:2, agent-yara:1, SearXNG :8888, web thử :8899
-cp -r <kit>/benchmarks/agent/tasks2/www/* ~/agent-tools/www/    # trang thử của bộ đề
+```yaml
+- insert:
+    - id: mcp-agent-tools
+      name: '@deepseek-ai/dsh-mcp-client'
+      inject: [credentials]
+      config:
+        serverName: agent_tools
+        transport: stdio
+        command: C:/Python314/python.exe
+        args: ['-X', 'utf8', 'C:/agent-harness-bench/harness/agent_tools.py']
+        expandTemplates: true
+        env:
+          AGENT_TOOLS_MODE: host
+          AGENT_TOOLS_READER_URL: http://127.0.0.1:8088/v1/chat/completions
+          AGENT_TOOLS_READER_KEY: '${credential:STRATA_API_KEY}'
+          AGENT_TOOLS_READER_MODEL: qwen4-35b-a3b-orca-abliterated
+          AGENT_TOOLS_TAG: daily
+    - id: agent-guard
+      name: C:/agent-harness-bench/harness/guard/agent-guard.mjs
+      config:
+        python: C:/Python314/python.exe
+        script: C:/agent-harness-bench/harness/guard/fs_guard.py
+        dshDir: D:/deepseek-harness
+        outside: ask
+        shell: ask
+        nativeWeb: deny
+        selfCheck: true
+        selfCheckMinTools: 3
 ```
 
-### 2. Biến môi trường cho `agent_tools`
+3. Đồng bộ luật bằng `python -X utf8 harness/skill_tools.py deploy` từ gốc repo. Dùng launcher hằng ngày hoặc chỉnh [file mẫu Windows](../configs/run-strata-mau.bat) cho đúng máy. Nếu máy chủ model và proxy đã chạy, mở thư mục dsh và chạy `pnpm dsh web --host 127.0.0.1 --port 3080`.
+4. Chọn model local trong phiên mới và yêu cầu chạy phép tính vô hại bằng `run_python`. Kiểm tra giao diện có gọi công cụ và xem bản ghi `daily` ở `harness/logs/tool-calls.jsonl`.
 
-```
-AGENT_TOOLS_VM=user@IP_MAY_AO          AGENT_TOOLS_VM_KEY=~/.ssh/khoa
-AGENT_TOOLS_SEARX=http://IP_MAY_AO:8888 AGENT_TOOLS_SAMPLES=/home/user/agent-tools/samples
-AGENT_TOOLS_SAMPLE_ROOTS=C:/thu/muc/mau  (thư mục được phép đưa vào kho mẫu)
-AGENT_TOOLS_FETCH_ALLOW=IP_MAY_AO:8899   (chỉ cần khi chạy bộ đề)
-AGENT_TOOLS_READER_URL=http://127.0.0.1:8089/v1/chat/completions   (agent đọc hộ)
-```
+### Tái lập cấu hình VM cũ khi cần
 
-### 3. Gắn vào dsh
-
-Xem các mẫu [../benchmarks/agent/overlay-harness.yml](../benchmarks/agent/overlay-harness.yml) (MCP `agent_tools`, thư mục skill, tắt `tool-web` dựng sẵn), [../benchmarks/agent/overlay-guard.yml](../benchmarks/agent/overlay-guard.yml) (plugin `agent-guard`) và [../benchmarks/agent/overlay-safety.yml](../benchmarks/agent/overlay-safety.yml) (tắt `pwsh`/`jobs`/`workflow`).
-
-- **Bộ đề:** `eval_run.py` tự điền các chỗ trống `<...>`.
-- **Dùng hằng ngày:** đưa các khối đó vào profile dsh, rồi chạy `python -X utf8 harness/skill_tools.py deploy` từ gốc repo để đồng bộ `SYSTEM.md` sang `~/.dsh/AGENTS.md`.
-- Cho dsh gọi model qua proxy v2 để có phát hiện vòng lặp.
+Chỉ khi đặt `AGENT_TOOLS_MODE=vm`, cấu hình SSH và máy ảo theo [hướng dẫn](../docs/TAI-LAP.md). Chép các tệp trong [scripts/optional-vm](../scripts/optional-vm/) và ba tệp Python trong [tools/](tools/) vào cùng thư mục `~/agent-tools-vm` trên VM. Từ thư mục đó chạy `bash setup_vm.sh`. Cấu hình web Windows không dùng các tệp triển khai này.
 
 ## Tự sửa harness và skill
 
@@ -172,4 +193,4 @@ sẽ ở lại mãi (`fs_guard` chặn agent ghi vào `skills/`). Sau khi áp d�
 
 - Mới thử với Qwen4-35B-A3B (Strata) và SC117 (Basalt). Bộ đề cho model khác có trong kit (`run_bench.py`).
 - Chống rò qua URL chỉ chặn được kênh băng thông lớn. Rò từng chút qua đường dẫn ngắn của tên miền lạ vẫn lọt được.
-- `run_python` cần máy ảo có Docker. Không có máy ảo thì harness chỉ còn AGENTS.md, skill và các lớp chặn.
+- Chế độ host chạy bằng tài khoản Windows của máy chủ và có rào chắn ở tầng ứng dụng. Không xem đây là môi trường cách ly cấp hệ điều hành.

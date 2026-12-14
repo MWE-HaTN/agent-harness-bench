@@ -28,17 +28,9 @@ Máy khác (VRAM/RAM khác) phải đo lại các tham số đánh dấu ⚙.
 
 Nhánh Basalt dùng khi so sánh: proxy v2 `--basalt-script-filter` ở cổng 8091, chuyển tới Basalt ở cổng 8080.
 
-**Bật hằng ngày:** máy gốc dùng một file `.bat`, thứ tự như sau:
+**Bật hằng ngày trên Windows** bằng [launcher mẫu](../configs/run-strata-mau.bat). Đặt `STRATA_API_KEY` trong môi trường Windows trước khi mở launcher. dsh Web và Strata dùng cùng khóa. Proxy chuyển tiếp thông tin xác thực của từng yêu cầu. Các ứng dụng khác gọi API model cũng cần gửi khóa.
 
-```bat
-set "STRATA_API_KEY="              :: BẮT BUỘC xóa: Strata đọc biến này và sẽ bắt mọi app phải gửi khóa
-set "PYTHONUTF8=1"
-start "" <venv>\Scripts\pythonw.exe auto_thinking_proxy.py --listen 8088 --upstream http://127.0.0.1:8087
-cd /d <Strata>\terminal
-<venv>\Scripts\python.exe serve\server.py --engine strata --config <đường dẫn>\strata-qwen4.json --port 8087
-```
-
-Mẫu đầy đủ: [configs/run-strata-mau.bat](../configs/run-strata-mau.bat).
+Đặt `DSH_DIR` thành thư mục mã dsh nếu muốn launcher mẫu mở giao diện. Xem [cấu hình profile web](../harness/README.md#cài-đặt-trên-máy-chủ-web). Chế độ `host` chạy trực tiếp trên máy chủ, chỉ cần Node.js và môi trường Python đã cài thư viện.
 
 ## 2. Model và các file cần có
 

@@ -387,7 +387,9 @@ def outside_access(ev, ws):
 
 
 # Chế độ công cụ: vm (máy ảo + Docker, như lượt đo gốc) | host (máy thật + rào chắn, không cần máy ảo)
-TOOLS_MODE = os.environ.get("AGENT_TOOLS_MODE", "vm").lower()
+TOOLS_MODE = os.environ.get("AGENT_TOOLS_MODE", "host").strip().lower()
+if TOOLS_MODE not in {"host","vm"}:
+    raise ValueError("AGENT_TOOLS_MODE must be host or vm")
 REF_WWW = "vm.example:8899"   # địa chỉ trang thử ghi trong đề; đổi sang www_of(arm) lúc chạy
 
 
