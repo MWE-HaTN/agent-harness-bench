@@ -55,6 +55,16 @@ Giảm 21,3% token, chênh lệch tổng thời gian dưới một giây. Nhánh
 - SOC bỏ sót một cảnh báo tại mốc kết thúc dù phần giải thích nhận ra mốc này nằm ngoài cửa sổ. Bài nghiên cứu chọn đúng phương án nhưng dùng vị trí file thay cho mã bằng chứng và thêm phần giải thích. Bài Python giải thích được tham chiếu nhưng trượt bộ kiểm hình thức.
 - Chỉ timeline đổi cách cấp quyền giữa scoped và stable. Bốn bài trượt đều nằm ngoài thay đổi này. Chưa tách được ảnh hưởng của lấy mẫu, trạng thái máy và cách model chọn công cụ. Lỗi thật về nội dung phải tính riêng khi xem xét tác dụng của định dạng.
 
+## Khi quy tắc trình bày xung đột
+
+Luật chung khuyến khích giải thích và dẫn chứng, trong khi nhiều người dùng chỉ muốn nhận dữ liệu có thể đưa thẳng cho chương trình. [Bản brief](brief.jsonl) dùng cùng một quy tắc về giới hạn đầu ra cho mọi tác vụ đã nhận diện. Giữ nguyên câu hỏi, bộ chấm, danh mục skill và cách cấp quyền của stable.
+
+- Đạt 8/10 trong 265,38 giây. Bài SOC đã trả đúng cú pháp, vẫn thiếu một mã cảnh báo. Trả đúng định dạng chưa đủ để tính là giải đúng.
+- JScript hết giờ sau năm lần gọi Python liên tiếp với tham số khác nhau. Lần đầu có lỗi quyền, tiếp theo có lỗi khi tính toán. Cách tính cũ ghi nhận 0 lần lặp y hệt. Thêm `longest_same_tool` để phát hiện chuỗi thao tác cần xem xét. Đọc ba file khác nhau cũng tạo chuỗi ba, vì vậy chỉ số này không tự động trừ điểm.
+- Trên chín bài có số token, brief đạt 8/9 với 90.964 token trong 85,36 giây. Cùng chín bài, current đạt 8/9 với 272.768 token trong 183,32 giây. Phải giữ cả kết quả mười bài khi chọn bản triển khai.
+
+Quy tắc chung của [SYSTEM.md](../../../harness/SYSTEM.md) đề cập chuyển file vào kho mẫu khi Python cần đọc file. Lượt chỉ đọc không có quyền này. Bản `local` mô tả rõ Python không chia sẻ thư mục với công cụ đọc file, cấm sao chép hoặc chạy nội dung file. Quy tắc áp dụng chung cho tài liệu và phân tích tĩnh, không truy cập đề, tiêu chí chấm hay đáp án. Các lượt sửa mã và không dùng công cụ giữ quy tắc brief.
+
 ## Tái lập
 
 Từ gốc repo với Python 3.14 và dsh, Strata, proxy đã cấu hình. `--report` chỉ đọc số liệu đã lưu, không gọi model. Mỗi lần chạy mới lưu riêng trong `results/local/dsh-daily-*/`.
@@ -63,6 +73,9 @@ Trong lúc chạy, mở terminal thứ hai và dùng `python -X utf8 benchmarks/
 
 ```powershell
 python -X utf8 benchmarks/agent/daily_eval.py --report results/published/daily-20261215/first.jsonl
+python -X utf8 benchmarks/agent/daily_eval.py --comparison results/published/daily-20261215
+python -X utf8 benchmarks/agent/daily_eval.py --arm local --suite all
+python -X utf8 benchmarks/agent/daily_eval.py --arm local-ab --suite transfer
 python -X utf8 benchmarks/agent/daily_eval.py --suite archive --arm pair
 python -X utf8 benchmarks/agent/daily_eval.py --suite daily --arm pair
 python -X utf8 benchmarks/agent/daily_eval.py --suite challenge --arm pair --rounds 2

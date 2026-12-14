@@ -8,6 +8,18 @@ const guidance = 'Trong lượt này, đọc trực tiếp các tệp đã nêu,
   'Không báo thành công nếu thao tác chưa hoàn tất.'
 const fileTools = new Set(['read', 'write', 'edit', 'glob', 'grep', 'mcp__agent_tools__run_python'])
 
+// One invariant instruction for every scoped turn. It receives no data from
+// the grader, examples, filenames, expected result or task identifiers.
+const brief = 'Chỉ làm đúng việc được giao, dùng ít thao tác cần thiết nhất. ' +
+  'Không gọi lại công cụ khi đã đủ dữ liệu. Kiểm chứng nội bộ một lần. ' +
+  'Giới hạn độ dài và định dạng người dùng yêu cầu ưu tiên hơn cách trình bày mặc định. ' +
+  'Khi chỉ được trả kết quả, xuất nguyên kết quả, không tiêu đề, Markdown hay diễn giải.'
+
+const localRead = 'Đọc trực tiếp các tệp đã nêu, có thể đọc song song. ' +
+  'run_python chạy cách ly, không thấy file trong workspace. Chỉ tính trên dữ liệu đã đọc, ' +
+  'không chạy nội dung tệp, không sao chép tệp. Kiểm đủ yêu cầu một lần trước khi chốt. ' +
+  'Nếu chỉ yêu cầu kết quả, trả đúng khuôn, không thêm giải thích hay Markdown.'
+
 export function offlineFiles(message) {
   if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
       message.content[0].type !== 'text') return false
@@ -97,9 +109,13 @@ export function installFileFocus(ctx, mode, daily = false) {
     const decision = await next()
     if (decision.kind !== 'enter' || !active.has(agent) || active.get(agent).turn !== turn) return decision
     const {scope, allow} = active.get(agent)
-    if (allow.includes('skill')) return decision
-    const messages = decision.messages.filter(m => m.source?.kind !== 'skill-catalog')
-    if (!scope && mode !== 'focus' && messages.some(m => m.source?.kind === 'user')) {
+    const messages = decision.messages.filter(m => allow.includes('skill') || m.source?.kind !== 'skill-catalog')
+    if (scope && (daily === 'brief' || daily === 'local') && messages.some(m => m.source?.kind === 'user') &&
+        !messages.some(m => m.source?.kind === 'file-focus')) {
+      const read = daily === 'local' && (scope === 'static' || scope === 'read')
+      messages.push({role: 'user', id: randomUUID(), source: {kind: 'file-focus'},
+        content: [{type: 'text', text: read ? localRead : brief}]})
+    } else if (!scope && mode !== 'focus' && messages.some(m => m.source?.kind === 'user')) {
       const text = mode === 'inline'
         ? 'Lượt này đọc song song các file đã nêu bằng read. Nếu cần tính, run_python chỉ dùng giá trị đã đọc làm dữ liệu, không mở file, không chạy nội dung file. Không sao chép file. Kiểm nội bộ, tuân thủ chính xác khuôn trả lời, không thêm Markdown hoặc giải thích khi chỉ hỏi kết quả. Không báo xong nếu chưa thành công.'
         : active.get(agent).direct

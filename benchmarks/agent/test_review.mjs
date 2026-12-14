@@ -143,6 +143,43 @@ test('Read-only work cannot invoke writers, upload samples or rerun an accepted 
   assert.deepEqual(masks,[])
 })
 
+test('Brief uses the same instruction once and never adds task-specific data', async () => {
+  const {claim,pre} = rig({dailyFocus:'brief'})
+  const notes = []
+  for (const text of ['Chỉ đọc tệp plan.md offline.', 'Không dùng công cụ. Dạy toán.']) {
+    const user = request(text)
+    claim(user)
+    const {messages} = await pre([user])
+    assert.equal(messages.length,2)
+    assert.equal(messages[0],user)
+    assert.equal(messages[1].source.kind,'file-focus')
+    assert.deepEqual((await pre(messages)).messages,messages)
+    notes.push(messages[1].content[0].text)
+  }
+  assert.equal(notes[0],notes[1])
+  assert.deepEqual((await pre([])).messages,[])
+})
+
+test('Offline runtime description applies across documents and static analysis only', async () => {
+  const {claim,pre,masks} = rig({dailyFocus:'local'})
+  const skills = {source:{kind:'skill-catalog'}}
+  const notes = []
+  for (const text of ['Chỉ đọc tệp plan.md offline.', 'Phân tích tĩnh parser.ts, không chạy code.']) {
+    const user = request(text)
+    claim(user)
+    const {messages} = await pre([user,skills])
+    assert.equal(messages.includes(skills), masks[0].includes('skill'))
+    assert.equal(masks[0].includes('write'),false)
+    assert.equal(masks[0].includes('mcp__agent_tools__sample_add'),false)
+    notes.push(messages.at(-1).content[0].text)
+  }
+  assert.match(notes[0],/run_python/)
+  assert.equal(notes[0],notes[1])
+  const general = request('Lên kế hoạch cho tuần này.')
+  claim(general)
+  assert.deepEqual((await pre([general,skills])).messages,[general,skills])
+})
+
 test('Trial tool boundaries are enforced independently of the route', async () => {
   const {hooks, agent} = rig({trialTools:[]})
   const result = await hooks['tools/pre-execute']({agent,name:'anything'},async()=>assert.fail())
@@ -152,7 +189,8 @@ test('Trial tool boundaries are enforced independently of the route', async () =
 test('Web entry point keeps read-only restrictions separate from the two-tool experiment', async () => {
   const {apply: web} = await import('../../harness/guard/index.mjs')
   for(const [config,expected] of [[{},['read','glob']],[{dailyFocus:'legacy'},['read','glob']],
-       [{dailyFocus:true},['read','glob']],[{dailyFocus:'narrow'},['read']],[{dailyFocus:false},undefined]]) {
+       [{dailyFocus:true},['read','glob']],[{dailyFocus:'narrow'},['read']],[{dailyFocus:false},undefined],
+       [{dailyFocus:'local'},['read','glob']],[{dailyFocus:'brief'},['read','glob']]]) {
     const hooks = {}
     let mask
     const tools = {getAll:()=>['read','write','glob','skill','pwsh'].map(name=>({name})),

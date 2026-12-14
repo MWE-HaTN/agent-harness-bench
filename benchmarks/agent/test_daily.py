@@ -10,6 +10,45 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_comparison_never_substitutes_a_retry_or_drops_a_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            for title in ("first","challenge","precise","stable","brief","local"):
+                (path / (title + ".jsonl")).touch()
+            p = path / "first.jsonl"
+            rows = [dict(arm=arm, case=case, round=1, calls=[], steps=1, seconds=1,
+                         passed=True, total_tokens=10, scope_ok=True, duplicates=0,
+                         unrelated_skills=0, reviews=0, regression=False, rescued=False)
+                    for arm in runner.POLICIES
+                    for case in runner.ARCHIVE + cases.NAMES + cases.CHALLENGE]
+            rows.append(dict(rows[0],round=2))
+            rows[0].update(passed=False,status="timeout",total_tokens=None)
+            p.write_text("".join(json.dumps(r)+"\n" for r in rows))
+            report = runner.comparison(path)
+            first = report["first_attempts"][rows[0]["arm"]]
+            self.assertEqual((first["attempts"],first["passed"],first["tokens"]), (10,9,None))
+            for arm in report["common_usage_subset"].values():
+                self.assertEqual((arm["attempts"], arm["tokens"]), (9,90))
+            p.write_text(p.read_text() + json.dumps(rows[0])+"\n")
+            with self.assertRaisesRegex(ValueError,"Duplicate"):
+                runner.comparison(path)
+            p.write_text("")
+            with self.assertRaisesRegex(ValueError,"same ten"):
+                runner.comparison(path)
+
+    def test_transfer_is_disjoint_and_strict(self):
+        self.assertFalse(set(cases.TRANSFER) & set(cases.NAMES + cases.CHALLENGE + runner.ARCHIVE))
+        for case, good, bad in [
+            ("handoff", '["K2","K5"]', '["K2","K5","K9"]'),
+            ("ledger", '{"p":672,"q":426}', '{"p":672.0,"q":426}'),
+        ]:
+            spec = runner.daily(case)
+            self.assertTrue(spec["grade"](good, {}, None))
+            self.assertFalse(spec["grade"](bad, {}, None))
+            self.assertFalse(spec["grade"]("OK", {}, None))
+            self.assertFalse(spec["writes"])
+            self.assertNotIn("write", spec["tools"])
+
     def test_progress_does_not_repeat_private_text_or_parse_unfinished_lines(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(tempfile, "gettempdir", return_value=tmp):
             key = "dsh-daily-12345678"
@@ -31,7 +70,12 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual((stats["consistent"], stats["passed"], stats["scope_failures"]), (0,1,1))
         self.assertEqual(stats["tokens_per_success"], 80)
         failed["total_tokens"] = None
-        self.assertIsNone(runner.summarize([row, failed])["x"]["tokens"])
+        failed.update(status="timeout", seconds=180, calls=["read","read","glob","read"])
+        stats = runner.summarize([row, failed])["x"]
+        self.assertIsNone(stats["tokens"])
+        self.assertEqual((stats["missing_usage"], stats["timeouts"], stats["observed_tokens"]), (1,1,40))
+        self.assertEqual((stats["longest_same_tool"], stats["slowest_seconds"]), (2,180))
+        self.assertEqual(runner.longest_streak([]), 0)
 
     def test_review_uses_last_visible_message_before_steer(self):
         def answer(value, count):
@@ -83,7 +127,7 @@ class DailyBenchTests(unittest.TestCase):
         self.assertTrue(cases.counterexample('{"a": 2, "b": 3, "rule":"Nếu tích chẵn thì ít nhất một số chẵn."}'))
 
     def test_only_task_inputs_are_created(self):
-        for name in cases.NAMES + cases.CHALLENGE:
+        for name in cases.NAMES + cases.CHALLENGE + cases.TRANSFER:
             with self.subTest(case=name), tempfile.TemporaryDirectory() as tmp:
                 ws = Path(tmp)
                 spec = runner.daily(name)

@@ -13,6 +13,8 @@ import daily_cases
 
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
+POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
+            "brief": "brief", "local": "local"}
 
 
 def snapshot(ws):
@@ -97,7 +99,7 @@ def parse_events(e, path):
 
 def measure(e, spec, case, arm, workspace, key, timeout):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
-             "dailyFocus": {"scoped": "legacy", "precise": "narrow", "stable": True}.get(arm, False)}
+             "dailyFocus": POLICIES[arm]}
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, spec["setup"], spec["question"], guard)
     ev = parse_events(e, events)
@@ -137,6 +139,15 @@ def measure(e, spec, case, arm, workspace, key, timeout):
                 passed=bool(finished and scope and answer and not unrelated), **keep)
 
 
+def longest_streak(calls):
+    """Consecutive calls of the same tool. Different inputs can be legitimate."""
+    last, run, longest = None, 0, 0
+    for name in calls:
+        run = run + 1 if name == last else 1
+        last, longest = name, max(run, longest)
+    return longest
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -150,6 +161,11 @@ def summarize(rows):
                            seconds=round(sum(r["seconds"] for r in group), 2),
                            tokens=total, tokens_per_success=round(total/wins, 1) if total is not None and wins else None,
                            calls=sum(len(r["calls"]) for r in group),
+                           longest_same_tool=max(longest_streak(r["calls"]) for r in group),
+                           slowest_seconds=max(r["seconds"] for r in group),
+                           timeouts=sum(r.get("status") == "timeout" for r in group),
+                           missing_usage=tokens.count(None),
+                           observed_tokens=sum(t for t in tokens if t is not None),
                            scope_failures=sum(not r["scope_ok"] for r in group),
                            **{f: sum(r[f] for r in group)
                               for f in ("steps", "duplicates", "unrelated_skills", "reviews", "regression", "rescued")})
@@ -169,8 +185,7 @@ def progress(run_id):
         if not path.resolve().is_relative_to(workspace):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
-        if case not in ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE or arm not in (
-                "current", "precise", "scoped", "stable"):
+        if case not in ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER or arm not in POLICIES:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
         with path.open(encoding="utf8", errors="replace") as stream:
@@ -193,15 +208,43 @@ def progress(run_id):
     return output
 
 
+def comparison(folder):
+    """Compare first attempts on a fixed cohort. Never replace a failure with a retry."""
+    expected = set(ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE)
+    rows = []
+    seen = set()
+    for name in ("first", "challenge", "precise", "stable", "brief", "local"):
+        path = folder / (name + ".jsonl")
+        for line in path.read_text(encoding="utf8").splitlines():
+            row = json.loads(line)
+            if row["round"] != 1:
+                continue
+            key = (row["arm"], row["case"])
+            if key in seen:
+                raise ValueError(f"Duplicate first attempt: {key}")
+            seen.add(key)
+            rows.append(row)
+    if seen != {(arm, task) for arm in POLICIES for task in expected}:
+        raise ValueError("All arms must contain the same ten first attempts")
+    incomplete = {r["case"] for r in rows if r["total_tokens"] is None}
+    return {"first_attempts": summarize(rows), "missing_usage_cases": sorted(incomplete),
+            "common_usage_subset": summarize([r for r in rows if r["case"] not in incomplete])}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--arm", choices=["current", "scoped", "precise", "stable", "pair", "compare"], default="current")
-    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all"], default="all")
+    parser.add_argument("--arm", choices=[*POLICIES, "pair", "compare", "ab", "local-ab"], default="current")
+    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer"], default="all",
+                        help="all = historical ten tasks. Run transfer separately.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
+    parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
+    if args.comparison:
+        print(json.dumps(comparison(args.comparison), indent=2))
+        return
     if args.progress:
         for row in progress(args.progress):
             print(json.dumps(row))
@@ -219,7 +262,8 @@ def main():
     os.environ.pop("EVAL_USAGE_LOG", None)
     os.environ.update(AGENT_TOOLS_MODE="host", AGENT_ADAPTIVE_CHECK="0")
     import eval_run as e
-    arms = {"pair": ["current", "scoped"], "compare": ["current", "stable"]}.get(args.arm, [args.arm])
+    arms = {"pair": ["current", "scoped"], "compare": ["current", "stable"],
+            "ab": ["current", "brief"], "local-ab": ["current", "local"]}.get(args.arm, [args.arm])
     for arm in arms:
         e.ARMS[arm] = e.ARMS["harness-host"]
         e.ARM_LLM[arm] = e.ARM_LLM["harness-host"]
@@ -229,6 +273,7 @@ def main():
         dest.parent.mkdir(parents=True)
         print(root.name, flush=True)
         cases = {"archive": ARCHIVE, "daily": daily_cases.NAMES, "challenge": daily_cases.CHALLENGE,
+                 "transfer": daily_cases.TRANSFER,
                  "all": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE}[args.suite]
         for rep in range(args.rounds):
             e.RUNS = root / str(rep + 1)
