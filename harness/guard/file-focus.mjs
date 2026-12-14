@@ -55,6 +55,13 @@ export function taskScope(message, policy = true) {
   if (staticOnly && /\.(?:js|ps1|py|ts|txt|log|vbs|java|c|cpp|go|rs)\b/.test(text)) return 'static'
   if (!local) return
   if (readonly) {
+    // A bare verb can also occur in a noun or relative clause. Prefer read-only
+    // on ambiguous instructions. Preserve explicit, separate output requests.
+    if (policy === 'strict') {
+      if (/không ghi (?:file|tệp)|do not write|read[- ]only/.test(text)) return 'read'
+      if (!/tạo |cập nhật |sửa |viết vào|ghi (?:vào|ra|file|tệp)|write to|save to|create |update /.test(text))
+        return 'read'
+    }
     const actions = policy === 'legacy' ? text : text.replace(/(?:bản|nhật ký|dòng|chú thích|số|lượt) ghi\b/gu, '')
     if (!/ghi (?!file|tệp)|tạo |cập nhật |sửa |viết vào|write to|save to|create |update /.test(actions)) {
       const discovery = /[*?\[\]]|\b(?:glob|grep|list|discover|folder|directory|recursive|search)\b|liệt kê|tìm tệp|tìm file|mọi tệp|tất cả (?:tệp|file)|đệ quy/
@@ -101,7 +108,11 @@ export function installFileFocus(ctx, mode, daily = false) {
       : fileTools.has(name) && !(direct && (name === 'glob' || name === 'grep')))
     if (!scope && (!allow.includes('read') || !allow.includes('write'))) return
     const dispose = tools.restrict({allow})
-    active.set(agent, {turn, dispose, error: false, direct, scope, allow})
+    // A fallback may still advertise file writers. Independently narrow what
+    // can execute, without changing the tool catalog of the measured policy.
+    const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
+    const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
+    active.set(agent, {turn, dispose, error: false, direct, scope, allow, permitted, readFence})
     owners.set(agent.session, agent)
   })
   // Only defer the catalog. Preserve instructions and explicit skill invocations.

@@ -10,10 +10,30 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_public_daily_evidence(self):
+        folder = runner.ROOT / "results/published/daily-20261215"
+        runner.comparison(folder)
+        seen = set()
+        for source in ("first", "challenge", "precise", "stable", "brief", "local", "strict", "transfer"):
+            path = folder / (source + ".jsonl")
+            for line in path.read_text(encoding="utf8").splitlines():
+                row = json.loads(line)
+                key = (row["arm"], row["case"], row["round"])
+                self.assertNotIn(key, seen)
+                seen.add(key)
+                self.assertFalse(set(row) & {"prompt", "answer", "arguments", "cwd", "input", "trace"})
+                complete = row["status"] == 0 and row["stop"] == "completed" and not row.get("malformed")
+                self.assertEqual(row["passed"], bool(complete and row["scope_ok"] and
+                                 row["answer_ok"] and not row["unrelated_skills"]), key)
+                if row["total_tokens"] is not None:
+                    self.assertEqual(row["total_tokens"], row["input_tokens"] + row["all_output_tokens"], key)
+                self.assertEqual(row["skill_count"], row["calls"].count("skill"))
+        self.assertEqual(len(seen), 84)
+
     def test_comparison_never_substitutes_a_retry_or_drops_a_timeout(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
-            for title in ("first","challenge","precise","stable","brief","local"):
+            for title in ("first","challenge","precise","stable","brief","local","strict"):
                 (path / (title + ".jsonl")).touch()
             p = path / "first.jsonl"
             rows = [dict(arm=arm, case=case, round=1, calls=[], steps=1, seconds=1,

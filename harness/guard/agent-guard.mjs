@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest } from './answer-check.mjs'
-import { installFileFocus } from './file-focus.mjs?scope-v2'
+import { installFileFocus } from './file-focus.mjs?scope-v3'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false } }
@@ -43,7 +43,7 @@ async function makeUserMessage(dshDir) {
 export function apply(ctx, config = {}) {
   const focused = config.fileFocus === true
     ? installFileFocus(ctx, config.fileMode ?? 'inline',
-      ['legacy', 'narrow', 'brief', 'local', true].includes(config.dailyFocus) && config.dailyFocus) : undefined
+      ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -90,7 +90,7 @@ export function apply(ctx, config = {}) {
   }
   ctx.on('tools/pre-execute', async (exec, next) => {
     const scope = focused?.get(exec.agent)
-    if (scope?.scope && !scope.allow.includes(exec.name)) {
+    if ((scope?.scope || scope?.readFence) && !scope.permitted.includes(exec.name)) {
       scope.error = true
       return {kind:'deny', reason:'Công cụ ngoài phạm vi người dùng đã chọn.'}
     }

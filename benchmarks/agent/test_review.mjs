@@ -123,6 +123,36 @@ test('Only explicit user constraints select narrow scopes', () => {
   assert.equal(taskScope({...request('Không dùng công cụ.'),source:{kind:'agent-guard'}}),undefined)
 })
 
+test('Strict keeps explicit read restrictions across noun phrases and fallback data files', async () => {
+  const {agent, claim, masks, hooks} = rig({dailyFocus:'strict'})
+  for(const sentence of ['Chỉ đọc records.tsv offline. Gộp bản ghi theo tên.',
+      'Chỉ đọc schedule.csv offline. Dùng ngày ghi trong tài liệu.',
+      'Đọc report.json offline, không ghi file. Tạo câu trả lời ngắn.']) {
+    claim(request(sentence))
+    assert.deepEqual(masks,[['read','glob','grep','mcp__agent_tools__run_python']])
+    for(const name of ['write','apply_patch','edit','skill','pwsh']){
+      const result = await hooks['tools/pre-execute']({agent,name},async()=>assert.fail())
+      assert.equal(result.kind,'deny')
+    }
+  }
+  claim(request('Đọc input.json và ghi output.json offline.'))
+  assert.ok(masks[0].includes('write'))
+})
+
+test('Execution fence rejects writes even when fallback advertised a writer', async () => {
+  const {agent, claim, masks, hooks} = rig({dailyFocus:'legacy'})
+  claim(request('Chỉ đọc records.tsv offline. Đếm số bản ghi mới.'))
+  assert.ok(masks[0].includes('write'))
+  for (const name of ['write','edit','apply_patch','skill','pwsh']) {
+    const result = await hooks['tools/pre-execute']({agent,name},async()=>assert.fail())
+    assert.equal(result.kind,'deny')
+  }
+  const read = await hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path:'README.md'}},async()=>'ok')
+  assert.equal(read,'ok')
+  hooks['session/event'](agent.session,{type:'turn/end'})
+  assert.deepEqual(masks,[])
+})
+
 test('Read-only work cannot invoke writers, upload samples or rerun an accepted answer', async () => {
   const {agent, claim, masks, hooks, reviews, pre} = rig({dailyFocus:true})
   const user = request('Chỉ đọc tệp sources.md offline.')
@@ -187,7 +217,7 @@ test('Trial tool boundaries are enforced independently of the route', async () =
 })
 
 test('Web entry point keeps read-only restrictions separate from the two-tool experiment', async () => {
-  const {apply: web} = await import('../../harness/guard/index.mjs')
+  const {apply: web} = await import('../../harness/guard/dsh.mjs')
   for(const [config,expected] of [[{},['read','glob']],[{dailyFocus:'legacy'},['read','glob']],
        [{dailyFocus:true},['read','glob']],[{dailyFocus:'narrow'},['read']],[{dailyFocus:false},undefined],
        [{dailyFocus:'local'},['read','glob']],[{dailyFocus:'brief'},['read','glob']]]) {

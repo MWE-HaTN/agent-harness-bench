@@ -1,8 +1,8 @@
 // Separate Cordis entry point for live Web profiles. The CLI benchmark
 // deliberately keeps the legacy policy unless its trial opts in.
-import { apply as install } from './agent-guard.mjs?web-v2'
+import { apply as install } from './agent-guard.mjs?web-v3'
 import { appendFileSync } from 'node:fs'
-export { name, inject } from './agent-guard.mjs?web-v2'
+export { name, inject } from './agent-guard.mjs?web-v3'
 
 export function apply(ctx, config = {}) {
   const options = { fileFocus: true, dailyFocus: 'legacy', ...config }

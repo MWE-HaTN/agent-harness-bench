@@ -14,7 +14,7 @@ import daily_cases
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
-            "brief": "brief", "local": "local"}
+            "brief": "brief", "local": "local", "strict": "strict"}
 
 
 def snapshot(ws):
@@ -213,7 +213,7 @@ def comparison(folder):
     expected = set(ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE)
     rows = []
     seen = set()
-    for name in ("first", "challenge", "precise", "stable", "brief", "local"):
+    for name in ("first", "challenge", "precise", "stable", "brief", "local", "strict"):
         path = folder / (name + ".jsonl")
         for line in path.read_text(encoding="utf8").splitlines():
             row = json.loads(line)

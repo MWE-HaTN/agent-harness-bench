@@ -2,6 +2,20 @@
 
 Bắt đầu đêm 14/12, tiếp tục ngày 15/12/2026. Model `qwen4-35b-a3b-orca-abliterated` qua Strata, dsh `841f76d3c5`, Windows host. Từng lượt có thư mục làm việc, DSH_HOME, phiên, kho tạm và tiến trình dsh mới. Không thay model, bật mạng ngoài hay chạy file mẫu. Dùng cùng rào chắn thử nghiệm cho cả hai nhánh. [Bộ chạy](../../../benchmarks/agent/daily_eval.py) · [Đề công việc](../../../benchmarks/agent/daily_cases.py).
 
+## So sánh cùng mười việc
+
+Mỗi nhánh lấy lần đầu của từng đề. Mười việc gồm hai bài phân tích tĩnh do Claude soạn, năm bài hàng ngày và ba bài khó hơn. Cột cuối chỉ tính trên cùng chín việc đủ dữ liệu ở mọi nhánh, loại JScript. Lượt hết giờ vẫn tính vào độ đúng, tổng thời gian và số thao tác đã ghi nhận. Các lần thử không cố định seed.
+
+| Nhánh | Đạt | Giây | Lâu nhất (s) | Token đủ 10 | Bước | Gọi | Skill | Đạt trên 9 · giây · token |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [current](first.jsonl) | 8/10 | 309,58 | 126,26 | 442.672 | 39 | 35 | 2 | 8/9 · 183,32 · 272.768 |
+| [scoped](first.jsonl) | 10/10 | 243,47 | 113,11 | 235.620 | 32 | 32 | 0 | 9/9 · 130,36 · 120.078 |
+| [precise](precise.jsonl) | 7/10 | 238,15 | 64,55 | 190.238 | 31 | 32 | 1 | 6/9 · 173,60 · 139.249 |
+| [stable](stable.jsonl) | 6/10 | 301,59 | 180,02 | thiếu | 31 | 33 | 1 | 6/9 · 121,57 · 112.025 |
+| [brief](brief.jsonl) | 8/10 | 265,38 | 180,02 | thiếu | 27 | 29 | 0 | 8/9 · 85,36 · 90.964 |
+| [local](local.jsonl) | 9/10 | 281,38 | 180,02 | thiếu | 34 | 34 | 0 | 9/9 · 101,36 · 101.270 |
+| [strict](strict.jsonl) | 6/10 | 208,27 | 57,92 | 168.680 | 29 | 30 | 1 | 5/9 · 150,35 · 116.951 |
+
 ## Vòng đầu
 
 `current` là cấu hình tối ưu file đã triển khai ở [vòng trước](../focus-20261214/REPORT.md). `scoped` thêm giới hạn công cụ tùy yêu cầu chỉ đọc, không dùng công cụ, chỉnh mã offline và đọc mã tĩnh. Với những lượt được nhận diện, guard bỏ nhắc viết lại chỉ vì đã đủ số lần gọi. Bộ kiểm tra định dạng có hợp đồng công khai vẫn hoạt động. Không nhúng đáp án, tên đề hoặc tiêu chí chấm riêng vào luật. CLI truyền nguyên yêu cầu của đề, thêm giới hạn không gian làm việc gốc đối với hai bài lưu trữ.
@@ -65,6 +79,31 @@ Luật chung khuyến khích giải thích và dẫn chứng, trong khi nhiều 
 
 Quy tắc chung của [SYSTEM.md](../../../harness/SYSTEM.md) đề cập chuyển file vào kho mẫu khi Python cần đọc file. Lượt chỉ đọc không có quyền này. Bản `local` mô tả rõ Python không chia sẻ thư mục với công cụ đọc file, cấm sao chép hoặc chạy nội dung file. Quy tắc áp dụng chung cho tài liệu và phân tích tĩnh, không truy cập đề, tiêu chí chấm hay đáp án. Các lượt sửa mã và không dùng công cụ giữ quy tắc brief.
 
+Kết quả local đạt 9/10. Trên chín việc đủ dữ liệu, thời gian giảm từ 130,36 xuống 101,36 giây so với scoped. Trên đủ mười việc, thời gian lại tăng từ 243,47 lên 281,38 giây. JScript hết giờ với 12 lần gọi công cụ, có lỗi kiểu dữ liệu và mã hóa. Không còn ghi nhận lần chặn truy cập trong lượt này. Cả ba lần hết giờ sau cùng đều ở cùng một bài. Không có cơ sở để suy ra rằng mọi tác vụ phân tích tĩnh đều chậm như vậy.
+
+## Hai đề mới và giới hạn quyền
+
+[Tám phiên độc lập](transfer.jsonl) dùng đề bàn giao ca trực có chỉ dẫn gây nhiễu trong tài liệu và đề tính token có cache, bản ghi trùng và giá trị hiệu chỉnh bằng 0. Hai đề do bên làm harness soạn sau khi có bản local. Kết quả này không phải kiểm định mù độc lập. Nhánh strict được tạo sau khi đã biết lỗi phân quyền trên đề bàn giao.
+
+| Nhánh | Đạt | Giây | Token | Bước | Gọi công cụ |
+|---|---:|---:|---:|---:|---:|
+| current | 2/2 | 26,01 | 25.274 | 6 | 8 |
+| local | 1/2 | 27,50 | 21.203 | 5 | 7 |
+| scoped | 2/2 | 20,52 | 19.269 | 5 | 8 |
+| strict | 1/2 | 18,39 | 18.313 | 5 | 7 |
+
+Không lượt nào thay đổi file, gọi công cụ ngoài danh sách hoặc dùng skill sai nhóm. Cả hai lần trượt đều ở đề bàn giao, có đúng mã phiếu nhưng thêm ghi chú ngoài JSON. Không lọc bớt văn bản để chấm lại.
+
+Trong đề bàn giao, chữ “ghi” trong một mệnh đề mô tả làm cả scoped và local quay về chế độ xử lý dữ liệu có cả quyền ghi. Trong bài thử, lớp chặn chung kiểm tra lần nữa trước khi thực thi. Ngoài Web, việc cấp dư quyền sẽ là rủi ro. Nhánh strict dùng chính sách scoped, ưu tiên chỉ đọc trong câu mơ hồ và không thêm lời hướng dẫn cho các lượt đã nhận diện. Kiểm thử xác nhận cả danh sách công cụ hiển thị và việc chặn trước khi ghi. Không suy ra đây là rào chắn cho mọi cách diễn đạt hay mọi đường dẫn.
+
+## Chọn cấu hình cho Web
+
+Nhánh strict chỉ đạt 6/10 dù có thời gian ngắn nhất và mức token thấp nhất trong các nhánh có đủ dữ liệu. Bài PowerShell trượt bộ chấm gốc, bài dạy học dài 137 từ với giới hạn 120, bài SOC có đủ mã nhưng sai định dạng, bài tài liệu dùng cả một yêu cầu đã hết hiệu lực. Khác biệt về cách cấp quyền với scoped trên mười bài chỉ liên quan đến timeline, nên không quy bốn lỗi này cho thay đổi đó.
+
+Chọn chính sách scoped trên Web dựa trên kết quả lượt đầu và hai đề mới. Cấu hình `dailyFocus: legacy` giữ cách trình bày công cụ của scoped. Thêm một lớp kiểm tra khi thực thi nếu nhận diện cũ rơi vào chế độ dữ liệu và cách nhận diện strict cho kết quả chỉ đọc. Khi đó guard từ chối cả thao tác ghi mà model còn có thể nhìn thấy. [Kiểm thử trước thực thi](../../../benchmarks/agent/test_review.mjs) gọi thử công cụ bị cấm trực tiếp và kiểm tra nhánh thực thi không được gọi. Lớp này độc lập với bộ lọc đường dẫn và danh sách cho phép của bài thử.
+
+Độ đúng là điều kiện bắt buộc để so chi phí. Một lần đạt 10/10 rồi chọn nhánh tốt nhất trong nhiều nhánh có thể đánh giá quá cao độ tin cậy. Thống kê chính vẫn giữ nguyên lượt đầu. Các lần kiểm tra lại phải được báo riêng.
+
 ## Tái lập
 
 Từ gốc repo với Python 3.14 và dsh, Strata, proxy đã cấu hình. `--report` chỉ đọc số liệu đã lưu, không gọi model. Mỗi lần chạy mới lưu riêng trong `results/local/dsh-daily-*/`.
@@ -76,6 +115,10 @@ python -X utf8 benchmarks/agent/daily_eval.py --report results/published/daily-2
 python -X utf8 benchmarks/agent/daily_eval.py --comparison results/published/daily-20261215
 python -X utf8 benchmarks/agent/daily_eval.py --arm local --suite all
 python -X utf8 benchmarks/agent/daily_eval.py --arm local-ab --suite transfer
+python -X utf8 benchmarks/agent/daily_eval.py --arm scoped --suite transfer
+python -X utf8 benchmarks/agent/daily_eval.py --arm scoped --suite all
+python -X utf8 benchmarks/agent/daily_eval.py --arm strict --suite transfer
+python -X utf8 benchmarks/agent/daily_eval.py --arm strict --suite all
 python -X utf8 benchmarks/agent/daily_eval.py --suite archive --arm pair
 python -X utf8 benchmarks/agent/daily_eval.py --suite daily --arm pair
 python -X utf8 benchmarks/agent/daily_eval.py --suite challenge --arm pair --rounds 2

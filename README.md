@@ -14,7 +14,7 @@ Bộ 20 đề cũ dùng để kiểm tra hồi quy. Lệnh `trial` so sánh hai 
 
 [Giới hạn bước sửa trên 8 đề](results/published/bounded-20261214/REPORT.md) · [Phân tích chi phí](docs/research_harness.md#thu-bounded) · [Kiểm tra bản nháp](results/published/check-20261214/REPORT.md) · [Thử ngưỡng nhắc](results/published/pilot-20261214/README.md)
 
-CLI giữ `harness-v3` để so sánh lịch sử. Trên Web, chế độ gọn tự chọn cho yêu cầu xử lý file dữ liệu ngắn có nêu rõ làm ngoại tuyến. Các việc khác tiếp tục dùng cấu hình thông thường.
+CLI giữ `harness-v3` để so sánh lịch sử. Trên Web, guard giới hạn công cụ theo từng lượt có yêu cầu rõ về quyền, gồm không dùng công cụ, đọc dữ liệu offline, đọc mã tĩnh và sửa mã không chạy. [Thiết lập và cách tắt](harness/README.md#chế-độ-gọn-cho-dữ-liệu-ngoại-tuyến).
 
 ## Cấu trúc dự án
 
