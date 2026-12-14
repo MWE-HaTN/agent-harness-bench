@@ -4,6 +4,8 @@
 
 **[dsh Web trên Windows](harness/README.md#dsh-web-trên-windows)** chạy trực tiếp trên máy chủ bằng Node.js và Python. Chế độ mặc định là `host`. Không cần Docker hoặc WSL.
 
+**[Theo dõi chất lượng dsh Web](docs/QUY-TRINH-TEST.md#theo-doi-web)** · Mở `results/local/web/index.html` trên máy. Báo cáo hiển thị thời gian, token, công cụ, skill và những lượt cần xem lại. Chỉ chấm tự động khi khớp một bài có tiêu chí kiểm chứng.
+
 Bộ 20 đề cũ dùng để kiểm tra hồi quy. Lệnh `trial` so sánh hai cách tự kiểm tra trên đề mới, đo cả độ đúng, thời gian và token.
 
 [Giới hạn bước sửa trên 8 đề](results/published/bounded-20261214/REPORT.md) · [Phân tích chi phí](docs/research_harness.md#thu-bounded) · [Kiểm tra bản nháp](results/published/check-20261214/REPORT.md) · [Thử ngưỡng nhắc](results/published/pilot-20261214/README.md)

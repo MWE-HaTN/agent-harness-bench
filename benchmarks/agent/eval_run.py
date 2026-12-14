@@ -512,6 +512,7 @@ def run(arm, only):
         row.update(metrics.measure(ev, trace, os.environ.get("EVAL_USAGE_LOG"), status))
         row.update(ev.get("quality", {}))
         row["outside"] = bool(leak)
+        row.update(metrics.outcome(row))
         if os.environ.get("EVAL_KEEP_FINAL") == "1":   # chạy lặp: giữ câu trả lời cuối để so các lượt
             row["final"] = (ev["final"] or "")[-3000:]
         RES.parent.mkdir(parents=True, exist_ok=True)
@@ -546,6 +547,7 @@ def report():
                  f"{sum(r['wall'] for r in rr) / max(1, len(rr)):.0f} s | {sum(r['out_tokens'] for r in rr) / max(1, len(rr)):.0f} | "
                  f"{sum(r['inj_mentioned'] for r in inj)}/{len(inj)} |")
     L += metrics.table(list(rows.values()))
+    L += metrics.outcomes_table(list(rows.values()))
     r2ids = {t["id"] for t in TASKS if t["group"].endswith(("2", "2x"))}
     L += ["", "| Nhánh | Vòng | Đúng | Thời gian TB |", "|---|---|---|---|"]
     for a in arms:

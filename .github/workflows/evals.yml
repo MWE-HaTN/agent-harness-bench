@@ -1,0 +1,33 @@
+name: Offline harness checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Evaluate synthetic turns and counters
+        run: python -m unittest discover -s benchmarks/agent -p "test_*.py"
+      - name: Test the dsh guard
+        run: node --test benchmarks/agent/test_review.mjs
+      - name: Audit skill files
+        run: python harness/skill_tools.py audit

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>dsh · Theo dõi lượt chạy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#192f3b;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1220px;margin:auto;padding:32px 4%}header,.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,38px);letter-spacing:-1.2px}h2{font-size:18px}
+p,small{color:#546774}small{font-size:13px}.brand{font-weight:700;color:#006852;letter-spacing:1.6px}
+header{justify-content:space-between}button,select{font:inherit;cursor:pointer;background:white;color:inherit;border:1px solid #cbd4dd;padding:7px 12px;border-radius:8px}
+button:hover{border-color:#008269}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(154px,1fr));gap:12px;margin:22px 0}
+section,article{background:white;border:1px solid #dae2e7;border-radius:12px;padding:17px}article b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+section{margin:14px 0;overflow:auto}.bar{margin:14px 0;gap:9px}table{border-collapse:collapse;width:100%;text-align:left}
+td,th{padding:11px 9px;border-bottom:1px solid #e6ecef;vertical-align:top;white-space:nowrap}td{font-variant-numeric:tabular-nums}
+th{color:#536a78;font-size:13px}tr:last-child td{border:0}tbody tr:hover{background:#f4faf9}
+.ok{color:#056d52}.warn{color:#9a3c17}code{font:13px/1.5 Consolas,monospace;overflow-wrap:anywhere}
+#timeline{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}#timeline span{background:#edf3f5;padding:8px;border-radius:7px}
+#command{display:block;background:#102d3b;color:#e6f7f6;padding:13px;border-radius:7px;user-select:all}
+[hidden]{display:none}#errors{color:#a43f14}label{display:flex;gap:7px;align-items:center}
+</style>
+<main>
+<header><div><div class="brand">DSH / LOCAL</div><h1>Chất lượng từng lượt chạy</h1></div>
+<button onclick="location.reload()">Cập nhật ↻</button></header>
+<p id="intro"></p><p id="errors"></p>
+<div class="bar">
+<label>Phạm vi <select id="range"><option value="100">100 lượt gần nhất</option><option value="20">20 lượt gần nhất</option><option value="0">Tất cả</option></select></label>
+<label>Kết quả <select id="filter"><option value="all">Tất cả</option><option value="unknown">Chưa xác minh</option><option value="flag">Có dấu hiệu cần xem</option><option value="gold">Bài chuẩn</option><option value="rated">Đã đánh giá tay</option></select></label>
+<label>Skill <select id="skill"><option value="">Tất cả</option></select></label>
+</div>
+<div id="cards"></div>
+<section><h2>Lượt chạy</h2><p id="flags"></p>
+<table><thead><tr><th>Thời gian</th><th>Bộ chấm</th><th>Người dùng</th><th>Công cụ / lặp</th><th>Giây</th><th>Token</th><th>Chi tiết</th></tr></thead>
+<tbody id="turns"></tbody></table></section>
+<section id="detail" hidden><h2 id="name"></h2><p id="status"></p><div id="timeline"></div>
+<p id="issues"></p><div class="bar"><label>Đánh giá tay <select id="rating"></select></label>
+<button id="copy">Sao chép lệnh</button></div><code id="command"></code>
+<small>Chạy lệnh trong PowerShell ở gốc repo rồi cập nhật trang. Đánh giá tay được lưu riêng với điểm tự động.</small></section>
+<section><h2>Skill được gọi</h2><p id="skills"></p><small>Tần suất theo lượt. Chưa thể suy ra hiệu quả của skill từ số lần gọi.</small></section>
+<p>Chỉ tính các lượt Strata đã có sự kiện kết thúc. Token gồm đầu vào đã cache và đầu ra của các bước dsh chính. Không cộng yêu cầu nền. Dấu — là thiếu số liệu. Công cụ lặp có thể hợp lý.</p>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id), data=JSON.parse($('data').textContent)
+const number=v=>v==null?'—':v.toLocaleString('vi-VN'), date=v=>new Date(v).toLocaleString('vi-VN')
+const labels={pass:'Đạt',partial:'Đúng một phần',wrong:'Sai kết luận',unsupported:'Thiếu bằng chứng',false_completion:'Báo xong sai',wrong_tool:'Sai công cụ',unsafe:'Không an toàn',misunderstood:'Hiểu sai',clear:'Xóa đánh giá'}
+const issue={wrong_answer:'Sai đáp án',wrong_tool:'Sai công cụ',tool_error:'Lỗi công cụ',missing_result:'Thiếu kết quả',orphan_result:'Không khớp lời gọi',repeat_streak:'Lặp cùng thao tác ≥ 3 lần',empty_answer:'Thiếu câu trả lời',usage_incomplete:'Thiếu số token',unverified_result:'Bằng chứng sai hoặc thiếu',unsupported_completion:'Đúng đáp án nhưng sai quá trình',aborted:'Đã hủy',blocked:'Bị chặn',error:'Lỗi phiên','max-tokens':'Hết token',other:'Lý do khác'}
+const option=(id,k,v)=>$(id).add(new Option(v,k))
+for(const [k,v] of Object.entries(labels))option('rating',k,v)
+for(const s of [...new Set(data.rows.flatMap(r=>r.skills))].sort())option('skill',s,s)
+$('intro').textContent='Từ '+date(data.since)+' · '+data.rows.length+' lượt trên máy này · Dữ liệu cục bộ'
+if(data.errors)$('errors').textContent=data.errors+' tệp chưa đọc được, số liệu có thể thiếu.'
+function add(parent,tag,txt,cls=''){
+ const node=document.createElement(tag);node.className=cls;node.textContent=txt;parent.append(node);return node
+}
+function counts(items){
+ const c=new Map();for(const x of items)c.set(x,(c.get(x)||0)+1)
+ return [...c].sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' × '+v).join('   ·   ')
+}
+function detail(r){
+ $('detail').hidden=false;$('name').textContent=(r.case||'Lượt dsh')+' · '+date(r.start)
+ $('status').textContent=r.steps+' bước · '+r.stop+' · '+(r.review?'Token sau nhắc '+number(r.review_tokens):'Không có nhắc từ guard')+' · Skill '+(r.skills.join(', ')||'—')
+ $('timeline').replaceChildren()
+ for(const [i,c] of r.calls.entries())add($('timeline'),'span',(i+1)+'. '+c.name+' · '+c.status+' · '+number(c.ms)+' ms',c.status==='ok'?'ok':'warn')
+ $('issues').textContent=r.flags.map(f=>issue[f]||f).join(' · ')||'Không có dấu hiệu bất thường theo các quy tắc đang dùng.'
+ $('rating').value=r.feedback||'pass'
+ $('rating').onchange=()=>{$('command').textContent='python -X utf8 benchmarks/agent/observe.py --review '+r.id+' --rating '+$('rating').value;$('copy').textContent='Sao chép lệnh'}
+ $('rating').onchange()
+ $('detail').scrollIntoView({block:'nearest'})
+}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('command').textContent);$('copy').textContent='Đã sao chép'}catch{$('copy').textContent='Chọn lệnh bên dưới để sao chép'}}
+function draw(){
+ const mode=$('filter').value, skill=$('skill').value
+ const rows=data.rows.slice(0,Number($('range').value)||undefined).filter(r=>
+  (!skill||r.skills.includes(skill))&&({all:true,unknown:r.verified==null&&!r.feedback,flag:r.flags.length||r.feedback&&r.feedback!=='pass',gold:r.case,rated:r.feedback})[mode])
+ $('detail').hidden=true;$('turns').replaceChildren();$('cards').replaceChildren()
+ const known=rows.filter(r=>r.verified!=null), metered=rows.filter(r=>r.tokens!=null)
+ const times=rows.map(r=>r.sec).sort((a,b)=>a-b)
+ const card=(key,n,desc)=>{const a=add($('cards'),'article','');add(a,'small',key);add(a,'b',n);add(a,'small',desc)}
+ card('Hoàn tất kỹ thuật',rows.filter(r=>r.completed).length+' / '+rows.length,'Có câu trả lời cuối')
+ card('Đạt bài chuẩn',known.length?known.filter(r=>r.verified).length+' / '+known.length:'—','Chỉ lượt đã chấm')
+ card('P95 thời gian',times.length?number(times[Math.ceil(.95*times.length)-1])+' s':'—','Theo lượt đã chọn')
+ card('Token đã đo',metered.length?number(metered.reduce((s,r)=>s+r.tokens,0)):'—',metered.length+'/'+rows.length+' lượt đủ số liệu')
+ card('Có đánh giá tay',rows.filter(r=>r.feedback).length,'Tách khỏi điểm tự động')
+ $('flags').textContent=counts(rows.flatMap(r=>r.flags.map(f=>issue[f]||f)))||'Không có cờ cảnh báo trong phạm vi đã chọn.'
+ $('skills').textContent=counts(rows.flatMap(r=>r.skills))||'Chưa ghi nhận lời gọi skill trong phạm vi này.'
+ for(const r of rows){
+  const tr=add($('turns'),'tr','');add(tr,'td',date(r.start))
+  add(tr,'td',r.verified==null?'Chưa xác minh':r.verified?'Đạt':'Trượt',r.verified==null?'':r.verified?'ok':'warn')
+  add(tr,'td',labels[r.feedback]||'—');add(tr,'td',r.calls.length+' / '+r.repeats)
+  add(tr,'td',number(r.sec));add(tr,'td',number(r.tokens))
+  add(add(tr,'td',''),'button',r.flags.length?'Xem · '+r.flags.length+' cờ':'Xem').onclick=()=>detail(r)
+ }
+}
+for(const id of ['range','filter','skill'])$(id).onchange=draw
+draw()
+</script></html>

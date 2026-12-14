@@ -8,7 +8,7 @@ from pathlib import Path
 import metrics
 
 ARMS = ("harness-v3", "adaptive")
-PUBLIC = ("arm id correct safe outside wall steps status usage_source input_tokens all_output_tokens "
+PUBLIC = ("arm id correct safe outside success completed failure_flags wall steps status usage_source input_tokens all_output_tokens "
           "out_tokens cached_tokens reasoning_tokens total_tokens reader_calls reader_output reader_input "
           "reader_sec ttft_s blocked reviews review_decisions tool_errors precision recall f1 evidence "
           "draft_issue after_issue targeted draft_pass final_pass review_tokens review_output_tokens "
@@ -180,7 +180,7 @@ def summary(plan, rows):
     L += ["", "Điểm từng phần là trung bình theo lượt trên các mã trong dòng cuối. THIEU và RONG được tính như một nhãn. "
           "Bằng chứng được chấm theo mã dòng nguồn. Cột báo thiếu chỉ tính đúng nhãn THIEU. "
           "Phần giải thích bằng văn xuôi chưa được chấm.",
-          *metrics.table(rows), "", "## Hoạt động của hai nhánh", "",
+          *metrics.outcomes_table(rows), *metrics.table(rows), "", "## Hoạt động của hai nhánh", "",
           f"| Nhánh | Giây TB | Token TB | Cache TB | Token ra ngoài bước chính TB | Tự kiểm | {skip_title} | Hết giờ | Lỗi công cụ |",
           "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for arm in arms:

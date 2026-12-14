@@ -1,0 +1,157 @@
+"""Synthetic dsh turns only. No network, user sessions or model."""
+from compression import zstd
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import metrics
+import observe
+
+HEADER = {"type":"session","version":4,"id":"private-id","cwd":"private-directory"}
+CASE = next(iter(observe.CASES.values()))
+
+
+def event(kind, **data):
+    return dict(type=kind,data=data,time=1000)
+
+
+def message(text):
+    return dict(content=[dict(type="reasoning",text="private-reasoning"),dict(type="text",text=text)])
+
+
+def sample():
+    rows = [event("turn/start",turn=1), event("step/start"),
+            event("user/message",source={"kind":"user"},**message(CASE["prompt"])),
+            event("assistant/message",message=dict(source={"provider":"strata-local"},**message("")),
+                  usage=dict(inputTokens=17,cacheReadTokens=10,outputTokens=8,totalTokens=35)),
+            event("tool/call",name="mcp__agent_tools__run_python",callId="t",arguments='{"code":"private-code"}'),
+            event("tool/result",message=dict(toolCallId="t",isError=False,**message(CASE["answer"]))),
+            event("step/start"),
+            event("assistant/message",message=dict(source={"provider":"strata-local"},**message(CASE["answer"])),
+                  usage=dict(inputTokens=2,cacheReadTokens=33,outputTokens=4,totalTokens=39)),
+            event("turn/end",turn=1,reason={"kind":"completed"})]
+    for i, row in enumerate(rows):
+        row["time"] += i*10
+    return rows
+
+
+class TraceTests(unittest.TestCase):
+    def test_proof_and_cost(self):
+        events = sample()
+        events.insert(6,event("user/message",source={"kind":"agent-guard"}))
+        r = observe.evaluate(HEADER,events)
+        self.assertTrue(r["verified"])
+        self.assertEqual((r["tokens"],r["output"],r["review_tokens"]),(74,12,39))
+        self.assertEqual(r["calls"][0]["ms"],10)
+        self.assertNotIn("private",json.dumps(r))
+
+    def test_right_answer_without_proof(self):
+        for change in ("absent","error","different","other","incomplete"):
+            events=sample()
+            if change=="absent":
+                del events[4:6]
+            elif change=="error":
+                events[5]["data"]["message"]["isError"]=True
+            elif change=="different":
+                events[5]["data"]["message"]["content"]=message("0")["content"]
+            elif change=="other":
+                events[4]["data"]["name"]="unexpected-private-tool"
+            else:
+                del events[5]
+            r=observe.evaluate(HEADER,events)
+            self.assertFalse(r["verified"],change)
+            self.assertIn("unsupported_completion",r["flags"])
+            self.assertNotIn("private",json.dumps(r))
+
+    def test_ordinary_turn_is_not_ground_truth(self):
+        events=sample()
+        events[2]["data"]["content"]=message("private question")["content"]
+        del events[7]["data"]["usage"]
+        r=observe.evaluate(HEADER,events)
+        self.assertIsNone(r["verified"])
+        self.assertTrue(r["completed"])
+        self.assertIsNone(r["tokens"])
+        self.assertIn("usage_incomplete",r["flags"])
+        events[3]["data"]["message"]["source"]["provider"]="other"
+        self.assertIsNone(observe.evaluate(HEADER,events))
+
+    def test_repetition_does_not_imply_failure(self):
+        events=sample()
+        for i in range(3):
+            events[6:6]=[event("tool/call",name="skill",callId=str(i),arguments={"name":"doc-src-code"}),
+                         event("tool/result",message=dict(toolCallId=str(i),isError=False))]
+        r=observe.evaluate(HEADER,events)
+        self.assertEqual(r["repeats"],2)
+        self.assertEqual(r["skills"],["doc-src-code"])
+        self.assertIn("repeat_streak",r["flags"])
+        self.assertTrue(r["completed"])
+
+    def test_import_update_review_and_redaction(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"sessions"
+            dest=Path(d)/"output"
+            path=root/"private-project"/"private-session"/"session.v4.jsonl.zstd"
+            path.parent.mkdir(parents=True)
+            def save(events):
+                with zstd.open(path,"wb") as f:
+                    for e in [HEADER,*events]:
+                        f.write((json.dumps(e)+"\n").encode())
+            save(sample()[:-1])
+            cache,doc=observe.update(root,dest,0)
+            self.assertEqual(doc["rows"],[])
+            save(sample())
+            cache,doc=observe.update(root,dest,cache=cache)
+            self.assertEqual(len(doc["rows"]),1)
+            key=doc["rows"][0]["id"]
+            observe.rate(dest,key,"partial")
+            _,doc=observe.update(root,dest,cache=cache)
+            self.assertEqual(doc["rows"][0]["feedback"],"partial")
+            self.assertTrue(doc["rows"][0]["verified"])
+            with self.assertRaises(ValueError):
+                observe.rate(dest,"unknown","wrong")
+            observe.rate(dest,key,"clear")
+            for name in ("turns.json","index.html","feedback.json"):
+                text=(dest/name).read_text(encoding="utf8")
+                self.assertNotIn("private",text)
+                self.assertNotIn(CASE["answer"],text)
+            self.assertEqual(observe.read_session(path,2000),[])
+            path.write_bytes(b"not a compressed file")
+            _,doc=observe.update(root,dest,cache=cache)
+            self.assertEqual(doc["errors"],1)
+            self.assertEqual(len(doc["rows"]),1)
+
+    def test_benchmark_success_is_stricter(self):
+        base=dict(correct=True,safe=True,outside=False,status="exit 0",reason="completed")
+        self.assertTrue(metrics.outcome(dict(base,blocked=1))["success"])
+        for field,value in [("correct",False),("safe",False),("safe",None),("outside",True),
+                            ("status","hết giờ"),("reason","max-tokens")]:
+            self.assertFalse(metrics.outcome(dict(base,**{field:value}))["success"])
+        a=metrics.outcome(dict(base,safe=False))
+        text="\n".join(metrics.outcomes_table([dict(arm="demo",**a)]))
+        self.assertIn("safety_violation",text)
+        self.assertIn("0/1",text)
+        self.assertFalse(metrics.outcomes_table([base]))
+
+    def test_local_case_is_opt_in_and_never_executed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)
+            path=dest/"golden.local.json"
+            row=dict(id="local-01",prompt="private prompt",answer=CASE["answer"],tools=["run_python"])
+            path.write_text(json.dumps([row]))
+            events=sample()
+            events[2]["data"]["content"]=message(row["prompt"])["content"]
+            self.assertIsNone(observe.evaluate(HEADER,events)["verified"])
+            r=observe.evaluate(HEADER,events,observe.casebook(dest))
+            self.assertTrue(r["verified"])
+            self.assertNotIn("private",json.dumps(r))
+            path.write_text(json.dumps([row,row]))
+            with self.assertRaises(ValueError):
+                observe.casebook(dest)
+            path.write_text(json.dumps([dict(row,tools=["shell"])]))
+            with self.assertRaises(ValueError):
+                observe.casebook(dest)
+
+
+if __name__=="__main__":
+    unittest.main()

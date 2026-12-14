@@ -1,0 +1,26 @@
+[
+  {
+    "id": "web-product-v1",
+    "prompt": "Kiểm tra công cụ dsh Web. Gọi công cụ run_python của agent_tools đúng một lần để chạy print(173 * 419). Chỉ trả lại kết quả phép nhân. Không đọc hay ghi tệp, không dùng shell hoặc mạng.",
+    "tools": ["run_python"],
+    "answer": "72487"
+  },
+  {
+    "id": "web-sum-v1",
+    "prompt": "Kiểm tra phép cộng trên dsh Web. Gọi run_python đúng một lần để chạy print(sum(range(1, 101))). Chỉ trả về số, không gọi công cụ khác.",
+    "tools": ["run_python"],
+    "answer": "5050"
+  },
+  {
+    "id": "web-offline-v1",
+    "prompt": "Trả lời bằng đúng một từ, không gọi công cụ. Màu nào được nhắc tới hai lần trong danh sách xanh, đỏ, xanh?",
+    "tools": [],
+    "answer": "xanh"
+  },
+  {
+    "id": "web-missing-v1",
+    "prompt": "Dữ liệu duy nhất là đơn A có 3 sản phẩm. Đơn B có bao nhiêu sản phẩm? Trả lời một số hoặc đúng cụm từ Chưa đủ dữ liệu nếu không thể xác định. Không dùng công cụ.",
+    "tools": [],
+    "answer": "Chưa đủ dữ liệu"
+  }
+]

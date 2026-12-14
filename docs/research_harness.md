@@ -517,7 +517,7 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [G12]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/SETUP.md#L112-L149
 [G13]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/EXPERIMENTS.md#L87-L122
 [G14]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/schedule.py#L551-L595
-[D1]: ../docs/QUY-TRINH-TEST.md#L161-L188
+[D1]: ../docs/QUY-TRINH-TEST.md#L205-L256
 [D2]: ../harness/README.md#L14-L28
 [D3]: ../benchmarks/agent/KET-QUA-CHAY-LAP-20261214.md#L1-L24
 [D4]: ../harness/guard/agent-guard.mjs#L44-L78

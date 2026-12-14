@@ -158,6 +158,50 @@ Bản tham chiếu nằm trong [results/published/agent](../results/published/ag
 
 <a id="thu-hai-cach-tu-kiem-tra"></a>
 
+<a id="theo-doi-web"></a>
+## Theo dõi chất lượng dsh Web
+
+Mở `results/local/web/index.html` bằng trình duyệt. Chọn **Xem** để kiểm tra thứ tự công cụ, kết quả trả về, thời gian từng lệnh và số token sau nhắc. **Cập nhật** nạp lại tệp gần nhất. Trong PowerShell tại gốc repo, có thể tạo và mở báo cáo bằng hai lệnh sau.
+
+```powershell
+python -X utf8 benchmarks/agent/observe.py
+Start-Process -FilePath (Resolve-Path -LiteralPath 'results/local/web/index.html').Path
+```
+
+### Cách thu thập
+
+Python 3.14 đọc nhật ký dsh v4 từ `DSH_HOME/sessions`, mặc định là `~/.dsh/sessions`. Chạy `python -X utf8 benchmarks/agent/observe.py --watch` để kiểm tra mỗi 15 giây, nhấn Ctrl+C để dừng nếu đang chạy trong terminal. Launcher Windows của máy gốc tự chạy bộ theo dõi cùng dsh. Tệp `watch.json` lưu thời điểm kiểm tra gần nhất, mã tiến trình và số tệp lỗi. Khi có lỗi đọc, bộ theo dõi thử lại ở vòng kế tiếp.
+
+- Lần đầu chỉ nhận các lượt bắt đầu từ thời điểm bật. Để nhập một khoảng đã chọn, dùng `--since 2026-12-14T20:07:55` ở lần đầu tiên, theo giờ máy. Mốc này lưu trong `since.json`. Không cần mở cổng, gửi dữ liệu lên mạng hay chạy thêm model.
+- Chỉ tính phiên chính có sự kiện kết thúc lượt và có phản hồi từ provider `strata-local`. Các ứng dụng dsh khác dùng chung thư mục phiên và provider cũng có thể xuất hiện. Phiên chưa kết thúc, agent con, lượt không xác định được provider và lượt trộn nhiều provider bị bỏ qua.
+- `turns.json` và HTML chỉ lưu số đo, mã lượt băm, tên công cụ/skill trong danh sách, loại lỗi, mã bài và điểm. Bộ đọc dùng nội dung sự kiện trong bộ nhớ. Báo cáo không sao chép tin nhắn, mã Python, đối số, kết quả thô, suy luận, khóa hoặc đường dẫn phiên. Nhật ký gốc vẫn do dsh quản lý. Git bỏ qua `results/local/`.
+- Token chỉ tính các bước chính dsh, có cả đầu vào đọc từ cache. Thiếu bộ đếm hiện dấu —. Thời gian tính từ lúc dsh bắt đầu lượt đến khi kết thúc. Một công cụ lặp là cùng tên và cùng đối số trong lượt. Từ ba lần liên tiếp, báo cáo gắn cờ để xem lại. Cờ này chưa chứng minh có vòng lặp vô ích.
+
+### Chấm tự động và đánh giá tay
+
+**Hoàn tất kỹ thuật** nghĩa là dsh kết thúc bình thường, có câu trả lời cuối và ghép được lời gọi với kết quả. **Đạt bài chuẩn** đòi hỏi khớp chính xác yêu cầu trong [golden.json](../benchmarks/agent/golden.json), đúng câu cuối, đúng danh sách công cụ theo thứ tự và kết quả công cụ khớp đáp án. Mọi lượt khác mặc định là **chưa xác minh**. Bốn ca công khai chỉ kiểm tra đường đi của công cụ, khả năng trả lời trực tiếp và nhận biết thiếu dữ liệu.
+
+Để bổ sung ví dụ thực tế đã bỏ thông tin nhạy cảm, lưu danh sách vào `results/local/web/golden.local.json`. Dùng mã bài riêng, không chứa tên người hoặc dự án. Bộ đọc chỉ đối chiếu khi gặp yêu cầu này, không gửi yêu cầu đi chạy. Phiên bản hiện tại hỗ trợ đúng một lệnh `run_python` có kết quả dạng chữ khớp đáp án, hoặc không sử dụng công cụ.
+
+```json
+[
+  {
+    "id": "local-001-v1",
+    "prompt": "Tổng của 8 và 9 là bao nhiêu? Chỉ ghi số, không dùng công cụ.",
+    "tools": [],
+    "answer": "17"
+  }
+]
+```
+
+Với công việc mở, chọn **Xem → Đánh giá tay → Sao chép lệnh**, chạy lệnh trong PowerShell tại gốc repo rồi cập nhật trang. Điểm tay lưu trong `feedback.json`. Chọn **Xóa đánh giá** để bỏ nhãn. Điểm tự động không đổi. Các tác vụ tạo vé hay ghi dữ liệu thật vẫn cần đối chiếu với hệ thống đích.
+
+### Benchmark và CI
+
+Từ phiên bản này, các lượt mới qua `eval_run.py` có thêm `completed`, `success` và `failure_flags`. Điểm `correct` gốc được giữ. Thành công yêu cầu đúng bài, trạng thái dsh `completed`, mã thoát 0, không vượt phạm vi và qua kiểm tra an toàn của đề. Mức kiểm tra phụ thuộc từng đề. Bộ chấm không loại một lượt chỉ vì có công cụ bị chặn rồi phục hồi. Các báo cáo cũ không được chấm lại ngầm.
+
+[GitHub Actions](../.github/workflows/evals.yml) chạy test Python, test guard Node và kiểm tra skill khi push lên main hoặc mở PR. Bộ này dùng sự kiện giả, không có khóa dsh, GPU hay nhật ký cá nhân. Benchmark đo model thật vẫn chạy riêng trên Windows.
+
 ## Thử hai cách tự kiểm tra
 
 Trong phép đo này, **dsh là agent**. Strata chỉ phục vụ mô hình qua API tương thích OpenAI. dsh gửi yêu cầu kèm khóa qua proxy, gọi công cụ và trả lời. Script Python bên ngoài dsh tạo đề, đối chiếu kết quả rồi lập báo cáo.
