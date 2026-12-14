@@ -97,7 +97,7 @@ def parse_events(e, path):
 
 def measure(e, spec, case, arm, workspace, key, timeout):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
-             "dailyFocus": "legacy" if arm == "scoped" else arm == "precise"}
+             "dailyFocus": {"scoped": "legacy", "precise": "narrow", "stable": True}.get(arm, False)}
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, spec["setup"], spec["question"], guard)
     ev = parse_events(e, events)
@@ -170,7 +170,7 @@ def progress(run_id):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         if case not in ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE or arm not in (
-                "current", "precise", "scoped"):
+                "current", "precise", "scoped", "stable"):
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
         with path.open(encoding="utf8", errors="replace") as stream:
@@ -196,7 +196,7 @@ def progress(run_id):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--arm", choices=["current", "scoped", "precise", "pair", "compare"], default="current")
+    parser.add_argument("--arm", choices=["current", "scoped", "precise", "stable", "pair", "compare"], default="current")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all"], default="all")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -219,7 +219,7 @@ def main():
     os.environ.pop("EVAL_USAGE_LOG", None)
     os.environ.update(AGENT_TOOLS_MODE="host", AGENT_ADAPTIVE_CHECK="0")
     import eval_run as e
-    arms = {"pair": ["current", "scoped"], "compare": ["current", "precise"]}.get(args.arm, [args.arm])
+    arms = {"pair": ["current", "scoped"], "compare": ["current", "stable"]}.get(args.arm, [args.arm])
     for arm in arms:
         e.ARMS[arm] = e.ARMS["harness-host"]
         e.ARM_LLM[arm] = e.ARM_LLM["harness-host"]
