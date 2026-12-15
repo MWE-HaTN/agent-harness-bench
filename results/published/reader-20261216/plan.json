@@ -56,7 +56,7 @@
       "penalty_last_n": 512
     }
   },
-  "status": "D_locked",
+  "status": "D_baseline_verified",
   "gate3": {
     "method": "behavior",
     "request_override": true,
@@ -432,5 +432,6 @@
       "web2x_kestrel": "c180c794469211d75ce7f3913096e5770179dc8b01cf5221b7dfd7fd1f5c20bc",
       "web3_fresh_fact": "5dce89533b32977005a47c6e967841fd61a083d3bc31458bbef4ccd5e3b1a2db"
     }
-  }
+  },
+  "control_sha256": "874b04a88711c2aa3e1bb1bec9cd87adacf4b7117fc95cbfcf183c0a199320b2"
 }
