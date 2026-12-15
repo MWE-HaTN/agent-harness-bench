@@ -578,15 +578,15 @@ def main():
         if args.briefs:
             parser.error("Select one writing suite")
         args.briefs=True
-    if args.data_joins and (args.arm not in ("checked-edit","typed-input") or any((
+    if args.data_joins and (args.arm not in ("checked-edit","typed-input","word-limit") or any((
             args.edit_files,args.briefs,args.event_logs,args.transfer_files,args.all_static,
             args.static_files,args.followup,args.field_check))):
         parser.error("Use the data-joins suite separately")
-    if args.omit_edit_links and not args.edit_files:
-        parser.error("Require isolated edit tasks")
-    if args.edit_files and (args.arm!="checked-edit" or any((args.briefs,args.followup,args.event_logs,
+    if args.omit_edit_links and (not args.edit_files or args.arm!="checked-edit"):
+        parser.error("Require isolated checked-edit tasks")
+    if args.edit_files and (args.arm not in ("checked-edit","word-limit") or any((args.briefs,args.followup,args.event_logs,
             args.transfer_files,args.all_static,args.static_files,args.field_check))):
-        parser.error("Run editing separately with the checked-edit policy")
+        parser.error("Run editing separately with checked-edit or word-limit")
     if args.briefs and (args.arm not in ("checked-edit","word-limit") or any((args.followup,
             args.event_logs,args.transfer_files,args.all_static,args.static_files,args.field_check))):
         parser.error("Use a separate checked-edit or word-limit trial for briefs")

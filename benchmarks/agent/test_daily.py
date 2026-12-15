@@ -1182,7 +1182,72 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        def check_typed(row):
+            tools=row.get("tools",row.get("calls"))
+            outcomes=row.get("python_outcomes",[])
+            self.assertEqual(len(outcomes),tools.count("run_python"))
+            self.assertEqual(len(outcomes),len(row["python_payloads"]))
+            self.assertEqual(len(outcomes),len(row["python_refs"]))
+            snapshot=row.get("text_input") or {}
+            if snapshot.get("ready"):
+                self.assertEqual(snapshot.get("typed",False),row["arm"]=="typed-input")
+                self.assertEqual(snapshot["calls"],row["input_calls"])
+            self.assertEqual(row.get("reviews",row.get("review")),0)
+        def check_short(row):
+            self.assertFalse(row.get("tools",row.get("calls")))
+            reviewed=bool(row.get("reviews",row.get("review")))
+            if row["arm"]=="word-limit":
+                limit=row["length_check"]
+                self.assertEqual(reviewed,limit["over"])
+                self.assertEqual(reviewed,limit["words"]>limit["max"])
+                if not reviewed:
+                    self.assertEqual(limit["words"],row["text_shape"]["words"])
+            else:
+                self.assertFalse(reviewed)
+            if row["case"] in cases.SHORT_TASKS:
+                self.assertEqual(all(row["final_fields"].values()),row["answer_ok"])
+                if reviewed:
+                    self.assertEqual(all(row["draft_fields"].values()),row["draft_ok"])
+                    self.assertFalse(row["draft_fields"]["within_length"])
+            self.assertEqual(row["rescued"],row["draft_ok"] is False and row["answer_ok"])
+            self.assertEqual(row["regression"],row["draft_ok"] is True and not row["answer_ok"])
+        short=("lesson",)+cases.SHORT_TASKS
+        for group,names,count in (("archive",runner.ARCHIVE,1),("daily",cases.NAMES,1),
+                                  ("joins",cases.DATA_JOINS,1),("short",short,2)):
+            rows=records("typed-input",group,len(names)*count*2)
+            trial="word-limit" if group=="short" else "typed-input"
+            order=[(name,arm,i+1) for i in range(count) for j,name in enumerate(names)
+                   for arm in (("checked-edit",trial) if (i+j)%2==0 else (trial,"checked-edit"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in rows],order)
+            self.assertEqual(runner.paired_summary(rows)["pairs"],len(names)*count)
+            for row in rows:
+                (check_short if group=="short" else check_typed)(row)
+        for group,names in (("web",cases.DATA_JOINS),("web-short",short),("web-short-repeat",short)):
+            pairs=[]
+            for suffix in ("","-trial"):
+                rows=records("typed-input",group+suffix,len(names))
+                self.assertEqual([r["case"] for r in rows],list(names))
+                for row in rows:
+                    self.assertEqual(row["revision"],31)
+                    (check_short if group.startswith("web-short") else check_typed)(row)
+                pairs.extend(rows)
+            self.assertEqual(runner.web_pairs(pairs)["pairs"],len(names))
         edits=("refactor","project_rename")+cases.EDIT_TRANSFER+cases.EDIT_HOLDOUT
+        for label,expected,reference in (("web-deployed",cases.DATA_JOINS,records("typed-input","web",2)),
+                                         ("web-edits",edits,records("web-edits","web",6))):
+            rows=records("typed-input",label,len(expected))
+            self.assertEqual([r["case"] for r in rows],list(expected))
+            for row,ref in zip(rows,reference):
+                self.assertEqual(row["arm"],"word-limit")
+                self.assertEqual(row["revision"],31)
+                self.assertEqual(row["fixture_sha256"],ref["fixture_sha256"])
+                if label=="web-deployed":
+                    check_typed(row)
+                else:
+                    self.assertTrue(row["isolated"])
+                    self.assertTrue(row["verified_edit_guard"])
+                    if row["passed"]:
+                        self.assertEqual(row["changed_files"],row["expected_changes"])
         cli_edits=records("web-edits","edit-focus",4)+records("web-edits","edit-holdout",2)
         digests={r["case"]:r["fixture_sha256"] for r in cli_edits}
         self.assertEqual(set(digests),set(edits))
