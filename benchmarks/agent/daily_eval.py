@@ -26,9 +26,11 @@ TITLE_BASELINE = "7c6a07dd973f30e2ed181a5d8275f334e99d17db"
 SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json",
-                "clause":True, "first":"json", "retry":"retry", "records":"retry", "source-text":"retry","static-json":"retry","single":"retry"}
-BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json","single"}
-CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records","static-json":"records","single":"records"}
+                "clause":True, "first":"json", "retry":"retry", "records":"retry", "source-text":"retry","static-json":"retry","single":"retry",
+                "recovered":"recovered"}
+BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json","single","recovered"}
+CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records","static-json":"records","single":"records",
+                "recovered":"records"}
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -48,7 +50,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "combined-ab":["selective","combined"],"clause-ab":["selective","clause"],
                "first-ab":["selective","first"],"retry-ab":["first","retry"],"records-ab":["retry","records"],
                "source-text-ab":["records","source-text"],"static-json-ab":["source-text","static-json"],
-               "single-ab":["static-json","single"]}
+               "single-ab":["static-json","single"],"recovered-ab":["static-json","recovered"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -506,7 +508,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["outputKeys"] = True
     if arm in CLAUSE_MODES:
         guard["sourceClause"] = CLAUSE_MODES[arm]
-    static_modes = {"source-text":True,"static-json":"json","single":"single"}
+    static_modes = {"source-text":True,"static-json":"json","single":"single","recovered":"json"}
     if arm in static_modes:
         guard["staticText"] = static_modes[arm]
     def setup(ws):
@@ -538,7 +540,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     calls = ev["calls"]
     if arm in ("records",*static_modes):
         times["python_payloads"] = python_payloads(calls)
-        if arm in ("static-json","single"):
+        if arm in ("static-json","single","recovered"):
             times["python_refs"] = python_refs(calls)
     names = [c["tool"] for c in calls]
     signature = [(c["tool"], json.dumps(c["input"], sort_keys=True)) for c in calls]

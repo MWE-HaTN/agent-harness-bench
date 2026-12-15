@@ -59,7 +59,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in range(10,25) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,26) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -171,7 +171,9 @@ def source_audit(trace, arm, reviewed):
         raise RuntimeError("Missing source restriction")
     if arm in daily_eval.REVIEW_MODES:
         allowed = {"clean","error","format","unavailable","incomplete","trajectory"}
-        if daily_eval.REVIEW_MODES[arm]=="retry":
+        if daily_eval.REVIEW_MODES[arm]=="recovered":
+            allowed.add("recovered")
+        if daily_eval.REVIEW_MODES[arm] in ("retry","recovered"):
             allowed.update(("retried","limit"))
         if guard.get("sourceReview") not in allowed:
             raise RuntimeError("Missing review decision")
@@ -248,7 +250,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         if arm in daily_eval.REVIEW_MODES or arm in ("snapshot","streams","paths"):
             counts = dict(text_input=guard.get("textInput"),
                           input_calls=transport_counts(tool_log,tool_offset,tools))
-        if arm in ("static-json","single"):
+        if arm in ("static-json","single","recovered"):
             calls = []
             for event in turn:
                 if event["type"]=="tool/call" and event["data"]["name"]=="mcp__agent_tools__run_python":
@@ -291,8 +293,8 @@ def main():
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
-    if args.static_files and (args.arm not in ("static-json","single") or args.event_logs or args.followup or args.field_check):
-        parser.error("Static files require a separate static-json or single trial")
+    if args.static_files and (args.arm not in ("static-json","single","recovered") or args.event_logs or args.followup or args.field_check):
+        parser.error("Static files require a separate static-json, single or recovered trial")
     if args.event_logs and (args.followup or args.field_check):
         parser.error("Run event exports separately")
     if (args.followup or args.field_check or args.event_logs) and args.arm not in daily_eval.SOURCE_ARMS:
@@ -309,8 +311,9 @@ def main():
     expected = {"snapshot":True,"streams":"streams","paths":"paths",**dict.fromkeys(daily_eval.REVIEW_MODES,"paths")}.get(args.arm, False)
     review_mode = daily_eval.REVIEW_MODES.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
-            and ready.get("staticText",False) == {"source-text":True,"static-json":"json","single":"single"}.get(args.arm,False)
-            and (args.arm!="source-text" or ready.get("revision") in (22,23,24))
+            and ready.get("staticText",False) == {"source-text":True,"static-json":"json","single":"single","recovered":"json"}.get(args.arm,False)
+            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25))
+            and (args.arm!="recovered" or ready.get("revision")==25)
             and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
             and ready.get("reviewSources",False) == review_mode

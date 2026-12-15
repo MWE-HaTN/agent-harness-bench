@@ -85,11 +85,12 @@ function calculationError(msg) {
 // Verify the tool history and draft structure only. Never treat the tool's
 // output as an answer, or claim that valid JSON establishes correctness.
 export function sourceReviewReason(agent, state, n, mode=true) {
-  const retry = mode === 'retry' && state.error
+  const canRetry = mode === 'retry' || mode === 'recovered'
+  const retry = canRetry && state.error
   if (state.denied || (state.error && !retry)) return 'error'
   if (!state.textInput?.ready || state.textInput.count !== state.files.length) return 'incomplete'
   const calls = state.textInput.calls
-  if (!Number.isSafeInteger(calls) || calls < 0 || (!['json','retry'].includes(mode) && calls !== 1) ||
+  if (!Number.isSafeInteger(calls) || calls < 0 || (!canRetry && mode !== 'json' && calls !== 1) ||
       n !== state.files.length + calls) return 'trajectory'
   try {
     const events = agent.session.snapshotEvents()
@@ -102,7 +103,7 @@ export function sourceReviewReason(agent, state, n, mode=true) {
       const {type, data} = events[i]
       // dsh preserves max-tokens through the rest of the turn. A steering
       // message here can spend tokens but cannot clear its terminal status.
-      if (mode === 'retry' && type === 'assistant/message' && data.turn === state.turn &&
+      if (canRetry && type === 'assistant/message' && data.turn === state.turn &&
           data.stream?.some(e => e.type === 'chunk' && e.chunk?.type === 'finish' &&
             e.chunk.reason?.kind === 'max-tokens')) return 'limit'
       if (retry && type.startsWith('approval/') && type !== 'approval/policy') return 'error'
@@ -127,9 +128,12 @@ export function sourceReviewReason(agent, state, n, mode=true) {
       if (type === 'tool/result') {
         if (!pending.delete(data.message.toolCallId)) return 'trajectory'
         if (data.message.isError !== false) {
-          if (!retry || calculations !== 1 || failed || !calculationError(data.message)) return 'error'
+          // A single calculation error may follow successful calculations.
+          // Only the final two sequential Python calls can be a recovery pair.
+          const eligible = mode === 'recovered' ? calls >= 2 && calculations === calls - 1 : calculations === 1
+          if (!retry || !eligible || failed || !calculationError(data.message)) return 'error'
           failed = true
-        } else if (failed && calculations === 2) {
+        } else if (failed && calculations === calls) {
           const blocks = data.message.content
           fixed = blocks?.length === 1 && blocks[0].type === 'text' &&
             typeof blocks[0].text === 'string' && !!blocks[0].text.trim()
@@ -138,7 +142,7 @@ export function sourceReviewReason(agent, state, n, mode=true) {
       if (type === 'assistant/message' && !pending.size && seen.size === n) draft = data.message
     }
     if (pending.size || readCount !== state.files.length || calculations !== calls) return 'trajectory'
-    if (retry && (!fixed || calculations !== 2)) return 'error'
+    if (retry && (!fixed || (mode === 'retry' && calculations !== 2))) return 'error'
     if (users !== 1 || !draft) return 'unavailable'
     const blocks = draft.content.filter(b => b.type !== 'reasoning')
     if (blocks.length !== 1 || blocks[0].type !== 'text' ||
@@ -148,7 +152,7 @@ export function sourceReviewReason(agent, state, n, mode=true) {
       // Keep reviewing ambiguous scalar output on the newly eligible paths.
       if (calls !== 1 && (value === null || typeof value !== 'object')) return 'format'
     } catch { return 'format' }
-    return retry ? 'retried' : 'clean'
+    return retry ? (calculations > 2 ? 'recovered' : 'retried') : 'clean'
   } catch { return 'unavailable' }
 }
 

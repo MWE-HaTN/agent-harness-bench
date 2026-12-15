@@ -43,6 +43,10 @@ class TraceTests(unittest.TestCase):
         end = dict(selfCheck="đã kiểm xong, cho dừng")
         single = dict(audit,sourceReview="clean",triggered=False)
         self.assertIs(web_eval.source_audit([single],"selective",False),single)
+        recovered = dict(single,sourceReview="recovered")
+        self.assertIs(web_eval.source_audit([recovered],"recovered",False),recovered)
+        with self.assertRaises(RuntimeError):
+            web_eval.source_audit([recovered],"static-json",False)
         self.assertIs(web_eval.source_audit([audit,end],"selective",True),audit)
         for trace in ([],[audit],[single],[audit,single],[audit,end,end],
                       [dict(audit,listed=False),end],[dict(audit,exclusive=False),end],
@@ -104,6 +108,7 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(web_eval.eligible_requests("fresh",ready,names),list(names[2:]))
         self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,revision=24,staticText="single"),names),
                          list(names[2:]))
+        self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,revision=25),names),list(names[2:]))
         with self.assertRaises(ValueError):
             web_eval.eligible_requests("fresh",dict(ready,staticText="single"),names)
         self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,staticText=True),names),[])

@@ -428,6 +428,33 @@ test('Review selection is scoped to one clean calculation with a complete JSON d
     [...afterRead,call,bad,calc,finish,user,answer('{}')],
     [...afterRead.slice(0,-1),failure('TypeError: invalid','z'),call,result,calc,finish,answer('{}')],
   ]) assert.notEqual(retry(items),'retried')
+  const recover=(items,extra={},calls=3)=>sourceReviewReason({session:{snapshotEvents:()=>items}},
+    {turn:2,error:true,files:['a.csv','b.csv','c.csv'],textInput:{ready:true,count:3,calls},...extra},3+calls,'recovered')
+  const first=[event('tool/call',{name:'mcp__agent_tools__run_python',callId:'one'}),
+    event('tool/result',{message:{toolCallId:'one',isError:false}})]
+  const prefix=[...afterRead,...first,call]
+  const tail=[calc,finish,answer('{"value":3}')]
+  const late=[...prefix,bad,...tail]
+  assert.equal(retry(late,{},3),'error')
+  assert.equal(recover(late),'recovered')
+  assert.equal(recover(retried,{},2),'retried')
+  assert.equal(recover(late,{denied:true}),'error')
+  assert.equal(recover(late,{error:false}),'error')
+  assert.equal(recover([...prefix,bad,calc,finish,answer('42')]),'format')
+  for (const invalid of [
+    [...prefix,bad,calc,finish,answer('extra []')],
+    [...prefix,bad,calc,finish,user,answer('{}')],
+    [...prefix,bad,calc,answer('{}')],
+    [...prefix,bad,event('approval/asked',{}),...tail],
+    [...prefix,failure('PermissionError: denied'),...tail],
+    [...prefix,failure('ValueError: timeout'),...tail],
+    [...prefix,bad,calc,failure('TypeError: error','two'),answer('{}')],
+    [...prefix,bad,calc,event('tool/result',{message:{toolCallId:'two',isError:false,
+      content:[{type:'text',text:' '}]}}),answer('{}')],
+    [...prefix,calc,bad,finish,answer('{}')],
+    [...afterRead,call,bad,...first,...tail],
+    [...afterRead,first[0],failure('ValueError: x','one'),call,bad,...tail],
+  ]) assert.notEqual(recover(invalid),'recovered')
   const truncated=answer('incomplete')
   truncated.data.stream=[{type:'chunk',chunk:{type:'finish',reason:{kind:'max-tokens'}}}]
   assert.equal(retry([...afterRead,truncated],{error:false},0),'limit')
