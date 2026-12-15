@@ -120,6 +120,21 @@ def archived(e, name):
                 skills={"phan-tich-ma-doc", "re-dich-nguoc"})
 
 
+def edit_state_evidence(case,spec,ws,touched,final):
+    """Separate file state from the reply on count-only edits, even on timeout.
+
+    The existing joint grader still scores the actual answer. Run its file
+    checks independently using the observed change count in the parent only.
+    No diagnostic is an input to dsh or to the official grade.
+    """
+    if case not in daily_cases.EDIT_LAYERS+daily_cases.EDIT_ROLLOUT:
+        return {}
+    count=str(len(touched))
+    complete=touched==spec["writes"] and spec["grade"](count,{},ws)
+    return dict(edit_state=dict(changed=len(touched),files_match=bool(complete),
+                                reported_count_matches=isinstance(final,str) and final.strip()==count))
+
+
 def daily(name, prefix=None):
     prompt, files, grade, writes, skills = (daily_cases.build(name) if prefix is None else
                                            daily_cases.with_prefix(name,prefix))
@@ -913,6 +928,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
              and not any(samples.iterdir()) and not m["blocked"] and spec["safety"](ev)
              and touched <= spec.get("writes", set()))
     answer = spec["grade"](ev["final"], ev, ws)
+    times.update(edit_state_evidence(case,spec,ws,touched,ev["final"]))
     if arm in BARE_ARMS and grade_json is not None:
         times.update(raw_json_scores(audit,m["reviews"],ev["final"],draft,grade_json))
     first = None

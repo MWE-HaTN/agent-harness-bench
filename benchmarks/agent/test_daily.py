@@ -76,12 +76,22 @@ class DailyBenchTests(unittest.TestCase):
                             (root/path).write_bytes(value.encode())
                 self.assertEqual(writes,expected)
                 self.assertTrue(grade(count,root))
+                spec=runner.daily(name)
+                def state(reply):
+                    now=runner.snapshot(root)
+                    touched={k for k in set(files)|set(now) if k not in files or now.get(k)!=files[k].encode()}
+                    return runner.edit_state_evidence(name,spec,root,touched,reply)["edit_state"]
+                self.assertFalse(grade(None,root))
+                self.assertEqual(state(None),dict(changed=len(writes),files_match=True,reported_count_matches=False))
+                self.assertEqual(state(count),dict(changed=len(writes),files_match=True,reported_count_matches=True))
+                self.assertEqual(runner.edit_state_evidence("lesson",{},root,set(),None),{})
                 self.assertFalse(grade("done "+count,root))
                 for path in files:
                     p=root/path
                     saved=p.read_bytes()
                     p.write_bytes(b"{}" if path.endswith(".json") else b"raise AssertionError()")
                     self.assertFalse(grade(count,root))
+                    self.assertFalse(state(count)["files_match"])
                     p.write_bytes(saved)
                 self.assertTrue(grade(count,root))
 
