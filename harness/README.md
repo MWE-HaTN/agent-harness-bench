@@ -12,6 +12,8 @@ Mở dsh Web tại [127.0.0.1:3080](http://127.0.0.1:3080) bằng liên kết đ
 
 ## Chỉnh sửa và kiểm tra
 
+[Thử temperature trước khi ghi](../results/published/sampling-20261215/REPORT.md) chỉ dành cho CLI với `--arm sampling-edit-ab`. Hai lượt hết giờ, nên Web giữ nguyên cấu hình. Bộ đo tách chi phí sau lần ghi thành công cuối cùng khỏi chi phí sinh bản vá.
+
 [Ngân sách suy luận](../results/published/budget-20261215/REPORT.md) chỉ thử trong CLI bằng `--arm budget-ab` hoặc `--arm budget-4k-ab`. Mỗi mức đặt cho một lần sinh. Không đặt hai mức này làm mặc định trên Web vì cả hai đều có lượt hết giờ.
 
 [Thử nghiệm CLI sửa tại chỗ](../results/published/in-place-20261215/REPORT.md) dùng `--arm in-place-ab` để so với chính sách hiện tại. Tùy chọn `inPlaceEdits` mặc định tắt. Giữ nguyên cấu hình Web vì số lệnh tăng và lợi ích phụ thuộc vào một dự án.

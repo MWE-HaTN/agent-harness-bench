@@ -2,6 +2,8 @@
 
 ## Kiểm tra 24 góp ý về kiến trúc · 15/12/2026
 
+[Thử nghiệm trên bốn dự án, mỗi dự án hai vòng](../results/published/sampling-20261215/REPORT.md) cho thấy giảm lệnh trùng từ 11 xuống 0 vẫn có thể làm điểm giảm từ 8/8 còn 6/8. Cả 11 lần đọc lại đều xảy ra sau khi ghi. Khi đánh giá vòng lặp, cần tách số lần đọc lại, chi phí model sinh yêu cầu kiểm tra, trạng thái tệp và kết quả cuối.
+
 Đối chiếu mã tại [1ebd522](https://github.com/MWE-HaTN/agent-harness-bench/tree/1ebd52274a6d5dd5e1044e7987120d721493bafd). Cột cuối phân biệt phần đã đo, quyết định thiết kế và việc cần làm. Một khả năng của bộ chấm ngoại tuyến chưa chắc đã có trong dsh Web. Strata giữ vai trò máy chủ cung cấp API cho dsh. [Proxy dùng hằng ngày](../harness/proxy.py) tách khỏi [script tự chọn mức suy luận](../scripts/auto_thinking_proxy.py).
 
 | # | Nhận định sau kiểm tra | Quyết định và cách kiểm chứng |

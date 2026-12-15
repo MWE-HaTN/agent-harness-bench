@@ -4,6 +4,7 @@
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Temperature khi sửa mã](results/published/sampling-20261215/REPORT.md) | 23 | Mặc định đạt 8/8, thử 0,25 đạt 6/8 và chậm thêm 96,52 giây. Bảy lượt hồi quy đều đạt. Giữ Guard 34 |
 | [Đường dẫn và chi phí bộ lọc](results/published/guard34-20261215/REPORT.md) | 22 | CLI đạt 9/9 trên mỗi bản, Web và đợt lặp hai dự án đều đạt 2/2. Tổng thời gian CLI giảm 12,5% nhờ một dự án, tám bài còn lại chậm hơn 41,03 giây |
 | [Ngân sách suy luận từng lần sinh](results/published/budget-20261215/REPORT.md) | 29 | Mức 2.048 đạt 6/9, mức 4.096 đạt 8/9. Cả hai chậm hơn đối chứng và hết giờ ở cùng một bài. Phân tích lại 164 phiên cũ |
 | [Sửa tại chỗ và tạo bản vá](results/published/in-place-20261215/REPORT.md) | 27 | Cả hai nhánh đạt 10/10 lượt sửa. Thử nghiệm giảm thời gian nhờ một dự án nhưng tăng 52 lệnh. Hồi quy đạt 6/7, một lệnh Python bị chặn |
