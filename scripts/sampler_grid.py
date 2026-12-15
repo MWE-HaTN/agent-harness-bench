@@ -54,16 +54,15 @@ def manifest(config,model,phase,cells):
     if phase=="screen":
         if cells!=list(s.CELLS):
             raise ValueError("Wrong screening order")
-        n=10
-    elif phase=="confirm" and len(set(cells))==len(cells)==2:
         n=5
     else:
-        raise ValueError("Expected two distinct finalists")
+        raise ValueError("Only the registered A0 then R1 sequence may run")
     return dict(model=model,phase=phase,seed=s.SEED,rounds=n,cells=cells,limits=s.LIMITS,kv="int8",
                 configuration={k:dict(sampling=s.sampling(k),sha256=hashlib.sha256(settings(config,k)).hexdigest())
                                for k in cells},
                 order=[fixture(i,t) for i,t in s.tasks(n)],server=FIXED,
                 runner=sha(Path(__file__)),fixtures=sha(Path(s.__file__)),source_config=sha(config),
+                audit=sha(Path(__file__).with_name("strata_sampler_audit.py")),
                 metric="exact response, then duplicate normalized four-grams / total, then output tokens, then simpler setting",
                 isolation="fresh messages, deterministic per-phase nonce per instance before user content",
                 thinking=False,tool=TOOL)
@@ -143,7 +142,7 @@ def read_tool(call,task):
 
 
 def trial(model,phase,cell,i,task):
-    marker=s.digest(f"{phase}/{i}/{task.category}")[:16]
+    marker=s.digest(f"{phase}/{i}/{task.family}")[:16]
     messages=[dict(role="system",content=marker),dict(role="user",content=task.prompt)]
     cap=s.CAP[task.category]
     start=time.perf_counter()
@@ -207,6 +206,17 @@ def trial(model,phase,cell,i,task):
     return row,final
 
 
+def verify_delivery(record,cell):
+    expected=dict(temperature=.6,top_p=.95,top_k=20,seed=s.SEED)
+    if any(record.get(k)!=v for k,v in expected.items()) or record.get("min_p",0)!=0:
+        raise ValueError("Engine sampler mismatch")
+    penalty,window=s.CELLS[cell]
+    if record.get("penalty_repeat",1.)!=penalty or record.get("penalty_last_n",0)!=window:
+        raise ValueError("Engine repetition settings differ")
+    if record.get("penalty_present",0) or record.get("penalty_freq",0):
+        raise ValueError("Unexpected secondary penalty")
+
+
 def run(config,folder,cell):
     plan=json.loads((folder/"plan.json").read_bytes())
     if plan!=manifest(config,plan["model"],plan["phase"],plan["cells"]):
@@ -220,6 +230,10 @@ def run(config,folder,cell):
             raise ValueError("Previous cell incomplete")
     verify_server(plan["model"],cell)
     output=folder/(cell+".jsonl")
+    audit=folder/(cell+".gen")
+    if audit.stat().st_size:
+        raise ValueError("Expected an empty engine audit")
+    cursor=0
     with output.open("xb") as stream:
         for n,(i,task) in enumerate(s.tasks(plan["rounds"])):
             if fixture(i,task)!=plan["order"][n]:
@@ -227,9 +241,17 @@ def run(config,folder,cell):
             row,text=trial(plan["model"],plan["phase"],cell,i,task)
             row["config_sha256"]=expected
             (folder/f"{cell}-{n}.txt").write_bytes(text.encode())
+            requests=[json.loads(line) for line in audit.read_bytes().splitlines()][cursor:]
+            if len(requests)!=row["steps"] or not requests:
+                raise ValueError("Missing or concurrent GEN requests")
+            for req in requests:
+                verify_delivery(req,cell)
+            cursor+=len(requests)
+            row["engine_requests"]=[{k:v for k,v in r.items() if k!="flushed"} for r in requests]
             stream.write(encode(row)+b"\n")
             stream.flush()
-            print(cell,i,task.family,row["passed"],row["output_tokens"],row["wall"],flush=True)
+            print(cell,i,task.family,row["passed"],row["output_tokens"],row["wall"],
+                  row["engine_requests"][0] if not n else "",flush=True)
     verify_server(plan["model"],cell)
     if sha(folder/(cell+".json"))!=expected or manifest(config,plan["model"],plan["phase"],plan["cells"])!=plan:
         raise ValueError("Post-run drift")
@@ -260,12 +282,10 @@ if __name__=="__main__":
     parser.add_argument("folder",type=Path)
     parser.add_argument("--cell",choices=s.CELLS)
     parser.add_argument("--model")
-    parser.add_argument("--finalists",nargs=2,choices=s.CELLS)
     args=parser.parse_args()
     if args.cell:
         run(args.config,args.folder,args.cell)
     elif args.model:
-        prepare(args.config,args.folder,args.model,"confirm" if args.finalists else "screen",
-                args.finalists or list(s.CELLS))
+        prepare(args.config,args.folder,args.model,"screen",list(s.CELLS))
     else:
         parser.error("Pass --model to register or --cell to measure a registered cell")

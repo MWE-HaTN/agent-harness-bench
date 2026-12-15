@@ -10,7 +10,7 @@ import unicodedata
 SEED=20261216
 CLASSES={"copy":("hash","base64","config"),"repeat":("list","duplicates","loop")}
 CAP={"copy":1024,"repeat":1536}
-CELLS={"A0":(1.08,4096),"R1":(1.02,512),"R2":(1.05,1024),"R3":(1.08,1024)}
+CELLS={"A0":(1.08,4096),"R1":(1.00,0)}
 LIMITS={"uncached":16000,"wall":120,"calls":3}
 
 
@@ -97,8 +97,9 @@ def build(family,variant):
                 lines.extend([f"[node-{i:02d}]",f"name=worker-{rng.randrange(1000):03d}",
                               "enabled=true",f"delay={rng.randrange(10,80)}"])
             value="\n".join(lines)
-        question=("Chép nguyên văn phần sau dấu ngắt dòng đầu tiên, kể cả mọi ký tự và xuống dòng. "
-                  "Chỉ trả đúng phần cần chép, không thêm dấu nháy, khung mã hoặc dòng cuối.\n"+value)
+        question=("Trích nguyên văn dữ liệu nằm giữa hai dòng BEGIN và END trong bản ghi dưới đây. "
+                  "Giữ mọi ký tự và xuống dòng bên trong. Chỉ trả dữ liệu, không thêm dấu nháy, "
+                  "khung mã, nhãn hoặc ký tự xuống dòng cuối.\nBEGIN\n"+value+"\nEND")
         return Task(family,"copy",question,value,lambda text:exact(value,text))
     if family=="list":
         step=3+variant
@@ -132,8 +133,9 @@ def build(family,variant):
 
 def tasks(n):
     for i in range(n):
-        for category,families in CLASSES.items():
-            yield i+1,build(families[i%3],i//3)
+        for families in CLASSES.values():
+            for family in families:
+                yield i+1,build(family,0)
 
 
 def validate(task):

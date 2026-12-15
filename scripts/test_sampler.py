@@ -5,9 +5,27 @@ import tempfile
 from pathlib import Path
 import sampler_cases as s
 import sampler_grid as grid
+import strata_sampler_audit as audit
+import io
 
 
 class SamplerChecks(unittest.TestCase):
+    def test_flushed_gen_only(self):
+        log=io.StringIO()
+        pipe=audit.LoggedPipe(io.StringIO(),log)
+        request="GEN 1024 temperature=0.6 top_k=20 top_p=0.95 seed=20261216"
+        penalty=" penalty_repeat=1.08 penalty_last_n=4096"
+        pipe.write(request+penalty+" 123,456,789\n")
+        self.assertFalse(log.getvalue())
+        pipe.flush()
+        self.assertNotIn("123,456",log.getvalue())
+        row=json.loads(log.getvalue())
+        grid.verify_delivery(row,"A0")
+        self.assertEqual(row["repetition_penalty"],1.08)
+        grid.verify_delivery(audit.fields(request+" 123,456\n"),"R1")
+        with self.assertRaises(ValueError):
+            grid.verify_delivery(row,"R1")
+
     def test_meter_and_offline_duplicate_tool_calls(self):
         task=s.build("hash",0)
         call=dict(id="x",function=dict(name="read_lines",arguments='{"start":1,"count":1}'))
@@ -29,10 +47,10 @@ class SamplerChecks(unittest.TestCase):
             folder=Path(tmp)/"study"
             grid.prepare(config,folder,"demo","screen",list(s.CELLS))
             plan=json.loads((folder/"plan.json").read_bytes())
-            self.assertEqual(len(plan["order"]),20)
-            self.assertEqual(grid.sha(folder/"R3.json"),plan["configuration"]["R3"]["sha256"])
+            self.assertEqual(len(plan["order"]),30)
+            self.assertEqual(grid.sha(folder/"R1.json"),plan["configuration"]["R1"]["sha256"])
             with self.assertRaisesRegex(ValueError,"Previous cell"):
-                grid.run(config,folder,"R2")
+                grid.run(config,folder,"R1")
             with self.assertRaises(ValueError):
                 grid.manifest(config,"demo","confirm",["R1","R1"])
             with self.assertRaises(ValueError):
@@ -40,23 +58,23 @@ class SamplerChecks(unittest.TestCase):
 
     def test_budget_and_pooled_repetition(self):
         rows=[]
-        for i,t in s.tasks(2):
+        for i,t in list(s.tasks(1))[::3]:
             usage=dict(prompt_tokens=50,prompt_tokens_details=dict(cached_tokens=10),completion_tokens=12)
             text=t.source if t.category=="copy" else "a b c d a b c d" if i==1 else "2"
             with patch.object(grid,"completion",return_value=(text,[],usage,.1,"stop")):
                 rows.append(grid.trial("test","screen","A0",i,t)[0])
         result=grid.aggregate(rows)
-        self.assertEqual((result["repeat_rate"],result["exact"],result["tokens"]),(.2,1.,48))
+        self.assertEqual((result["repeat_rate"],result["exact"],result["tokens"]),(.2,1.,24))
         with patch.object(grid,"completion",side_effect=TimeoutError):
             row,_=grid.trial("test","confirm","A0",1,t)
         self.assertEqual(row["failure"],"het-gio")
         self.assertFalse(row["passed"])
 
     def test_six_families_only(self):
-        cases=list(s.tasks(10))
-        self.assertEqual(sum(s.validate(t) for _,t in cases),120)
+        cases=list(s.tasks(5))
+        self.assertEqual(sum(s.validate(t) for _,t in cases),180)
         self.assertEqual(len({t.family for _,t in cases}),6)
-        self.assertEqual(len({s.digest(t.prompt) for _,t in cases}),20)
+        self.assertEqual(len({s.digest(t.prompt) for _,t in cases}),6)
         for _,t in cases:
             if t.family=="config":
                 self.assertEqual(len(t.source.splitlines()),40)
@@ -74,11 +92,12 @@ class SamplerChecks(unittest.TestCase):
         self.assertEqual(s.repeated("a b c d a b c d"),(1,5))
 
     def test_control_first_then_repeats_tokens_simplicity(self):
-        self.assertEqual(list(s.CELLS),["A0","R1","R2","R3"])
+        self.assertEqual(list(s.CELLS),["A0","R1"])
         data={name:dict(exact=8,invalid=False,repeat_rate=.1,tokens=400) for name in s.CELLS}
         data["R1"].update(exact=7,repeat_rate=0)
-        data["R2"]["tokens"]=390
-        self.assertEqual(s.rank(data,data["A0"]),["R2","R3","A0"])
+        self.assertEqual(s.rank(data,data["A0"]),["A0"])
+        data["R1"].update(exact=8,repeat_rate=.1)
+        self.assertEqual(s.rank(data,data["A0"]),["R1","A0"])
         data["A0"]["repeat_rate"]=0
         self.assertEqual(s.rank(data,data["A0"])[0],"A0")
         self.assertEqual(s.sampling("A0")["penalty_last_n"],4096)
