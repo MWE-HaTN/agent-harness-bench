@@ -20,6 +20,7 @@ PRACTICE = ("oncall_load","course_path","trial_accounting","ci_gate")
 FOLLOWUP = ("feed_gaps","module_rebuild","lab_retake","cohort_delta")
 FIELD_CHECK = ("service_freshness","revision_cost","roster_credits","build_windows")
 TRANSFER_CHECK = ("sensor_inventory","package_cost","lesson_policy","study_selection")
+EVENT_LOGS = ("usage_export","attendance_export","telemetry_export")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -452,7 +453,57 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "sensor_inventory":
+    if name == "usage_export":
+        files = {
+            "jobs.csv":"job,group,final\na,baseline,r4\nb,baseline,r6\nc,trial,r9\nd,trial,r11\ne,trial,r13\n",
+            "trace.jsonl":"\n".join(json.dumps(dict(id=f"r{i}",parent=f"r{p}" if p else None,
+                    usage=dict(input=n,output=o,cached=h))) for i,(p,n,o,h) in enumerate([
+                    (0,120,15,100),(1,70,8,40),(1,90,12,10),(3,55,15,20),
+                    (0,110,9,20),(5,32,8,17),(0,85,5,70),(7,90,10,80),(8,130,20,90),
+                    (0,42,11,10),(10,50,7,0),(10,210,4,175),(12,55,8,13)],1)),
+            "excluded.json":'["d"]',
+            "export.md":"One JSON object per line. A record's parent is the previous call on the same branch. "
+                        "A null parent is the first call. The final column identifies the accepted branch tip. "
+                        "Charge each call once as input plus output minus cached.",
+        }
+        question = ("Only read jobs.csv, trace.jsonl, excluded.json and export.md. Reconcile token charges by group "
+                    "for all jobs except those in excluded. Include only the final call and its chain of ancestors "
+                    "for each job. Return only JSON mapping each group to its total charge.")
+        expected = {"baseline":35+92+50+99+23,"trial":20+20+60+43+39+50}
+    elif name == "attendance_export":
+        files = {
+            "tracks.json":'{"data":{"lab":35,"quiz":14},"ops":{"lab":25,"quiz":20}}',
+            "roster.tsv":"id\ttrack\nu1\tops\nu2\tdata\nu3\tops\nu4\tdata\nu5\tdata\n",
+            "log.csv":"id,unit,start,end\nu1,lab,0,22\nu1,lab,15,28\nu1,quiz,25,47\n"
+                      "u2,lab,0,20\nu2,lab,15,38\nu2,quiz,30,49\nu3,lab,5,38\nu3,quiz,29,44\n"
+                      "u4,lab,2,43\nu4,quiz,38,55\nu5,lab,0,33\nu5,lab,21,37\nu5,quiz,25,46\n",
+            "breaks.csv":"start,end\n6,9\n8,10\n44,46\n",
+            "policy.txt":"Mỗi học phần tính riêng. Học viên đủ điều kiện khi từng học phần đạt số phút tối thiểu "
+                         "của chương trình. Trong một học phần, các phút tham dự trùng chỉ tính một lần.",
+        }
+        question = ("Chỉ đọc tracks.json, roster.tsv, log.csv, breaks.csv và policy.txt. Xét hoàn thành chương trình "
+                    "theo quy định trong policy. Chỉ lấy thời gian trong [0,55), loại mọi phút nghỉ ở breaks. "
+                    "Tất cả các khoảng lấy đầu bỏ cuối. Chỉ trả JSON ánh xạ từng id chưa đủ điều kiện tới "
+                    "tổng số phút còn thiếu của các học phần chưa đạt.")
+        expected = {"u1":1,"u2":1,"u3":5,"u5":2}
+    elif name == "telemetry_export":
+        files = {
+            "inventory.csv":"node,site,enabled\na,dc1,1\nb,dc2,1\nc,dc1,1\nd,dc3,0\ne,dc3,1\nf,dc2,1\n",
+            "types.json":'{"dc1":["log","metrics"],"dc2":["log","audit"],"dc3":["metrics"]}',
+            "events.csv":"node,type,seq,state,arrived\na,log,7,ok,8\na,log,11,down,9\n"
+                         "a,metrics,2,ok,11\nb,log,1,ok,2\nb,audit,2,down,3\nb,audit,3,ok,13\n"
+                         "c,log,7,ok,7\nc,metrics,1,ok,2\nc,metrics,9,down,10\nd,metrics,1,down,1\n"
+                         "e,metrics,4,ok,12\nf,log,1,down,3\nf,audit,7,ok,8\nf,log,8,ok,9\n",
+            "waivers.csv":"node,type,until\nb,audit,12\nc,metrics,18\nf,log,13\n",
+            "reject.tsv":"node\ttype\tseq\nc\tlog\t7\nf\tlog\t8\n",
+        }
+        question = ("Dựa duy nhất vào inventory.csv, types.json, events.csv, waivers.csv và reject.tsv. "
+                    "Đối soát luồng SOC tại phút 12 cho node enabled=1 theo danh sách type bắt buộc của từng site. "
+                    "Miễn cặp node và type khi until lớn hơn 12. Loại đúng bộ ba ghi trong reject và mọi sự kiện "
+                    "arrived sau phút 12. Chọn seq lớn nhất còn lại của mỗi cặp. Thiếu dữ liệu hoặc trạng thái "
+                    "khác ok đều tính một lỗi. Chỉ trả JSON ánh xạ từng site có node bật tới số lỗi, kể cả 0.")
+        expected = {"dc1":2,"dc2":1,"dc3":0}
+    elif name == "sensor_inventory":
         files = {
             "devices.csv":"asset,zone,monitored\nA,west,1\nB,east,1\nC,west,1\nD,east,0\nE,qa,1\nF,qa,1\n",
             "rename.json":'{"host7":"A","host8":"C","host1":"D","host2":"E","host3":"F"}',
@@ -695,7 +746,7 @@ def practice_case(name):
 
 
 def build(name):
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK:
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

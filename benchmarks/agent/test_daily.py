@@ -50,6 +50,59 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.calculation_summary(rows),dict(tracked=3,missing=1,calls=2,
             during_review=1,outcomes=dict(matches=1,other_json=1,not_json=0,error=0,unknown=0)))
 
+    def test_event_log_grades_from_underlying_records(self):
+        import csv
+        for name in cases.EVENT_LOGS:
+            prompt,files,grade,writes,skills = cases.build(name)
+            self.assertTrue(all(k in prompt for k in files))
+            self.assertFalse(writes or skills)
+            def rows(k):
+                return list(csv.DictReader(files[k].splitlines(),delimiter="\t" if k.endswith(".tsv") else ","))
+            out = {}
+            if name=="usage_export":
+                records = {r["id"]:r for r in map(json.loads,files["trace.jsonl"].splitlines())}
+                for job in rows("jobs.csv"):
+                    if job["job"] in json.loads(files["excluded.json"]):
+                        continue
+                    key,token = job["group"],job["final"]
+                    visited = set()
+                    while token:
+                        self.assertNotIn(token,visited)
+                        visited.add(token)
+                        u = records[token]["usage"]
+                        out[key] = out.get(key,0)+u["output"]+u["input"]-u["cached"]
+                        token = records[token]["parent"]
+            elif name=="attendance_export":
+                def minutes(row):
+                    return set(range(int(row["start"]),int(row["end"])))
+                available = set(range(55)).difference(*(minutes(r) for r in rows("breaks.csv")))
+                for student in rows("roster.tsv"):
+                    gap = 0
+                    for unit,need in json.loads(files["tracks.json"])[student["track"]].items():
+                        total = set().union(*(minutes(r) for r in rows("log.csv")
+                                              if r["id"]==student["id"] and r["unit"]==unit))
+                        gap += max(0,need-len(total & available))
+                    if gap:
+                        out[student["id"]] = gap
+            elif name=="telemetry_export":
+                waived = {(r["node"],r["type"]) for r in rows("waivers.csv") if int(r["until"])>12}
+                for host in rows("inventory.csv"):
+                    if host["enabled"]!="1":
+                        continue
+                    site = host["site"]
+                    out.setdefault(site,0)
+                    for source in json.loads(files["types.json"])[site]:
+                        if (host["node"],source) in waived:
+                            continue
+                        last = max(((int(e["seq"]),e["state"]) for e in rows("events.csv")
+                            if e["node"]==host["node"] and e["type"]==source and int(e["arrived"])<=12
+                            and {k:e[k] for k in ("node","type","seq")} not in rows("reject.tsv")),
+                            default=(-1,None))
+                        out[site] += last[1]!="ok"
+            self.assertTrue(out)
+            self.assertTrue(grade(json.dumps(out),None),name)
+            self.assertFalse(grade("{}",None))
+
     def test_transfer_check_computed_from_fixtures(self):
         import csv
         def check(name,compute):

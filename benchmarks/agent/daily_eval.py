@@ -15,7 +15,7 @@ import daily_cases
 
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
 JSON_CASES = (daily_cases.REQUESTS + daily_cases.PRACTICE + daily_cases.FOLLOWUP
-              + daily_cases.FIELD_CHECK + daily_cases.TRANSFER_CHECK)
+              + daily_cases.FIELD_CHECK + daily_cases.TRANSFER_CHECK + daily_cases.EVENT_LOGS)
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
             "brief": "brief", "local": "local", "strict": "strict"}
@@ -1082,7 +1082,8 @@ def main():
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
-                 "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check"], default="all",
+                 "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
+                 "event-logs"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1167,6 +1168,7 @@ def main():
                  "followup": daily_cases.FOLLOWUP,
                  "field-check": daily_cases.FIELD_CHECK,
                  "transfer-check": daily_cases.TRANSFER_CHECK,
+                 "event-logs": daily_cases.EVENT_LOGS,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,
