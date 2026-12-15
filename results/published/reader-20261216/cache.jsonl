@@ -1,0 +1,19 @@
+{"index": 1, "kind": "initial", "prompt": 2077, "cached": 0, "uncached": 2077, "ttft": 1.4046898999949917, "output_tokens": 45}
+{"index": 1, "kind": "post_fetch", "step": 4, "case": "web2x_kestrel", "modes": ["direct"], "before_cached": 0, "before_uncached": 13500, "prompt": 2717, "cached": 2072, "uncached": 645, "ttft": 0.6859247999964282, "output_tokens": 125}
+{"index": 5, "kind": "initial", "prompt": 2033, "cached": 0, "uncached": 2033, "ttft": 1.0739480000047479, "output_tokens": 94}
+{"index": 5, "kind": "post_fetch", "step": 3, "case": "web2_false_premise", "modes": ["inline", "direct"], "before_cached": 0, "before_uncached": 19596, "prompt": 9231, "cached": 2028, "uncached": 7203, "ttft": 2.255623099990771, "output_tokens": 235}
+{"index": 12, "kind": "initial", "prompt": 1978, "cached": 0, "uncached": 1978, "ttft": 1.019371999995201, "output_tokens": 34}
+{"index": 12, "kind": "post_fetch", "step": 4, "case": "web3_fresh_fact", "modes": ["direct", "inline"], "before_cached": 0, "before_uncached": 18019, "prompt": 10687, "cached": 1973, "uncached": 8714, "ttft": 2.721799999999348, "output_tokens": 161}
+{"index": 29, "kind": "initial", "prompt": 2031, "cached": 0, "uncached": 2031, "ttft": 1.0434532999934163, "output_tokens": 50}
+{"index": 29, "kind": "post_fetch", "step": 3, "case": "web2_false_premise", "modes": ["direct", "inline"], "before_cached": 0, "before_uncached": 18349, "prompt": 6386, "cached": 2026, "uncached": 4360, "ttft": 1.4613720000052126, "output_tokens": 164}
+{"index": 29, "kind": "post_fetch", "step": 4, "case": "web2_false_premise", "modes": ["direct"], "before_cached": 0, "before_uncached": 21929, "prompt": 9496, "cached": 6381, "uncached": 3115, "ttft": 1.2209915999992518, "output_tokens": 256}
+{"index": 34, "kind": "initial", "prompt": 1981, "cached": 0, "uncached": 1981, "ttft": 1.1540371000010055, "output_tokens": 101}
+{"index": 34, "kind": "post_fetch", "step": 5, "case": "web3_fresh_fact", "modes": ["inline"], "before_cached": 0, "before_uncached": 17143, "prompt": 6284, "cached": 1976, "uncached": 4308, "ttft": 1.43010929999582, "output_tokens": 124}
+{"index": 50, "kind": "initial", "prompt": 1978, "cached": 0, "uncached": 1978, "ttft": 1.0948873000015737, "output_tokens": 64}
+{"index": 50, "kind": "post_fetch", "step": 2, "case": "web3_fresh_fact", "modes": ["inline"], "before_cached": 0, "before_uncached": 21233, "prompt": 6712, "cached": 1973, "uncached": 4739, "ttft": 1.5759789000003366, "output_tokens": 65}
+{"index": 50, "kind": "post_fetch", "step": 3, "case": "web3_fresh_fact", "modes": ["direct"], "before_cached": 0, "before_uncached": 24953, "prompt": 10040, "cached": 6707, "uncached": 3333, "ttft": 1.3129528999998001, "output_tokens": 171}
+{"index": 71, "kind": "initial", "prompt": 2033, "cached": 0, "uncached": 2033, "ttft": 1.0870237000053748, "output_tokens": 94}
+{"index": 71, "kind": "post_fetch", "step": 3, "case": "web2_false_premise", "modes": ["direct", "direct"], "before_cached": 0, "before_uncached": 15218, "prompt": 5405, "cached": 2028, "uncached": 3377, "ttft": 1.3311498999973992, "output_tokens": 158}
+{"index": 71, "kind": "post_fetch", "step": 4, "case": "web2_false_premise", "modes": ["inline"], "before_cached": 0, "before_uncached": 24530, "prompt": 8929, "cached": 5400, "uncached": 3529, "ttft": 1.3123194000072544, "output_tokens": 96}
+{"index": 71, "kind": "post_fetch", "step": 5, "case": "web2_false_premise", "modes": ["inline"], "before_cached": 0, "before_uncached": 33002, "prompt": 12973, "cached": 8924, "uncached": 4049, "ttft": 1.4300234999973327, "output_tokens": 92}
+{"index": 71, "kind": "post_fetch", "step": 7, "case": "web2_false_premise", "modes": ["inline"], "before_cached": 0, "before_uncached": 39902, "prompt": 16095, "cached": 12968, "uncached": 3127, "ttft": 1.283302099996945, "output_tokens": 106}

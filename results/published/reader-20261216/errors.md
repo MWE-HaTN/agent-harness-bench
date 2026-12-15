@@ -74,3 +74,9 @@ Lưu lệnh server và engine nguyên văn cùng SHA-256 UTF-8 ở `results/loca
 A0 và R1 trái chiều nên chỉ bổ sung R2. Đã kiểm lại 90 lượt trên sáu đề cố định. Mỗi ô có 15 lượt khớp chuỗi và 15 lượt dễ lặp. R1 trượt cổng 13/15 so với 14/15. Theo chỉ số khớp toàn chuỗi trong kế hoạch gốc, R2 hòa A0 ở 14/15, dù sai 4 ký tự so với 3. Tỉ lệ 4-gram lặp giảm từ 453/1.893 xuống 364/3.945. R2 thắng cho cả hai lớp theo cùng quy tắc. Không cần phân thắng bằng token.
 
 Cảnh báo khi áp dụng R2. Trên lớp dễ lặp, token ra tăng từ 2.202 lên 6.699. Hai lượt chạm trần thay vì 0. Bốn lượt đúng thành sai, hai lượt sai thành đúng. Kết quả đúng giảm từ 7 xuống 5 trên 15. Chưa chứng minh chất lượng chung tốt hơn. Lệnh khởi động gốc nằm trong thư mục cục bộ sampler-tiebreak-20261216 và hai hash trùng nhau ở đầu và cuối. Lần kiểm trạng thái đầu tiên diễn ra khi server còn nạp model, sau đó đã xác nhận một model trước khi chạy.
+
+## Phase C
+
+Đã phát lại 12 bước đọc cố định của bảy phiên với 16 lần lấy trang. Tám lần trả trực tiếp, tám lần chọn đoạn tại chỗ. Dùng kết quả công cụ và tham số gốc, không đưa câu trả lời cũ vào model. Lịch sử rút gọn, trang công khai lấy lại và prompt có thể ngắn hơn nên không quy toàn bộ chênh lệch token cho cache. Không dùng câu trả lời phát lại để chấm nội dung.
+
+Bảy phiên dsh độc lập cùng đề, seed và oracle cũ, đúng 7/7 ở cả hai lần đo. Có 0/11 yêu cầu 0-cache sau bước có question trong dsh tự chọn và 0/12 khi phát lại cố định. Sáu phiên mới bắt đầu với 4.982 token cache, năm phiên cũ với 5.005. Các phiên có mã khác nhau nhưng vẫn dùng chung phần đầu tiền tố. Kể cả cộng lại toàn bộ hit lượt đầu, token cần xử lý là 475.313 trước và 133.253 sau. Server cũ chạy ngữ cảnh 524.288, hiện tại 131.072, sampler cũng khác. Không suy ra tác động độc lập của từng thay đổi.
