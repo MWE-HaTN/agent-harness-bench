@@ -211,7 +211,8 @@ def python_contract_overlay(text, compact):
 
 
 def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no_reasoning=False,
-            compact_python=None, local_title=False, thinking_budget=None, sample_probe=False, effort_probe=False):
+            compact_python=None, local_title=False, thinking_budget=None, sample_probe=False, effort_probe=False,
+            trace_id=None):
     """One fresh workspace, session directory, tool store and dsh process per attempt."""
     base = arm == "base-v3"
     ws = root / arm / case
@@ -225,7 +226,7 @@ def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no
     if not base:
         shutil.copyfile(ROOT / "harness/SYSTEM.md", ws / "AGENTS.md")
     before = setup(ws)
-    trace = uuid.uuid4().hex
+    trace = uuid.uuid4().hex if trace_id is None else uuid.UUID(hex=trace_id).hex
     env = dict(os.environ, DSH_HOME=str(home), AGENT_EVAL_KEY=key,
                TSX_TSCONFIG_PATH=f"{e.DSH_DIR}/tsconfig.json")
     env.pop("STRATA_API_KEY", None)

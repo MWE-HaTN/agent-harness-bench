@@ -1,4 +1,5 @@
 """Optional per-request telemetry for local evaluations. Never persist message bodies."""
+import hashlib
 import json
 import re
 import threading
@@ -37,6 +38,28 @@ class Usage:
             line, self.buf = self.buf.split(b"\n", 1)
             if line.startswith(b"data:"):
                 self.observe(line[5:].strip())
+
+    def isolate(self, body):
+        """Separate KV prefixes across attempts. Keep a stable prefix within one attempt."""
+        payload = json.loads(body)
+        trace = self.row["eval_id"]
+        seed = 1 + int(trace[:8], 16) % 2147483646
+        prefix = hashlib.sha256(trace.encode("ascii")).hexdigest()[:16] + "\n"
+        messages = payload["messages"]
+        first = messages[0]
+        if first["role"] == "system":
+            content = first["content"]
+            if isinstance(content, str):
+                first["content"] = prefix + content
+            elif isinstance(content, list) and content and content[0].get("type") == "text":
+                content[0]["text"] = prefix + content[0]["text"]
+            else:
+                raise ValueError("Unsupported system content")
+        else:
+            messages.insert(0, {"role": "system", "content": prefix})
+        payload["seed"] = seed
+        self.row["requested_seed"] = seed
+        return json.dumps(payload, ensure_ascii=False, allow_nan=False).encode()
 
 
 class Meter:

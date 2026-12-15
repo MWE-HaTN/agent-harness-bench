@@ -26,6 +26,20 @@ def usage_for_test(trace):
 
 
 class MeterTests(unittest.TestCase):
+    def test_isolation_is_stable_per_attempt_and_preserves_user_input(self):
+        raw = json.dumps({"messages":[{"role":"system","content":"rules"},
+                                      {"role":"user","content":"question"}]}).encode()
+        def prepare(id_):
+            return json.loads(usage_for_test(id_).isolate(raw))
+        a = prepare("a"*32)
+        self.assertEqual(a,prepare("a"*32))
+        self.assertNotEqual(a["messages"][0],prepare("b"*32)["messages"][0])
+        self.assertEqual(a["messages"][0]["content"].splitlines()[1:],["rules"])
+        self.assertNotIn("a"*32,str(a))
+        self.assertEqual(a["messages"][1],json.loads(raw)["messages"][1])
+        with self.assertRaises(KeyError):
+            usage_for_test("a"*32).isolate(b"{}")
+
     def test_flag_is_required(self):
         with patch.object(importlib.util, "spec_from_file_location", side_effect=AssertionError):
             self.assertIsNone(proxy.load_meter(None))

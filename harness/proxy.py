@@ -813,6 +813,7 @@ def format_response(model, content, usage, stream):
 class Proxy(BaseHTTPRequestHandler):
     router = None
     meter = None
+    isolate_prefix = False
     protocol_version = "HTTP/1.1"
     upstream = ("127.0.0.1", 8087)
 
@@ -891,6 +892,13 @@ class Proxy(BaseHTTPRequestHandler):
         else:
             n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n) if n else b""
+        if self.isolate_prefix:
+            if not self.usage:
+                return self.send_error(403)
+            try:
+                body = self.usage.isolate(body)
+            except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
+                return self.send_error(400)
         line = tag = ban = None
         if self.command == "POST" and body:
             if self.usage and not self.router:
@@ -1025,6 +1033,7 @@ def main():
     ap.add_argument("--allow-remote-provider", action="store_true", help="Permit explicitly configured HTTPS routes")
     ap.add_argument("--upstream", default="http://127.0.0.1:8087")
     ap.add_argument("--usage-log", type=Path, help="Ghi thống kê cho các yêu cầu /eval/<id>/v1")
+    ap.add_argument("--isolate-prefix", action="store_true", help="Tách cache từng phiên đo cục bộ")
     ap.add_argument("--explain", nargs="+", help="chỉ in mức sẽ chọn cho các câu hỏi này rồi thoát")
     ap.add_argument("--sticky-chars", type=int, default=STICKY_CHARS,
                     help="hội thoại dài từ ngần này ký tự thì giữ nguyên mức nghĩ (0 = tắt)")
@@ -1070,6 +1079,9 @@ def main():
         Proxy.router = Router(a.routes,a.allow_remote_provider)
     u = urlsplit(a.upstream)
     Proxy.upstream = (u.hostname, u.port or 80)
+    if a.isolate_prefix and (not a.usage_log or a.routes or a.host != "127.0.0.1" or u.hostname != "127.0.0.1"):
+        ap.error("--isolate-prefix requires a metered local proxy")
+    Proxy.isolate_prefix = a.isolate_prefix
     Proxy.meter = load_meter(a.usage_log)
     srv = QuietServer((a.host, a.listen), Proxy)
     if Proxy.router:
