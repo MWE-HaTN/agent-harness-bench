@@ -38,6 +38,23 @@ Chạy chín bài trên bản cũ, sau đó chạy lại cùng chín bài trên 
 - **Hai dự án nhiều tệp** đạt 2/2, từ 141,54 xuống 81,27 giây. Riêng `cache_columns` giảm từ 10.155 xuống 2.280 token đầu ra và cả hai bản đều kiểm tra sáu tệp hợp lệ. Ở `queue_boundary`, hai bản cùng năm bước nhưng bản mới chậm hơn 23,64 giây. Không có quy tắc trong thay đổi này yêu cầu model viết ngắn hơn.
 - **Chi phí đọc đo được trong CLI** giảm từ 278 xuống 254 ms ở năm bài có số đo trên mỗi nhánh. Bốn bài còn lại không có trường thời gian bộ lọc. Không cộng chúng thành 0. Cả 18 phiên đều kết thúc, không bỏ bài và không yêu cầu cấp quyền.
 
+## Lặp lại hai dự án trên Guard 34
+
+[Hai phiên mới](repeat.jsonl) đạt 2/2 trong 84,74 giây, dùng 94.102 token và 12 bước. Không lặp lệnh, lỗi công cụ, tự kiểm hoặc gọi skill. Không thay thế hai lượt đầu trong bảng so sánh. Hai lượt mới có cùng mã băm đề và danh mục skill với các lượt đầu.
+
+Mỗi phiên chỉ gửi một bản vá. Cột sinh lệnh là thời gian model ở bước yêu cầu ghi. Cột công cụ cộng thời lượng từ lúc dsh phát lệnh tới lúc nhận kết quả của **tất cả** công cụ, gồm đọc và ghi. Các lệnh song song có thể chồng thời gian. Nhật ký tổng hợp không tách riêng thời gian chạy bản vá.
+
+| Dự án và lần đo | Cả phiên | Sinh lệnh ghi | Token ra ở bước ghi | Ký tự tham số ghi | Tất cả công cụ |
+|---|---:|---:|---:|---:|---:|
+| cache_columns · Guard 33 | 107,45 s | 79,340 s | 9.148 | 907 | 1,798 s |
+| cache_columns · Guard 34 lần 1 | 23,54 s | 11,715 s | 1.568 | 1.077 | 0,571 s |
+| cache_columns · Guard 34 lần 2 | 52,38 s | 36,114 s | 5.609 | 1.058 | 0,612 s |
+| queue_boundary · Guard 33 | 34,09 s | 18,759 s | 2.487 | 1.314 | 0,885 s |
+| queue_boundary · Guard 34 lần 1 | 57,73 s | 44,558 s | 6.572 | 1.314 | 0,626 s |
+| queue_boundary · Guard 34 lần 2 | 32,36 s | 13,061 s | 1.921 | 1.314 | 0,703 s |
+
+Với hai lần Guard 34 trên `queue_boundary`, số ký tự tham số giống nhau nhưng độ dài phần suy luận ghi nhận ở bước đó đổi từ 25.357 xuống 5.948 ký tự. Chỉ đo độ dài, không lưu nội dung. Cùng số ký tự chưa chứng minh bản vá giống nhau. Hai lượt đối chứng `word-limit` ở [đợt thử sửa tại chỗ](../in-place-20261215/layers.jsonl) mất 31,34 và 34,33 giây ở dự án này, 122,30 và 109,90 giây trên `cache_columns`. Lần Guard 34 nhanh nhất chưa lặp lại được. Điểm cần đo tiếp là chi phí sinh lệnh sau khi đã đọc dữ liệu, trước khi áp dụng bản vá.
+
 ## Hai phiên mới trên dsh Web
 
 [Nhật ký chỉ số](web.jsonl) ghi nhận Guard 34, luật đã triển khai và danh sách tệp giới hạn. Mỗi bài có ba lượt đọc, một lượt Python, ba bước, không lặp lệnh hay tự kiểm. Cả hai đạt nội dung và trạng thái tệp. Không có yêu cầu cấp quyền, lỗi công cụ hay bài bị bỏ qua. Đợt Web này chỉ kiểm tra cấu hình sau khi nạp.
