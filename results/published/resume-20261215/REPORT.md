@@ -22,6 +22,10 @@ Mỗi lần dùng một phiên và thư mục tạm mới. [Bộ đo](../../../b
 
 Ở `result_schema`, model sửa bảy tệp, bị ngắt sau 85,083 giây, đọc lại bảy tệp rồi dùng thêm 76,846 giây. Câu cuối dài 141 từ thay vì mảng JSON. Dựng lại bảy thay thế văn bản trên bản sao trong thư mục tạm và kiểm tĩnh bằng bộ chấm cũ cho thấy nội dung tệp đạt khi tách riêng phần định dạng. Không chạy mã được sửa. Cả bản trước và sau tự kiểm đều trượt, nên đây là một lần tự kiểm tốn thêm chi phí mà không sửa được lỗi. Khi dừng trước khi ghi trong một phiên khác, model hoàn thành đúng bài này. Không dùng lượt đó thay cho lượt trượt.
 
+### Chi phí tự kiểm sau khi tiếp tục
+
+[Ba bước tự kiểm](review.jsonl) dùng **49.558 token và 76,127 giây**. Không bước nào gọi thêm công cụ. Ở `config_contract` và `soc_retention`, văn bản trước và sau giống hệt nhau, đều đạt. Ở `result_schema`, cả hai bản đều không đọc được thành mảng JSON. Chưa thấy bản đúng nào bị sửa sai. Thời gian đo từ cuối bước trước đến cuối bước tự kiểm, đã nằm trong bảng tổng. Chưa thể tính toàn bộ phần này là chi phí có thể bỏ qua.
+
 ### Phạm vi của tính năng
 
 [Guard](../../../harness/guard/resume.mjs) nhận yêu cầu tiếp tục ngắn sau lượt bị hủy, lỗi hoặc hết token, phân loại lại yêu cầu gốc theo chính sách hiện hành và đối chiếu dấu băm lệnh ghi. Không tự gửi lại lệnh, kết quả, quyết định cấp quyền hay văn bản do model tạo. Kết quả ghi chưa rõ hoặc có yêu cầu cấp quyền sẽ khóa ghi khi tiếp tục. Không nhận ra mọi cách sửa tương đương bằng tham số khác. Chưa thử mất lịch sử, nén ngữ cảnh giữa chừng, người khác sửa tệp hoặc tắt hẳn máy chủ.

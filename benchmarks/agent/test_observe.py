@@ -87,6 +87,22 @@ class TraceTests(unittest.TestCase):
         self.assertFalse(by_key)
         self.assertEqual(failures,[("after","result_schema")])
         self.assertEqual((minimum,resumed),(569603,334711))
+        reviews={r["case"]:r for r in rows("review")}
+        self.assertEqual(len(reviews),3)
+        for r in rows("after"):
+            turn=r["turns"][1]
+            if not turn["review"]:
+                continue
+            audit=reviews.pop(r["case"])
+            draft,final=turn["trajectory"]["steps"][-2:]
+            self.assertFalse(final["calls"] or audit["post_calls"])
+            self.assertEqual(final["ms"]-draft["ms"],audit["review_ms"])
+            self.assertEqual(final["tokens"],audit["review_tokens"])
+            self.assertEqual(r["answer_ok"],audit["final_ok"])
+            self.assertEqual(audit["draft_array"],audit["final_array"])
+            if audit["final_ok"]:
+                self.assertTrue(audit["same_answer"])
+        self.assertFalse(reviews)
 
     def test_recovery_requires_a_confirmed_operation_and_exact_prompts(self):
         read=event("tool/call",callId="r",name="read")

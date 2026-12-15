@@ -1,0 +1,3 @@
+{"case":"config_contract","same_answer":true,"draft_array":true,"final_array":true,"final_ok":true,"post_calls":0,"review_tokens":8713,"review_ms":3797}
+{"case":"result_schema","same_answer":false,"draft_array":false,"final_array":false,"final_ok":false,"post_calls":0,"review_tokens":29086,"review_ms":65895}
+{"case":"soc_retention","same_answer":true,"draft_array":true,"final_array":true,"final_ok":true,"post_calls":0,"review_tokens":11759,"review_ms":6435}
