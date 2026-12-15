@@ -8,6 +8,16 @@ import tempfile
 
 
 class SummaryTests(unittest.TestCase):
+    def test_approval_requires_terminal_error_and_matching_payload(self):
+        a=dict(type="tool_call",callId="a",tool="read",input={})
+        b=dict(type="tool_result",callId="a",status="error",
+               result='Error: tool "read" requires approval, but no approval channel is available')
+        guard=dict(tool="read",decision="ask",input_sha256=report.hashlib.sha256(b"{}").hexdigest())
+        self.assertEqual(report.approval_stops([a,b],[guard]),1)
+        for events in [[a],[a,dict(b,callId="b")],[a,b,b],[a,dict(b,status="completed")],
+                       [dict(a,input={"other":1}),b]]:
+            self.assertEqual(report.approval_stops(events,[guard]),0)
+
     def test_consecutive_readers_do_not_double_count_next_request(self):
         primary=dict(status=200,prompt=100,cached=20)
         reader=dict(primary,reader=True,cached=0)

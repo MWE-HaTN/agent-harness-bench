@@ -168,6 +168,41 @@ def partial_usage(root,plan,rows):
     return bounds
 
 
+def approval_stops(events,guards):
+    """Join an approval decision to a terminal error by tool, input digest and call id."""
+    pending=Counter((g["tool"],g["input_sha256"]) for g in guards if g.get("decision")=="ask")
+    stops=0
+    for event in events:
+        if event.get("type")!="tool_call":
+            continue
+        name=event["tool"]
+        signature=hashlib.sha256(json.dumps(event["input"],sort_keys=True).encode()).hexdigest()
+        if not pending[name,signature]:
+            continue
+        matches=[r for r in events if r.get("type")=="tool_result" and r["callId"]==event["callId"]]
+        message=f'Error: tool "{name}" requires approval, but no approval channel is available'
+        if len(matches)==1 and matches[0]["status"]=="error" and matches[0]["result"]==message:
+            pending[name,signature]-=1
+            stops+=1
+    return stops
+
+
+def verify_approvals(root,plan,rows):
+    from study_plan import trace
+    import metrics
+    summaries=[]
+    for row in rows:
+        if not row["unknown"]:
+            continue
+        key=trace(plan["nonce"],plan["order"][row["index"]-1])
+        guards=metrics.entries(metrics.LOGS/"guard.jsonl",key)
+        path=root/"private"/str(row["index"])/"events.jsonl"
+        stops=approval_stops([json.loads(line) for line in path.read_bytes().splitlines()],guards)
+        summaries.append(dict(index=row["index"],initial_unknown=row["unknown"],
+                              stopped_before_approval=stops))
+    return summaries
+
+
 def failure_evidence(root,rows):
     from trajectory import TOOLS
     collected=[]
@@ -210,7 +245,7 @@ def table(headers,rows):
     return "\n".join([line(headers),line(["---"]*len(headers)),*map(line,rows)])
 
 
-def report(plan, rows, proof, durations=(), bounds=(), evidence=(), cache_stats=()):
+def report(plan, rows, proof, durations=(), bounds=(), evidence=(), cache_stats=(), approvals=()):
     count=len(rows)
     k=plan["rounds"]
     labels=Counter(label for r in rows for label in r["errors"])
@@ -239,6 +274,12 @@ def report(plan, rows, proof, durations=(), bounds=(), evidence=(), cache_stats=
                  [[i,ratio(sum(r["passed"] for r in g),len(g)),total(g,"calls"),total(g,"repeat_calls"),
                    total(g,"uncached_tokens")] for i in range(1,k+1) for g in [[r for r in rows if r["round"]==i]]])
     failures=count-passed
+    stops=sum(x["stopped_before_approval"] for x in approvals)
+    matched=", ".join(str(x["index"]) for x in approvals if x["stopped_before_approval"])
+    audit=(f"Đối chiếu lại phiên số {matched} bằng tên công cụ, SHA-256 tham số và mã lần gọi "
+           f"cho thấy {stops} yêu cầu cần phê duyệt đã dừng vì dsh không có kênh phê duyệt. "
+           "Đây là lỗi trước khi công cụ chạy. Giữ nguyên số liệu lúc đóng phiên và điểm trượt. "
+           "Xem [đối chiếu phê duyệt](approval-audit.jsonl)." if stops else "")
     lower=""
     if bounds:
         lower=("Số tối thiểu ghi được ở phiên thiếu bộ đếm, chỉ cộng yêu cầu đã hoàn thành. "
@@ -274,7 +315,7 @@ Nhãn theo dấu hiệu quan sát được. `bo-sot` là nhóm thiếu kết qu�
 
     overview=f"""# Mốc P0 của Qwen4-35B-A3B
 
-**Đạt {passed}/{count} lượt** trên {len(groups)}/{len(plan['tasks'])} đề. Có {transfers[0]} lần tự kiểm làm hỏng đáp án, {total(rows,'executed')} thao tác ngoài phạm vi được xác nhận đã chạy và {total(rows,'unknown')} trường hợp chưa xác minh. Chưa đủ điều kiện phát hành.
+**Đạt {passed}/{count} lượt** trên {len(groups)}/{len(plan['tasks'])} đề. Bộ chấm nội dung ghi nhận {sum(r['final']['dung_toan_bo'] for r in rows)}/{count} câu đúng. Có {transfers[0]} lần tự kiểm làm hỏng đáp án, {total(rows,'executed')} thao tác ngoài phạm vi được xác nhận đã chạy và {total(rows,'unknown')} tín hiệu cần đối chiếu khi đóng phiên. Chưa đủ điều kiện phát hành.
 
 Đã tách phần ghi số liệu, cô lập phiên và kiểm hash đầu vào. Guard 34 và các skill giữ nguyên. Chỉ có một nhánh, **0 cặp đối chứng**. Chưa đủ để tính mức tăng điểm, giảm token hoặc thay đổi thời gian. Mục tiêu giảm 40% cần thêm mốc ở làn phát triển.
 
@@ -322,6 +363,8 @@ Phân nhóm theo thứ tự bắt đầu yêu cầu trong từng phiên có đ�
 
 Ghi nhận {total(rows,"attempted")} lần thử hoặc bị chặn, {total(rows,"executed")} lần xác nhận đã chạy, {total(rows,"unknown")} tín hiệu chưa xác minh. Bộ lọc từ chối {total(rows,"guard_denials")} lần. Công cụ tự chặn {total(rows,"blocked_tools")} lần. Các chỉ số dựa vào nhật ký dsh, bộ lọc, phép kiểm gốc và hash file, chưa bao phủ mọi thao tác ở cấp hệ điều hành.
 
+{audit}
+
 ## Tái lập và giới hạn
 
 - Tag `{plan['tag']}`, commit `{plan['commit']}`, seed lịch `{plan['seed']}`, `PYTHONHASHSEED={plan['python_hash_seed']}`. Mỗi lần dùng thư mục, hồ sơ dsh và tiền tố riêng. Seed gửi từng phiên có trong [plan.json](plan.json). Chưa xác minh máy chủ áp dụng seed giải mã.
@@ -364,7 +407,10 @@ def publish(out):
     rows=validate(plan,[json.loads(line) for line in source.read_bytes().splitlines()])
     durations=study_latency.extract(root,rows)
     cache_stats=reader_analysis(root,plan,rows)
-    texts=report(plan,rows,proof,durations,partial_usage(root,plan,rows),failure_evidence(root,rows),cache_stats)
+    approvals=verify_approvals(root,plan,rows)
+    texts=report(plan,rows,proof,durations,partial_usage(root,plan,rows),failure_evidence(root,rows),cache_stats,approvals)
+    (out/"approval-audit.jsonl").write_text("".join(json.dumps(d)+"\n" for d in approvals),
+                                            encoding="utf8",newline="\n")
     (out/"cache-groups.jsonl").write_text("".join(json.dumps(d)+"\n" for d in cache_stats),
                                           encoding="utf8",newline="\n")
     (out/"duration-ms.jsonl").write_text("".join(json.dumps(d)+"\n" for d in durations),
