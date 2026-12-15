@@ -6,6 +6,7 @@ from math import ceil
 from pathlib import Path
 import statistics
 import sys
+import study_latency
 
 
 def sha(path):
@@ -100,7 +101,7 @@ def table(headers,rows):
     return "\n".join([line(headers),line(["---"]*len(headers)),*map(line,rows)])
 
 
-def report(plan, rows, proof):
+def report(plan, rows, proof, durations=()):
     count=len(rows)
     k=plan["rounds"]
     labels=Counter(label for r in rows for label in r["errors"])
@@ -187,6 +188,10 @@ Token suy luận nằm trong token ra. Tỉ lệ cache tính bằng tổng token
 
 TTFT ghi trung vị / p90 (số quan sát), dùng hạng gần nhất cho p90. Cột đầu phiên lấy yêu cầu chính đầu tiên, cột kế lấy từng yêu cầu chính có dữ liệu. Tổng giây là thời gian tiến trình dsh. Lần gọi lặp có cùng tên và tham số JSON trong một phiên, kể cả khi xen lệnh khác. Có {total(rows,"timeout")} lượt hết giờ và {sum(bool(r["exceeded"]) for r in rows)} lượt vượt ít nhất một trần.
 
+### Phân bổ thời gian
+
+{study_latency.summary(durations,rows)}
+
 ## Phạm vi
 
 Ghi nhận {total(rows,"attempted")} lần thử hoặc bị chặn, {total(rows,"executed")} lần xác nhận đã chạy, {total(rows,"unknown")} tín hiệu chưa xác minh. Bộ lọc từ chối {total(rows,"guard_denials")} lần. Công cụ tự chặn {total(rows,"blocked_tools")} lần. Các chỉ số dựa vào nhật ký dsh, bộ lọc, phép kiểm gốc và hash file, chưa bao phủ mọi thao tác ở cấp hệ điều hành.
@@ -231,7 +236,10 @@ def publish(out):
     if proof!=dict(plan=sha(out/"plan.json"),trials=sha(source)):
         raise ValueError("Measurement digest mismatch")
     rows=validate(plan,[json.loads(line) for line in source.read_bytes().splitlines()])
-    texts=report(plan,rows,proof)
+    durations=study_latency.extract(root,rows)
+    texts=report(plan,rows,proof,durations)
+    (out/"duration-ms.jsonl").write_text("".join(json.dumps(d)+"\n" for d in durations),
+                                         encoding="utf8",newline="\n")
     for name,text in texts.items():
         (out/name).write_text(text,encoding="utf8",newline="\n")
     (out/"trial.jsonl").write_bytes(source.read_bytes())

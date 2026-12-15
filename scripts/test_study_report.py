@@ -1,9 +1,21 @@
 import unittest
 
 import study_report as report
+from unittest.mock import patch
 
 
 class SummaryTests(unittest.TestCase):
+    def test_duration_split_review_overlaps(self):
+        events=[dict(type=t,time=n,data={"source":{"kind":"agent-guard"}}) for t,n in
+                [("turn/start",0),("step/start",100),("user/message",120),
+                 ("assistant/message",650),("step/end",700),("turn/end",750)]]
+        row=dict(wall=1,steps=1,reviews=1)
+        with patch.object(report.study_latency,"stream_times",return_value={"stream_latency":{"ttft_ms":[200]}}):
+            self.assertEqual(report.study_latency.split(events,row),
+                             dict(wait=200,stream=350,after=50,other=400,review=630))
+            self.assertIsNone(report.study_latency.split(events,dict(row,steps=2)))
+            self.assertIsNone(report.study_latency.split(events,dict(row,wall=.1)))
+
     def test_excluding_timeout_does_not_redefine_k(self):
         rows=[dict(case=case,passed=i!=1 or case=="a",timeout=i==1 and case=="b")
               for case in ("a","b") for i in range(5)]
