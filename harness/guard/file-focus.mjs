@@ -211,7 +211,7 @@ function singleSource(text) {
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
                                  skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false,
                                  outputKeys = false, sourceClause = false, staticText = false, verify = undefined,
-                                 typedInput = false, onResume = undefined) {
+                                 typedInput = false, onResume = undefined, inPlaceEdits = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -256,8 +256,14 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
       !/\b(?:python|run_python|script|code)\b/iu.test(message.content[0].text)
     const skipSearch = (exclusive && ['first','records'].includes(sourceClause)) || files && (listedReads === 'direct' || listedReads === 'data') &&
       !/\b(?:grep|search|pattern|regex|match|filter|find)\b|tìm|lọc|khớp|biểu thức chính quy/iu.test(message.content[0].text)
-    const allow = tools.getAll(agent).map(t => t.name).filter(name => scope
+    // Optional experiment for updates to existing files. Keep full edit semantics
+    // for explicit patch, atomic, create, delete and move requests.
+    const names = tools.getAll(agent).map(t => t.name)
+    const inPlace = inPlaceEdits && scope==='edit' && !!verify && !recovery && names.includes('edit') &&
+      !/\b(?:apply_patch|patch|diff|atomic|transaction|create|new|write|move|delete|remove|copy|add|generate)\b|bản vá|nguyên tử|giao dịch|tạo|tệp mới|file mới|di chuyển|xóa|xoá|sao chép|ghi đè|thêm tệp|thêm file/iu.test(message.content[0].text.normalize('NFC'))
+    const allow = names.filter(name => scope
       ? scopedTools[scope].includes(name) && !(files && name === 'glob') && !(skipSearch && name === 'grep')
+        && !(inPlace && (name === 'write' || name === 'apply_patch'))
         && !(dataOnly && name === 'mcp__agent_tools__run_python')
       : fileTools.has(name) && !(direct && (name === 'glob' || name === 'grep')))
     if (!scope && (!allow.includes('read') || !allow.includes('write'))) return
@@ -267,6 +273,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
     const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, dataOnly, catalogSaved:0}
+    if (inPlace) state.inPlace = true
     if (recovery) state.recovery = recovery
     if (verify && scope==='edit') state.edits={checked:0,invalid:0,unknown:0}
     if (exclusive) state.exclusive = true

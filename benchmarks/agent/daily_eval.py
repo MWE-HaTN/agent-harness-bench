@@ -38,7 +38,8 @@ STATIC_MODES = {"source-text":True,"static-json":"json","single":"single","recov
 # Inherit the deployed policy. Only the in-memory Python description differs.
 for modes in (REVIEW_MODES,CLAUSE_MODES,STATIC_MODES):
     modes["typed-input"]=modes["checked-edit"]
-BARE_ARMS.add("typed-input")
+    modes["in-place"]=modes["word-limit"]
+BARE_ARMS.update(("typed-input","in-place"))
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -62,6 +63,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "one-source-ab":["static-json","one-source"],"checked-edit-ab":["static-json","checked-edit"],
                "lean-edit-ab":["checked-edit","lean-edit"],
                "word-limit-ab":["checked-edit","word-limit"],
+               "in-place-ab":["word-limit","in-place"],
                "typed-input-ab":["checked-edit","typed-input"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"], ["checked-edit","edit-ui"]]
 
@@ -658,11 +660,13 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["outputKeys"] = True
     if arm in CLAUSE_MODES:
         guard["sourceClause"] = CLAUSE_MODES[arm]
-    if arm in ("checked-edit","lean-edit","word-limit","typed-input"):
+    if arm in ("checked-edit","lean-edit","word-limit","typed-input","in-place"):
         guard["verifyEdits"] = True
+        if arm=="in-place":
+            guard["inPlaceEdits"]=True
         if arm=="typed-input":
             guard["typedInput"] = True
-        if arm=="word-limit":
+        if arm in ("word-limit","in-place"):
             guard["wordLimit"]=True
         if arm=="lean-edit":
             guard["compactCatalog"]="edit"
@@ -690,8 +694,10 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         times["rubric_flags"]=daily_cases.sampling_diagnostics(ev["final"] or "")
     if not spec["tools"]:
         times["text_shape"]=text_shape(ev["final"] or "")
-    if arm in ("checked-edit","lean-edit","word-limit","typed-input"):
-        if arm=="word-limit":
+    if arm in ("checked-edit","lean-edit","word-limit","typed-input","in-place"):
+        if arm=="in-place":
+            times["in_place"]=any(r.get("inPlace") for r in audit)
+        if arm in ("word-limit","in-place"):
             times["length_check"]=next((r["lengthCheck"] for r in audit if r.get("lengthCheck")),None)
         times["max_catalog_trim"]=max((r.get("maxCatalogTrim",0) for r in audit),default=0)
         times["edit_check"]=next((r["edits"] for r in audit if r.get("edits")),None)
@@ -1351,7 +1357,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","data-joins","workloads","edit-transfer","edit-focus","edit-holdout","briefs","handoff","short-tasks"], default="all",
+                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","data-joins","workloads","edit-transfer","edit-focus","edit-holdout","edit-layers","briefs","handoff","short-tasks"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1362,8 +1368,8 @@ def main():
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
-    if args.resume_scope and args.arm!="word-limit":
-        parser.error("Use the current word-limit profile for recovery regression runs")
+    if args.resume_scope and args.arm not in ("word-limit","in-place","in-place-ab"):
+        parser.error("Recovery regression requires word-limit, in-place or in-place-ab")
     if args.review_report:
         paths = [p.resolve(strict=True) for p in args.review_report]
         if len(set(paths))!=len(paths) or any((args.partial,args.report,args.paired_report,args.comparison,args.progress)):
@@ -1452,6 +1458,7 @@ def main():
                  "handoff": daily_cases.HANDOFFS+("sampling_lesson",),
                  "briefs": ("lesson",)+daily_cases.SHORT_BRIEFS,
                  "edit-holdout": daily_cases.EDIT_HOLDOUT,
+                 "edit-layers": daily_cases.EDIT_LAYERS,
                  "edit-focus": ("project_rename","refactor")+daily_cases.EDIT_TRANSFER,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],

@@ -609,7 +609,8 @@ def main():
     parser.add_argument("--all-static",action="store_true",help="Check static and transfer fixtures for exclusive access")
     parser.add_argument("--static-files",action="store_true",help="Only static files with a verified exclusive read list")
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
-    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
+    web_modes=[name for name in daily_eval.REVIEW_MODES if name!="in-place"]
+    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*web_modes],required=True)
     args = parser.parse_args()
     if args.pending_edits:
         if args.edit_files or args.interrupt:

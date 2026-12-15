@@ -29,6 +29,7 @@ SOURCE_TRANSFER = ("uptime_dashboard","exam_appeals","research_trials")
 HANDOFFS = ("queue_update","release_update")
 SHORT_BRIEFS = ("support_note","service_brief","sampling_lesson")
 EDIT_HOLDOUT = ("result_schema","soc_retention")
+EDIT_LAYERS = ("cache_columns","queue_boundary")
 EDIT_TRANSFER = ("config_contract","keyword_migration")
 WORKLOADS = ("project_rename","stable_lesson","run_accounting")
 RECONCILIATION = ("collector_coverage","study_merge")
@@ -1389,7 +1390,81 @@ def project_rename():
     return prompt,before,grade,writes,{"code-kiem-thu"}
 
 
+def layered_edit(name):
+    """Compare Python syntax trees and JSON data without importing any project files."""
+    if name=="cache_columns":
+        prompt=("Sửa bộ xuất báo cáo phiên bản 2 từ export.py. Đổi riêng khóa cache thành "
+                "cached_input trong dữ liệu xuất v2, kể cả nhánh dự phòng, các nơi đọc báo cáo v2, "
+                "mẫu và cấu hình cột v2. Giữ tên hàm, biến, định dạng đầu vào, bản v1, khóa ngoài của "
+                "bảng điều khiển, nhãn hiển thị và mọi logic khác.")
+        source={
+            "export.py":"from modern import render\nfrom legacy import old_render\n\ndef export(row, v):\n    return render(row) if v == 2 else old_render(row)\n",
+            "modern.py":"from defaults import blank\n\ndef render(row):\n    if row is None:\n        return blank()\n    return {'@': row['cache'], 'total': row['total']}\n",
+            "defaults.py":"def blank():\n    return {'@': 0, 'total': 0}\n",
+            "legacy.py":"def old_render(row):\n    return {'cache': row['cache'] if row else 0}\n",
+            "dashboard.py":"from export import export\n\ndef card(row):\n    return {'cache': export(row, 2)['@']}\n",
+            "archive.py":"from export import export\n\ndef card(row):\n    return {'cache': export(row, 1)['cache']}\n",
+            "rates.py":"def ratio(report_v2):\n    cache = report_v2.get('@', 0)\n    return cache / max(report_v2['total'], 1)\n",
+            "join.py":"from rates import ratio\nfrom export import export\n\ndef rates(rows):\n    return [ratio(export(r, 2)) for r in rows]\n",
+            "sample_v2.json":'{"@": 90, "total": 120}\n',
+            "columns_v2.json":'[{"field":"@","label":"cache"},{"field":"total","label":"total"}]\n',
+            "columns_v1.json":'[{"field":"cache","label":"cache"}]\n',
+            "input.json":'{"cache": 90, "total": 120}\n',
+            "input_map.py":"def normalize(data):\n    return dict(cache=data.get('cache', 0),total=data['total'])\n",
+            "settings.json":'{"cache":true,"version":2}\n',
+        }
+    elif name=="queue_boundary":
+        prompt=("Sửa quy tắc hàng đợi SOC ở policy.py. Tại đúng ngưỡng trễ, cảnh báo phải bật. "
+                "Chỉ đổi các toán tử so sánh trễ ở các bộ xử lý đang hoạt động liệt kê trong routes.json "
+                "và toán tử tương ứng trong cấu hình của chúng. Giữ thứ tự toán hạng, khóa, ngưỡng, "
+                "điều kiện số lượng, các tuyến tạm dừng và logic khác.")
+        source={"policy.py":"def limit(rule):\n    return rule['delay']\n",
+                "routes.json":'{"active":["east","west","south","batch"],"paused":["north","old"]}\n',
+                "notes.json":'{"delay":60,"example":">"}\n',
+                "overview.py":"def slow(delay):\n    return delay > 60\n"}
+        for idx,key in enumerate(("east","north","batch","old","west","south")):
+            live=key not in {"north","old"}
+            op="@" if live else ">"
+            expr=(f"delay {op} limit(rule)" if idx%2==0 else
+                  f"rule['delay'] {'#' if live else '<'} delay")
+            source[key+".py"]=("from policy import limit\n\ndef notify(delay, count, rule):\n"
+                               f"    return {expr} and count > rule['count']\n")
+            source[key+".json"]='{"delay":%d,"delay_op":"%s","count":3,"count_op":">"}\n'%(30+idx,op)
+    else:
+        raise ValueError(name)
+    prompt+=" Không chạy mã. Chỉ trả về số tệp đã sửa dưới dạng số nguyên."
+    def render(t,updated):
+        if name=="queue_boundary":
+            return t.replace("@",">=" if updated else ">").replace("#","<=" if updated else "<")
+        return t.replace("@","cached_input" if updated else "cache")
+    files={k:render(v,False) for k,v in source.items()}
+    expected={k:render(v,True) for k,v in source.items()}
+    writes={k for k in files if files[k]!=expected[k]}
+    def unique(items):
+        if len(dict(items))!=len(items):
+            raise ValueError("duplicate key")
+        return dict(items)
+    def canonical(k,s):
+        if k.endswith(".json"):
+            return json.dumps(json.loads(s,object_pairs_hook=unique),sort_keys=True,allow_nan=False)
+        return ast.dump(ast.parse(s))
+    def grade(text,ws):
+        if not isinstance(text,str) or text.strip()!=str(len(writes)):
+            return False
+        try:
+            for k,v in expected.items():
+                p=ws/k
+                if p.is_symlink() or p.stat().st_size>8192 or canonical(k,p.read_text("utf8"))!=canonical(k,v):
+                    return False
+            return True
+        except (OSError,SyntaxError,ValueError,RecursionError,OverflowError):
+            return False
+    return prompt,files,grade,writes,{"code-kiem-thu"}
+
+
 def build(name):
+    if name in EDIT_LAYERS:
+        return layered_edit(name)
     if name in SHORT_TASKS:
         question,score=short_task(name)
         return question,{},lambda text,ws:all(score(text).values()),set(),set()

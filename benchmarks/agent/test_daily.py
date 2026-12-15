@@ -10,6 +10,39 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_layered_edits_validate_consumer_and_producer_without_execution(self):
+        for name in cases.EDIT_LAYERS:
+            _,files,grade,writes,_=cases.build(name)
+            with tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp)
+                for key,value in files.items():
+                    (root/key).write_text(value,encoding="utf8")
+                answer=str(len(writes))
+                self.assertFalse(grade(answer,root))
+                if name=="cache_columns":
+                    fixed={
+                        "sample_v2.json":files["sample_v2.json"].replace('"cache"', '"cached_input"'),
+                        "columns_v2.json":files["columns_v2.json"].replace('"cache"', '"cached_input"',1),
+                        "modern.py":files["modern.py"].replace("'cache':","'cached_input':"),
+                        "defaults.py":files["defaults.py"].replace("'cache':","'cached_input':"),
+                        "dashboard.py":files["dashboard.py"].replace("['cache']","['cached_input']"),
+                        "rates.py":files["rates.py"].replace("get('cache'","get('cached_input'"),
+                    }
+                else:
+                    fixed={}
+                    for route in json.loads(files["routes.json"])["active"]:
+                        py,config=route+".py",route+".json"
+                        fixed[py]=files[py].replace("delay > ","delay >= ").replace(" < delay"," <= delay")
+                        fixed[config]=files[config].replace('"delay_op":">"','"delay_op":">="')
+                self.assertEqual(set(fixed),writes)
+                for key,value in fixed.items():
+                    (root/key).write_text(value,encoding="utf8")
+                self.assertTrue(grade(answer,root))
+                self.assertFalse(grade(answer+" files",root))
+                unrelated=next(k for k in files if k not in writes)
+                (root/unrelated).write_text("",encoding="utf8")
+                self.assertFalse(grade(answer,root))
+
     def test_short_tasks_distinguish_limit_failure_and_missing_facts(self):
         texts={"retry_notice":"Mia, 132/150 completed (88%). Retry 18 by 17:45.",
                "average_lesson":"85% khác 88,3% do số câu khác nhau. Vì sao?",

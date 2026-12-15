@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { checkLength, inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v6'
-import { installFileFocus, jsonOutput } from './file-focus.mjs?scope-v33'
+import { installFileFocus, jsonOutput } from './file-focus.mjs?scope-v34'
 import { verifiedReadback } from './readback.mjs'
 import { inspectEdits } from './postedit.mjs'
 import { readWorker } from './read-worker.mjs'
@@ -58,7 +58,7 @@ export function apply(ctx, config = {}) {
         counts.delete(agent)
         complex.delete(agent)
         checked.delete(agent)
-      } : undefined) : undefined
+      } : undefined, config.inPlaceEdits===true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -120,7 +120,7 @@ export function apply(ctx, config = {}) {
       if (edits && !targeted) {
         const valid=edits.checked>0 && !edits.invalid && !edits.unknown && !state.error && !state.denied &&
           !state.mutations?.size
-        sourceAudit={edits,scope:state.scope,resumed:state.recovery?.audit,omittedUiChars:state.omittedUiChars,catalogSaved:state.catalogSaved,maxCatalogTrim:state.maxCatalogTrim ?? 0}
+        sourceAudit={edits,scope:state.scope,inPlace:state.inPlace,resumed:state.recovery?.audit,omittedUiChars:state.omittedUiChars,catalogSaved:state.catalogSaved,maxCatalogTrim:state.maxCatalogTrim ?? 0}
         if (config.resumeScope && n>=minTools && !config.contractReview &&
             !state.error && !state.denied && !state.mutations?.size &&
             !edits.checked && !edits.invalid && !edits.unknown &&

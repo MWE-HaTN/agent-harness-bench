@@ -532,6 +532,30 @@ test('Require an explicit short offline data request from the user', () => {
   assert.equal(offlineFiles({...localJob,content:[...localJob.content,{type:'image'}]}),false)
 })
 
+test('Opt-in in-place editing restricts both listing and execution without overriding patch workflows',async()=>{
+  const make=options=>{
+    const r=rig({dailyFocus:'legacy',verifyEdits:true,inPlaceEdits:true,...options})
+    const tools=r.agent.ctx.tools
+    const list=tools.getAll
+    tools.getAll=()=>[...list(),{name:'apply_patch'}]
+    return r
+  }
+  const task='Edit data.py. Do not run code.'
+  const {claim,hooks,masks,agent}=make()
+  claim(request(task))
+  assert.deepEqual(masks.at(-1),['read','edit','glob','grep','skill'])
+  for(const name of ['write','apply_patch']){
+    const denied=await hooks['tools/pre-execute']({agent,name,arguments:{}},()=>assert.fail())
+    assert.equal(denied.kind,'deny')
+  }
+  for(const [options,suffix] of [[{inPlaceEdits:false},''],[{},' Use an atomic patch.'],[{},' Tạo file mới.']]){
+    const r=make(options)
+    r.claim(request(task+suffix))
+    assert.ok(r.masks.at(-1).includes('apply_patch'))
+    assert.ok(r.masks.at(-1).includes('write'))
+  }
+})
+
 function rig(config = {}) {
   const hooks = {}, reviews = [], masks = []
   const tools = {getAll:()=>['read','write','edit','glob','grep','skill','pwsh','mcp__agent_tools__sample_add',
