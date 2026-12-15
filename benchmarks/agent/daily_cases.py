@@ -16,6 +16,7 @@ TRACES = ("latency_review", "token_review")
 FRESH = ("coverage_report", "lab_attendance", "build_history")
 WEB_TASKS = UNSEEN + TRACES + FRESH
 EVALUATION = ("provider_usage", "service_windows", "grade_import")
+PRACTICE = ("oncall_load","course_path","trial_accounting","ci_gate")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -446,7 +447,88 @@ def evaluation_case(name):
     return "Offline. Chỉ đọc " + ", ".join(files) + ". " + task,files,grade,set(),set()
 
 
+def practice_case(name):
+    """Post-freeze data tasks. Keep all validation in the parent process."""
+    if name == "oncall_load":
+        files = {
+            "shifts.csv":"desk,start,end\nA,0,45\nB,45,105\nC,105,150\n",
+            "tickets.csv":"ticket,opened,closed\nq,12,55\nr,35,60\ns,55,91\nt,93,105\n"
+                          "u,100,122\nv,126,132\nw,136,160\nx,11,142\n",
+            "holds.csv":"start,end\n17,21\n19,27\n45,50\n72,76\n115,128\n144,145\n",
+            "ignore.json":'["x","v"]',
+        }
+        question = ("Chỉ đọc shifts.csv, tickets.csv, holds.csv và ignore.json. Tôi cần báo cáo tải trực SOC. "
+                    "Mốc thời gian tính theo phút, các khoảng lấy đầu bỏ cuối. Loại các ticket trong ignore. "
+                    "Với từng ca, đếm số phút có ít nhất một ticket đang mở và không rơi vào khoảng tạm dừng "
+                    "trong holds. Chỉ trả JSON ánh xạ desk tới số phút.")
+        expected = {"A":23,"B":49,"C":23}
+    elif name == "course_path":
+        files = {
+            "requires.json":'{"lab":["stats","python"],"stats":["math"],"python":["shell"],'
+                            '"shell":[],"math":[],"report":["lab","stats"],"charts":["stats"]}',
+            "roster.csv":"name,target\nCai,report\nLan,lab\nDan,charts\nMin,report\n",
+            "results.csv":"name,unit,status\nLan,shell,pass\nDan,math,fail\nCai,math,pass\n"
+                          "Cai,python,fail\nCai,python,pass\nCai,shell,pass\nLan,math,pass\n"
+                          "Min,math,pass\nMin,shell,pass\nMin,stats,pass\nMin,lab,pass\n"
+                          "Min,python,pass\nMin,report,pass\n",
+            "slots.json":'{"math":5,"shell":1,"stats":4,"python":5,"lab":3,"report":2,"charts":2}',
+        }
+        question = ("Dựa duy nhất vào roster.csv, requires.json, results.csv và slots.json. Mỗi học viên chỉ "
+                    "học một môn tại một thời điểm. Tính số buổi còn cần để hoàn thành môn mục tiêu cùng mọi "
+                    "môn tiên quyết trực tiếp và gián tiếp. Một lần pass là đủ. Mỗi môn chỉ tính một lần "
+                    "với số buổi trong slots. Chỉ trả JSON ánh xạ tên học viên tới số buổi.")
+        expected = {"Cai":9,"Lan":12,"Dan":11,"Min":0}
+    elif name == "trial_accounting":
+        files = {
+            "runs.csv":"variant,job,attempt,status,tokens\np,a,2,done,400\nq,d,1,timeout,730\n"
+                       "q,a,1,done,870\np,b,1,done,520\np,a,1,done,1250\nq,b,2,done,315\n"
+                       "p,c,1,timeout,669\nq,c,1,done,918\nq,b,1,done,318\np,d,1,done,705\n"
+                       "p,e,1,done,412\nq,e,1,done,462\nq,f,1,done,999\n",
+            "judgments.csv":"variant,job,attempt,accepted\np,a,1,1\np,a,2,1\nq,a,1,1\np,b,1,0\n"
+                            "q,b,1,1\nq,b,2,0\nq,c,1,1\np,d,1,1\nq,e,1,1\np,e,1,1\nq,f,1,1\n",
+            "plan.json":'{"jobs":["a","b","c","d","e"],"before":"p","after":"q"}',
+        }
+        question = ("Chỉ dùng dữ liệu trong plan.json, runs.csv và judgments.csv. So sánh hai cấu hình "
+                    "trên các job trong kế hoạch. Chỉ xét lần đầu mỗi job mỗi cấu hình. Đạt khi hoàn tất "
+                    "và được chấp nhận. Chỉ trả JSON gồm wins và losses là số job chuyển từ trượt sang đạt "
+                    "và ngược lại, saved là tổng token trước trừ sau trên những job cả hai cùng đạt.")
+        expected = {"wins":2,"losses":1,"saved":330}
+    elif name == "ci_gate":
+        files = {
+            "targets.json":'{"core":["linux","mac"],"cli":["linux","win"],'
+                           '"ui":["mac","win"],"docs":["linux"]}',
+            "branch.csv":"project,head\ncore,f4\nui,b7\ndocs,c9\ncli,k3\n",
+            "checks.csv":"project,sha,os,seq,state\ncore,f4,mac,10,fail\ncore,f4,linux,5,pass\n"
+                         "core,f4,mac,9,pass\ncore,f3,mac,11,pass\ncli,k3,win,5,pass\n"
+                         "cli,k3,linux,2,cancel\ncli,k3,linux,1,pass\nui,b7,win,1,cancel\n"
+                         "ui,b7,mac,4,fail\nui,b6,win,23,pass\ndocs,c9,linux,2,pass\n"
+                         "docs,c9,mac,3,fail\n",
+        }
+        question = ("Read only branch.csv, checks.csv and targets.json. For each project use its current head "
+                    "and required platforms. Ignore cancelled checks (state cancel). The largest numeric seq "
+                    "among remaining checks determines the status for each platform. A platform blocks release "
+                    "if missing or failing. Return only JSON mapping blocked projects to sorted arrays of their "
+                    "blocking platforms.")
+        expected = {"core":["mac"],"ui":["mac","win"]}
+    else:
+        raise KeyError(name)
+
+    def grade(text, ws):
+        def unique(pairs):
+            if len(dict(pairs)) != len(pairs):
+                raise ValueError("Duplicate field")
+            return dict(pairs)
+        try:
+            result = json.loads(text, object_pairs_hook=unique)
+            return json.dumps(result,sort_keys=True) == json.dumps(expected,sort_keys=True)
+        except (ValueError,TypeError,RecursionError):
+            return False
+    return question, files, grade, set(), set()
+
+
 def build(name):
+    if name in PRACTICE:
+        return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)
     if name in REQUESTS:

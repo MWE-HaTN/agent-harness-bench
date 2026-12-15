@@ -38,6 +38,20 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_review_guard_evidence_matches_actual_turn(self):
+        audit = dict(focused=True,listed=True,exclusive=True,sourceReview="trajectory",triggered=True)
+        end = dict(selfCheck="đã kiểm xong, cho dừng")
+        single = dict(audit,sourceReview="clean",triggered=False)
+        self.assertIs(web_eval.source_audit([single],"selective",False),single)
+        self.assertIs(web_eval.source_audit([audit,end],"selective",True),audit)
+        for trace in ([],[audit],[single],[audit,single],[audit,end,end],
+                      [dict(audit,listed=False),end],[dict(audit,exclusive=False),end],
+                      [dict(audit,sourceReview=None),end]):
+            with self.assertRaises(RuntimeError):
+                web_eval.source_audit(trace,"selective",True)
+        with self.assertRaises(RuntimeError):
+            web_eval.source_audit([audit,end],"paths",True)
+
     def test_transport_count_omits_arguments_and_rejects_concurrent_sessions(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)/"calls.jsonl"

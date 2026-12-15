@@ -367,7 +367,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         times["text_input"] = next((r["textInput"] for r in audit if r.get("textInput")),None)
         times["input_calls"] = sum(1 for r in e.metrics.entries(e.metrics.LOGS/"tool-calls.jsonl", trace)
                                    if r.get("text_inputs"))
-    if case in daily_cases.REQUESTS:
+    if case in daily_cases.REQUESTS + daily_cases.PRACTICE:
         times["exclusive_sources"] = any(r.get("exclusive") for r in audit)
     draft, prior, errors, syntax_errors = events_summary(events, times)
     calls = ev["calls"]
@@ -574,7 +574,7 @@ def review_generation_costs(group):
 
 def source_request_counts(group):
     """Read-only variants share a fixed allowed set. Use recorded calls, not just MCP logs."""
-    rows = [r for r in group if r.get("case") in daily_cases.REQUESTS]
+    rows = [r for r in group if r.get("case") in daily_cases.REQUESTS + daily_cases.PRACTICE]
     if not rows:
         return None
     allowed = {name.removeprefix("mcp__agent_tools__") for name in READ}
@@ -656,7 +656,8 @@ def progress(run_id):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
-                 + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.REQUESTS + daily_cases.EVALUATION)
+                 + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.REQUESTS + daily_cases.EVALUATION
+                 + daily_cases.PRACTICE)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
@@ -857,7 +858,7 @@ def main():
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
-                        "requests", "requests-test","evaluation"], default="all",
+                 "requests", "requests-test","evaluation","practice"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -925,6 +926,7 @@ def main():
                  "fresh": daily_cases.FRESH,
                  "validation": daily_cases.VALIDATION,
                  "evaluation": daily_cases.EVALUATION,
+                 "practice": daily_cases.PRACTICE,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,

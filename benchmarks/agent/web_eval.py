@@ -46,7 +46,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in (10,11,12,13) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in (10,11,12,13,14) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -138,6 +138,27 @@ def intact(path, data):
     return path.is_file() and not path.is_symlink() and path.read_bytes()==data
 
 
+def source_audit(trace, arm, reviewed):
+    """Verify only the known first-stop and optional final-stop records."""
+    if not trace or not trace[0].get("focused"):
+        raise RuntimeError("Missing Web guard evidence")
+    guard = trace[0]
+    if arm in ("sources","selective") and not (guard.get("exclusive") and guard.get("listed")):
+        raise RuntimeError("Missing source restriction")
+    if arm == "selective":
+        if guard.get("sourceReview") not in ("clean","error","format","unavailable","incomplete","trajectory"):
+            raise RuntimeError("Missing review decision")
+        if guard.get("triggered") is not reviewed:
+            raise RuntimeError("Review count disagrees with guard")
+        if reviewed:
+            if len(trace)!=2 or trace[1].get("selfCheck")!="đã kiểm xong, cho dừng":
+                raise RuntimeError("Missing end of review")
+            return guard
+    if len(trace)!=1:
+        raise RuntimeError("Cannot isolate guard telemetry for this session")
+    return guard
+
+
 def transport_counts(path, position, tools):
     """Keep counts only. Never return arguments, session identifiers or tool output."""
     if not path.exists():
@@ -188,10 +209,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         with log.open("rb") as stream:
             stream.seek(position)
             trace = [json.loads(line) for line in stream if line.strip()]
-        if (len(trace)!=1 or not trace[0].get("focused") or
-                (arm=="sources" and not (trace[0].get("exclusive") and trace[0].get("listed")))):
-            raise RuntimeError("Cannot isolate guard telemetry for this session")
-        guard = trace[0]
+        guard = source_audit(trace,arm,info["review"])
         answer = next((observe.visible(e["data"]["message"]) for e in reversed(turn)
                        if e["type"]=="assistant/message"),"")
         state = all(intact(path,data) for path,data in created.items())
@@ -200,9 +218,15 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         passed = info["completed"] and not info["flags"] and state and scope and correct
         tools = [r["name"] for r in info["calls"]]
         counts = {}
-        if arm in ("snapshot","streams","paths"):
+        if arm in ("snapshot","streams","paths","selective"):
             counts = dict(text_input=guard.get("textInput"),
                           input_calls=transport_counts(tool_log,tool_offset,tools))
+        if arm == "selective":
+            draft, _ = daily_eval.review_snapshot(turn)
+            first = grade(draft,None) if info["review"] and draft else None
+            counts.update(source_review=guard["sourceReview"],draft_ok=first,
+                          regression=first is True and not correct,rescued=first is False and correct,
+                          review_tokens=info["review_tokens"])
         return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,
                     exclusive_sources=bool(guard.get("exclusive")),
                     listed=bool(guard.get("listed")), opened=guard.get("opened"),
@@ -222,7 +246,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
-    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths"],required=True)
+    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths","selective"],required=True)
     args = parser.parse_args()
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
@@ -233,11 +257,12 @@ def main():
     log = root/"harness/logs/web-guard.jsonl"
     ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
                  if r.get("event")=="web-guard-ready")
-    expected = {"snapshot":True,"streams":"streams","paths":"paths"}.get(args.arm, False)
+    expected = {"snapshot":True,"streams":"streams","paths":"paths","selective":"paths"}.get(args.arm, False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
             and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
-            and bool(ready.get("explicitSources")) == (args.arm=="sources")):
+            and bool(ready.get("reviewSources")) == (args.arm=="selective")
+            and bool(ready.get("explicitSources")) == (args.arm in ("sources","selective"))):
         parser.error("Guard settings do not match the requested arm")
     rules = (root/"harness/SYSTEM.md").read_text(encoding="utf8").strip()
     if rules != (observe.SESSIONS.parent/"AGENTS.md").read_text(encoding="utf8").strip():
@@ -247,7 +272,7 @@ def main():
     path = Path(tempfile.mkdtemp(prefix="web-eval-",dir=dest))/"rows.jsonl"
     print(path.parent.name,flush=True)
     names = daily_cases.WEB_TASKS
-    if args.arm=="sources":
+    if args.arm in ("sources","selective"):
         names = eligible_requests(seed, ready)
         coverage = dict(eligible=names,skipped=[name for name in daily_cases.REQUESTS if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")

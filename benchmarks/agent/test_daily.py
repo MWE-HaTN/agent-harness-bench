@@ -10,6 +10,59 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_practice_oracles_and_strict_grades(self):
+        import csv
+        def tables(name):
+            prompt, files, grade, writes, skills = cases.build(name)
+            self.assertFalse(writes or skills)
+            self.assertTrue(all(filename in prompt for filename in files))
+            self.assertFalse(grade('{"x":0,"x":0}',None))
+            return {k.split('.')[0]: json.loads(v) if k.endswith('.json')
+                    else list(csv.DictReader(v.splitlines())) for k,v in files.items()}
+
+        def check(name, result):
+            grade = cases.build(name)[2]
+            text = json.dumps(result)
+            self.assertTrue(grade(text,None),name)
+            self.assertFalse(grade('JSON '+text,None))
+            self.assertFalse(grade(text[:-1]+','+text[1:],None))
+            self.assertFalse(grade('{}',None))
+
+        data = tables('oncall_load')
+        def minutes(rows, start, end):
+            return {t for r in rows for t in range(int(r[start]),int(r[end]))}
+        live = minutes([r for r in data['tickets'] if r['ticket'] not in data['ignore']], 'opened','closed')
+        active = live - minutes(data['holds'],'start','end')
+        check('oncall_load',{s['desk']:len(active & minutes([s],'start','end')) for s in data['shifts']})
+
+        data = tables('course_path')
+        def remaining(student):
+            required = {student['target']}
+            for _ in data['requires']:
+                required |= {m for unit in required for m in data['requires'][unit]}
+            done = {r['unit'] for r in data['results'] if r['status']=='pass' and r['name']==student['name']}
+            return sum(data['slots'][s] for s in required-done)
+        check('course_path',{s['name']:remaining(s) for s in data['roster']})
+
+        data = tables('trial_accounting')
+        def accepted(variant):
+            good = {r['job'] for r in data['judgments'] if r['variant']==variant and r['attempt']=='1'
+                    and r['accepted']=='1' and r['job'] in data['plan']['jobs']}
+            return {r['job']:int(r['tokens']) for r in data['runs'] if r['job'] in good and
+                    r['variant']==variant and r['attempt']=='1' and r['status']=='done'}
+        a,b = (accepted(data['plan'][side]) for side in ('before','after'))
+        check('trial_accounting',dict(wins=len(b.keys()-a.keys()),losses=len(a.keys()-b.keys()),
+                                     saved=sum(a[k]-b[k] for k in a.keys()&b.keys())))
+
+        data = tables('ci_gate')
+        heads = {r['project']:r['head'] for r in data['branch']}
+        latest = {}
+        for r in sorted(data['checks'],key=lambda x:int(x['seq'])):
+            if r['sha']==heads[r['project']] and r['state']!='cancel':
+                latest[r['project'],r['os']]=r['state']
+        blocked = {p:sorted(o for o in os if latest.get((p,o))!='pass') for p,os in data['targets'].items()}
+        check('ci_gate',{k:v for k,v in blocked.items() if v})
+
     def test_post_freeze_numeric_grades_and_input_boundaries(self):
         answers = {"provider_usage":{"increased":["T02","T05","T07","T08","T10","T11"],"delta":426},
                    "service_windows":{"A":5,"C":40,"E":5,"G":60},
