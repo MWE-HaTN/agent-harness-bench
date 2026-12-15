@@ -148,13 +148,16 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
         readFirst: true
         skipFileLinks: false
         explicitSources: false
+        textInput: false
         log: C:/agent-harness-bench/harness/logs/web-guard.jsonl
 ```
 
 3. Đồng bộ luật bằng `python -X utf8 harness/skill_tools.py deploy` từ gốc repo. Dùng launcher hằng ngày hoặc chỉnh [file mẫu Windows](../configs/run-strata-mau.bat) cho đúng máy. Nếu máy chủ model và proxy đã chạy, mở thư mục dsh và chạy `pnpm dsh web --host 127.0.0.1 --port 3080`.
 
-   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=10` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `listedReads`, `readWorker`, `readFirst`, `skipFileLinks` và `explicitSources` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
+   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=13` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `listedReads`, `readWorker`, `readFirst`, `skipFileLinks`, `explicitSources` và `textInput` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
 4. Chọn model local trong phiên mới và yêu cầu chạy phép tính vô hại bằng `run_python`. Kiểm tra giao diện có gọi công cụ và xem bản ghi `daily` ở `harness/logs/tool-calls.jsonl`.
+
+Guard 13 hỗ trợ [thử nghiệm dữ liệu đã đọc](../results/published/snapshot-20261215/REPORT.md). Khi thử, đặt `textInput: paths` trong guard và `AGENT_TOOLS_PYTHON_CONTRACT: paths` trong môi trường MCP rồi mở phiên mới. Chỉ trong lượt đọc dữ liệu đủ điều kiện, Python nhận văn bản từ dsh qua stdin. `open` nhận đúng tên hoặc đường dẫn đã đọc và trả luồng văn bản trong bộ nhớ. Dữ liệu đã ghép dòng bằng LF, không dùng để kiểm tra byte gốc. Để tắt, khôi phục đồng thời `false` và `compact` như mẫu trên.
 
 Tắt `session-title-llm` giữ vài từ đầu tin nhắn làm tiêu đề mặc định. Có thể đổi tên trước khi chia sẻ màn hình hoặc bỏ mục này để bật lại việc đặt tên bằng model. Xem [kết quả đo và lệnh thử](../results/published/titles-20261215/REPORT.md).
 

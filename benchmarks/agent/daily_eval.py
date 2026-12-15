@@ -580,6 +580,21 @@ def source_request_counts(group):
                 missing_scope=sum("exclusive_sources" not in r for r in rows))
 
 
+def text_input_summary(group):
+    """Keep unobserved attempts separate from verified zero transfers."""
+    rows = [r for r in group if "text_input" in r]
+    observed = [r for r in rows if r.get("input_calls") is not None]
+    requested = [r for r in rows if r["text_input"] is not None]
+    return dict(tracked=len(rows), ready=sum(bool(r["text_input"].get("ready")) for r in requested),
+                missing_guard=len(rows)-len(requested),
+                requested=sum(r["text_input"]["calls"] for r in requested),
+                missing_transport=len(rows)-len(observed),
+                prepared=sum(r["input_calls"] for r in observed),
+                sessions=sum(r["input_calls"]>0 for r in observed),
+                mismatches=sum(r["input_calls"] != r["text_input"]["calls"] for r in observed
+                               if r["text_input"] is not None))
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -602,6 +617,7 @@ def summarize(rows):
                            main_cache=cache_summary(group),
                            review_generations=review_generation_costs(group),
                            source_requests=source_request_counts(group),
+                           text_inputs=text_input_summary(group),
                            reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
@@ -754,6 +770,7 @@ def web_pairs(rows):
                     tokens=sum(tokens) if None not in tokens else None,
                     steps=sum(r["steps"] for r in subset),calls=sum(len(r["tools"]) for r in subset),
                     repeats=sum(r["repeats"] for r in subset),reviews=sum(r["review"] for r in subset),
+                    text_inputs=text_input_summary(subset),
                     reads=read_summary(subset),step_costs=cost_summary(subset),startup=startup_summary(subset))
     return dict(pairs=len(before),both_passed_pairs=len(common),
                 all_attempts={arm:totals(g.values()) for arm,g in groups.items()},

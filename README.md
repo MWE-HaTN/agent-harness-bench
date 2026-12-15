@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Qwen 4 trên dsh Web](results/published/sources-20261215/REPORT.md)** · Guard 10 đang chạy với `explicitSources` tắt. Trong thử nghiệm giới hạn nguồn, 8/10 đáp án đúng và 6/10 lượt đạt đầy đủ. Web giữ [tiêu đề phiên mặc định](results/published/titles-20261215/REPORT.md) và mô tả Python ngắn.
+**[Qwen 4 trên dsh Web](results/published/snapshot-20261215/REPORT.md)** · Guard 13 đang thử `paths` cho văn bản đã đọc. Qua hai vòng đảo thứ tự, đạt 14/16 so với 13/16 ở đối chứng. Tổng thời gian giảm 8,3%, token giảm 1,9%, cả hai cùng 43 bước. Vòng hai chậm hơn. Xem [cấu hình và cách tắt](harness/README.md).
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Tính trên văn bản đã đọc](results/published/snapshot-20261215/REPORT.md) | 114 | 82 phiên CLI và 32 phiên Web. Đo riêng bước sinh mã, chạy Python, tự kiểm và lỗi quyền |
 | [Giới hạn nguồn và tự kiểm](results/published/sources-20261215/REPORT.md) | 37 | 11 cặp CLI giảm 35,9% thời gian, mất một đáp án đúng. Trên Web bản thử đạt 6/10, đã tắt |
 | [Mô tả đầu vào Python](results/published/inputs-20261215/REPORT.md) | 40 | Cùng đạt 8/8 ở một nhóm, giảm một bài đạt trong mỗi nhóm còn lại. Giữ cấu hình cũ |
 | [Khi nào cần skill và thử lại](results/published/scope-20261215/REPORT.md) | 24 | Luật thử đạt 15/16 bài cũ, 2/4 bài mới và chậm hơn. Web giữ luật trước |

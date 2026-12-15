@@ -261,6 +261,14 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.turn_times(events * 2), {})
         self.assertEqual(runner.turn_times(events[:4]+events[-1:]), {"turn_seconds": 3.15})
 
+    def test_text_transport_distinguishes_absent_counts_and_disagreement(self):
+        state = {"calls":1,"ready":True,"count":3}
+        rows = [{},dict(text_input=state,input_calls=None),dict(text_input=None,input_calls=0),
+                dict(text_input=state,input_calls=0),dict(text_input=state,input_calls=1)]
+        self.assertEqual(runner.text_input_summary(rows),
+                         dict(tracked=4,ready=3,missing_guard=1,requested=3,missing_transport=1,
+                              prepared=1,sessions=1,mismatches=1))
+
     def test_later_trials_have_complete_cohorts_and_public_metrics_only(self):
         root = runner.ROOT / "results/published"
         def records(folder, name, count):
@@ -285,6 +293,39 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        for arm, extra in (("snapshot","workflow"),("streams","workflow"),("paths","evaluation")):
+            prefix = "" if arm=="snapshot" else arm+"-"
+            suites = {"fresh":cases.FRESH, "validation":cases.VALIDATION,
+                      extra:cases.EVALUATION if extra=="evaluation" else cases.UNSEEN+cases.TRACES}
+            cli = []
+            for name, names in suites.items():
+                rows = records("snapshot",prefix+name,2*len(names))
+                self.assertEqual({(r["case"],r["arm"]) for r in rows},
+                                 {(case,a) for case in names for a in ("fallback",arm)})
+                cli.extend(rows)
+            paired = runner.paired_summary(cli)
+            self.assertEqual(paired["pairs"],len(cli)//2)
+            static = records("snapshot",prefix+"archive",len(runner.ARCHIVE))
+            self.assertEqual({(r["case"],r["arm"]) for r in static},{(c,arm) for c in runner.ARCHIVE})
+            self.assertFalse(any(r["input_calls"] or r["text_input"] for r in static))
+            for r in cli+static:
+                if r.get("text_input"):
+                    self.assertLessEqual(set(r["text_input"]), {"ready","count","calls","unavailable"})
+                    self.assertLessEqual(r["text_input"]["calls"],r["calls"].count("run_python"))
+        for suffix in ("","-reverse"):
+            before = records("snapshot","web-fallback"+suffix,len(cases.WEB_TASKS))
+            after = records("snapshot","web-paths"+suffix,len(cases.WEB_TASKS))
+            for arm, rows in (("fallback",before),("paths",after)):
+                self.assertEqual({r["case"] for r in rows},set(cases.WEB_TASKS))
+                self.assertTrue(all(r["arm"]==arm and r["revision"]==13 for r in rows))
+            summary = runner.web_pairs(before+after)
+            self.assertEqual(summary["pairs"],len(cases.WEB_TASKS))
+            self.assertEqual(summary["all_attempts"]["paths"]["text_inputs"]["tracked"],len(after))
+        repeat = records("snapshot","bom-evaluation",2*len(cases.EVALUATION))
+        self.assertEqual(runner.paired_summary(repeat)["pairs"],len(cases.EVALUATION))
+        self.assertEqual({r["case"] for r in repeat},set(cases.EVALUATION))
+        static = records("snapshot","bom-archive",len(runner.ARCHIVE))
+        self.assertEqual({(r["case"],r["arm"]) for r in static},{(c,"paths") for c in runner.ARCHIVE})
         batch = records("reads", "batch", 12)
         self.assertEqual(runner.paired_summary(batch)["pairs"], 6)
         self.assertEqual(runner.paired_summary(records("reads","worker-pairs",6))["pairs"], 3)
