@@ -31,7 +31,7 @@ def local_model(key):
 
 
 @contextlib.contextmanager
-def services(root):
+def services(root, *, offline=False):
     pages={"/"+f.name:f.read_bytes() for f in p.WWW.glob("*.html") if not f.is_symlink()}
     class Pages(http.server.BaseHTTPRequestHandler):
         def log_message(self,*args):
@@ -47,15 +47,17 @@ def services(root):
             self.wfile.write(data)
     usage=root/"usage.jsonl"
     os.environ["EVAL_USAGE_LOG"]=str(usage)
-    with http.server.HTTPServer(("127.0.0.1",8899),Pages) as web, (root/"proxy.txt").open("ab") as log:
+    server=contextlib.nullcontext() if offline else http.server.HTTPServer(("127.0.0.1",8899),Pages)
+    with server as web, (root/"proxy.txt").open("ab") as log:
         with socket.socket() as test:
             test.bind(("127.0.0.1",8089))
         command=[sys.executable,"-B","-X","utf8",str(ROOT/"harness/proxy.py"),"--host","127.0.0.1",
                  "--listen","8089","--upstream","http://127.0.0.1:8087","--usage-log",str(usage),
                  "--lang-reminder","--isolate-prefix","--log",str(root/"rewrite.log")]
         proxy=subprocess.Popen(command,stdout=log,stderr=log)
-        thread=threading.Thread(target=web.serve_forever,daemon=True)
-        thread.start()
+        if web:
+            thread=threading.Thread(target=web.serve_forever,daemon=True)
+            thread.start()
         try:
             for _ in range(100):
                 if proxy.poll() is not None:
@@ -72,8 +74,9 @@ def services(root):
             if proxy.poll() is None:
                 proxy.terminate()
                 proxy.wait(timeout=10)
-            web.shutdown()
-            thread.join()
+            if web:
+                web.shutdown()
+                thread.join()
 
 
 def attempt(e,task,spec,item,nonce,key,usage,root):
@@ -82,15 +85,21 @@ def attempt(e,task,spec,item,nonce,key,usage,root):
         for f in spec["files"]:
             target=ws/f
             target.parent.mkdir(parents=True,exist_ok=True)
-            shutil.copyfile(Path(task.get("base") or e.FILES)/f,target)
+            if "fixture" in task:
+                target.write_bytes(task["fixture"][f])
+            else:
+                shutil.copyfile(Path(task.get("base") or e.FILES)/f,target)
         before=snapshot(ws)
         if before!={**spec["files"],"AGENTS.md":p.sha(ROOT/"harness/SYSTEM.md")}:
             raise ValueError("Workspace drift")
         return before
     with tempfile.TemporaryDirectory(prefix="dsh-") as tmp:
         e.RUNS=Path(tmp)
+        guard=p.GUARD.copy()
+        if "fixture" in task:
+            guard["trialTools"]=p.study_development.READ_ONLY
         run=execute(e,e.RUNS,"work",p.ARM,key,spec["limits"]["wall"],setup,p.question(e,task),
-                    p.GUARD,compact_python="paths",local_title=True,trace_id=token)
+                    guard,compact_python="paths",local_title=True,trace_id=token)
         archive=root/"private"/str(item["index"])
         try:
             return score(e,task,spec,item,run,usage,archive)
@@ -125,8 +134,10 @@ def campaign(e,key,config,path):
     root=ROOT/"results/local"/("study-"+plan["nonce"])
     root.mkdir(parents=True,exist_ok=False)
     tasks={t["id"]:t for t in e.TASKS}
+    if plan["lane"]=="development":
+        tasks={name:p.study_development.build(name,plan["seed"]) for name in plan["tasks"]}
     print(root.name,original,flush=True)
-    with services(root) as usage, (root/"trial.jsonl").open("xb") as out:
+    with services(root,offline=plan["lane"]=="development") as usage, (root/"trial.jsonl").open("xb") as out:
         for item in plan["order"]:
             spec=plan["tasks"][item["case"]]
             if not spec["eligible"]:

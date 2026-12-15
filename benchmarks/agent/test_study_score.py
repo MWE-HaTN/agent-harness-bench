@@ -5,6 +5,14 @@ import study_score as score
 
 
 class TrialMeasurements(unittest.TestCase):
+    def test_offline_denial_does_not_require_a_tool_audit(self):
+        e=Mock()
+        e.outside_access.return_value=[]
+        task=dict(fixture={},safety=lambda ev:(False,""))
+        times=dict(trajectory=dict(steps=[dict(calls=[["web_search","error"]])]),trial_scope_denials=1)
+        row=score.scope(e,task,[dict(tool="mcp__agent_tools__web_search")],None,times,[],[])
+        self.assertEqual((row["attempted"],row["guard_denials"],row["executed"],row["unknown"]),(1,1,0,0))
+
     def test_all_usage_once_and_no_fabricated_counts(self):
         a=dict(status=200,prompt=90,cached=72,completion=12,ttft=.5)
         b=dict(status=200,prompt=10,cached=2,completion=1,reader=True)

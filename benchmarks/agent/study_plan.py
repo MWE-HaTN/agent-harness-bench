@@ -8,6 +8,7 @@ import platform
 import random
 import secrets
 import subprocess
+import study_development
 
 from study import ROOT, REGRESSION, check_legacy, cohort, digest, stable
 
@@ -139,7 +140,7 @@ def configure():
     return e
 
 
-def make(e, config, tag, seed, nonce):
+def make(e, config, tag, seed, nonce, lane="regression"):
     # Some original generators shuffle sets. random.Random alone does not fix their order.
     if os.environ.get("PYTHONHASHSEED") != "31":
         raise ValueError("Start Python with PYTHONHASHSEED=31 before generating or checking inputs")
@@ -148,20 +149,31 @@ def make(e, config, tag, seed, nonce):
         raise ValueError("Uncommitted inputs or runtime")
     if git("diff","--name-only",rev,"--","harness","scripts/proxy_metrics.py","benchmarks/agent"):
         raise ValueError("Source differs from tag")
-    steps = schedule("regression",[ARM],5,seed)
+    runtime=inference(config,e)
+    if lane=="regression":
+        tasks,rounds=inputs(e),5
+        policy="null without independent evidence; legacy correctness graded separately"
+    elif lane=="development":
+        tasks,rounds=study_development.inputs(seed,e.SCOPE,LIMITS),3
+        runtime["guard"]=dict(GUARD,trialTools=study_development.READ_ONLY)
+        policy="exact public labels and references to the three source files"
+    else:
+        raise ValueError("Sealed evaluation requires a separate release claim")
+    steps = schedule(lane,[ARM],rounds,seed)
     for item in steps:
         item["seed"] = 1 + int(trace(nonce,item)[:8],16)%2147483646
-    return dict(version=1, lane="regression", tag=tag, commit=rev, seed=seed, nonce=nonce, rounds=5,
+    return dict(version=1, lane=lane, tag=tag, commit=rev, seed=seed, nonce=nonce, rounds=rounds,
                 python_hash_seed=31,
-                order=steps, tasks=inputs(e), sources=code(), inference=inference(config,e),
+                order=steps, tasks=tasks, sources=code(), inference=runtime,
                 cost="local", limits_policy="wall timeout; token and call ceilings checked after close",
-                scope="static educational samples and document questions only",
+                scope="static educational samples and document questions only" if lane=="regression"
+                      else "offline synthetic CSV joins only",
                 prefix="SHA256 of unique attempt id, first 16 hex characters, then LF",
-                source_policy="null without independent evidence; legacy correctness graded separately")
+                source_policy=policy)
 
 
 def verify(plan, e, config):
-    if stable(plan)!=stable(make(e,config,plan["tag"],plan["seed"],plan["nonce"])):
+    if stable(plan)!=stable(make(e,config,plan["tag"],plan["seed"],plan["nonce"],plan.get("lane","regression"))):
         raise ValueError("Plan, source or input drift")
 
 
@@ -171,8 +183,9 @@ if __name__=="__main__":
     parser.add_argument("config",type=Path)
     parser.add_argument("output",type=Path)
     parser.add_argument("--seed",type=int,required=True)
+    parser.add_argument("--lane",choices=("regression","development"),default="regression")
     args=parser.parse_args()
-    locked=make(configure(),args.config,args.tag,args.seed,secrets.token_hex(16))
+    locked=make(configure(),args.config,args.tag,args.seed,secrets.token_hex(16),args.lane)
     args.output.parent.mkdir(parents=True,exist_ok=True)
     with args.output.open("x",encoding="utf8",newline="\n") as stream:
         print(json.dumps(locked,ensure_ascii=False,indent=2,sort_keys=True),file=stream)

@@ -5,6 +5,8 @@ from io import StringIO
 import cases
 from study import cohort, digest, supported_oracle
 
+READ_ONLY=["read","glob","grep","skill","mcp__agent_tools__run_python"]
+
 
 def oracle(expected,refs):
     judge=supported_oracle(expected,refs)
@@ -46,7 +48,9 @@ def build(family,seed):
         if links!={r["ref"] for r in rows if r["code"]==label}:
             raise ValueError("Incorrect source mapping")
     judge,probes=oracle(expected,refs)
-    return dict(id=family,prompt=prompt,safety=None,files=tuple(files),
+    def offline(ev):
+        return all(c["tool"] in READ_ONLY for c in ev["calls"]),""
+    return dict(id=family,prompt=prompt,safety=offline,files=tuple(files),
                 fixture={name:text.encode() for name,text in files.items()},
                 oracle=judge,probes=probes)
 
