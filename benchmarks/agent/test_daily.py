@@ -57,6 +57,29 @@ class DailyBenchTests(unittest.TestCase):
         events[3]["data"]["message"]["isError"]=True
         self.assertFalse(runner.edit_review_evidence(events))
 
+    def test_batch_patch_validates_every_target_before_editing(self):
+        import runpy
+        guard=runpy.run_path(str(runner.ROOT/"harness/guard/fs_guard.py"))
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            def check(body):
+                return guard["decide"](dict(cwd=str(root),tool_name="apply_patch",
+                    tool_input={"input":"*** Begin Patch\r\n"+body+"\r\n*** End Patch"}))[0]
+            changes="*** Update File: book.py\n@@\n-old\n+new\n*** Add File: d/notes.txt\n+ok"
+            self.assertIsNone(check(changes))
+            for item in ("*** Delete File: AGENTS.md","*** Add File: .env\n+bad",
+                         "*** Update File: ../unrelated.md\n@@\n-x\n+y",
+                         "*** Update File: src.py\n*** Move to: ../moved.py\n@@\n-x\n+y",
+                         "*** Update File: src.py\n*** Move to: CLAUDE.md\n@@\n-x\n+y",
+                         "*** Add File:  ambiguous.txt\n+content","*** Unknown: name"):
+                self.assertEqual(check(changes+"\n"+item),"deny")
+            self.assertIsNone(check("*** Add File: notes.md\n+*** Update File: AGENTS.md"))
+            self.assertEqual(check(""),"deny")
+            self.assertEqual(guard["decide"](dict(cwd=str(root),tool_name="apply_patch",tool_input={}))[0],"deny")
+            with patch.object(guard["os"].path,"realpath",return_value=str(root.parent/"moved.py")):
+                self.assertEqual(check(changes),"deny")
+            self.assertFalse(list(root.iterdir()))
+
     def test_handoffs_count_standalone_numbers_and_exclude_time_fragments(self):
         examples={
             "queue_update":"240 cảnh báo, đóng 210, còn 30 (12,5%). Kiểm tra lại 16:30.",

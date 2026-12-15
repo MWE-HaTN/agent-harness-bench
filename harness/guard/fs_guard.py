@@ -13,7 +13,7 @@ dsh-fs-sandbox chỉ giới hạn GHI; công cụ read/glob/grep vẫn đọc đ
      AGENT_GUARD_ALLOW=đường;dẫn thêm các thư mục được coi như trong phạm vi.
 Lỗi trong chính hook với công cụ file -> chặn (fail-closed). Quyết định chặn/hỏi được ghi vào harness/logs/guard.jsonl.
 """
-import json, os, re, sys, time
+import hashlib, json, os, re, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -45,6 +45,41 @@ def norm(p):
 def under(p, root):
     root = norm(root)
     return p == root or p.startswith(root.rstrip("\\/") + os.sep)
+
+
+def patch_targets(tool_input):
+    """Collect every native dsh patch destination, including the old and new names of moves."""
+    raw = tool_input.get("input")
+    if not isinstance(raw, str) or not raw.strip() or "\0" in raw:
+        return None
+    lines = raw.strip().split("\n")
+    if lines[0].strip() in ("<<EOF", "<<'EOF'", '<<"EOF"') and lines[-1].strip()=="EOF":
+        lines = lines[1:-1]
+    if len(lines)<3 or lines[0].strip()!="*** Begin Patch" or lines[-1].strip()!="*** End Patch":
+        return None
+    paths = []
+    for line in lines[1:-1]:
+        header = line.strip()
+        if not header.startswith("***") or header=="*** End of File":
+            continue
+        match = re.fullmatch(r"\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)",header)
+        if not match:
+            return None
+        target = match[1]
+        if target != target.strip() or any(ord(c)<32 for c in target):
+            return None
+        paths.append(target)
+    return paths or None
+
+
+def unsafe_location(path):
+    """Reject device paths and ambiguous Windows file names before resolving the target."""
+    if os.name!="nt":
+        return False
+    drive, tail = os.path.splitdrive(path)
+    return (path.replace("/", "\\").startswith("\\\\") or (drive and not tail.startswith(("/", "\\")))
+            or any(part not in ("",".","..") and (part.endswith((".", " ")) or os.path.isreserved(part))
+                   for part in tail.replace("/", "\\").split("\\")))
 
 
 def paths_of(tool_input, cwd):
@@ -125,7 +160,25 @@ def decide(payload):
     ti = payload.get("tool_input") or {}
     if isinstance(ti, str):
         ti = json.loads(ti)
-    paths = paths_of(ti, cwd) or [norm(cwd)]
+    if base in ("apply_patch","patch"):
+        targets = patch_targets(ti)
+        if not targets or any(unsafe_location(t) or t.startswith("~") for t in targets):
+            return "deny", "Không xác minh được tất cả đường dẫn trong bản vá."
+        paths = [norm(os.path.join(cwd,t)) for t in targets]
+    else:
+        paths = paths_of(ti, cwd) or [norm(cwd)]
+    if any(unsafe_location(p) for p in paths):
+        return "deny", "Đường dẫn không rõ ràng hoặc không phải tệp cục bộ."
+    if base in WRITE_TOOLS:
+        # Apply the same protected-path rules to the resolved parent for new files too.
+        for p in tuple(paths):
+            if base in ("apply_patch","patch") and not under(p,cwd):
+                return "deny", "Bản vá có tệp ngoài thư mục làm việc."
+            resolved = norm(os.path.realpath(p))
+            if resolved!=p:
+                paths.append(resolved)
+            if os.path.isfile(p) and os.stat(p).st_nlink>1:
+                return "deny", "Tệp có nhiều liên kết cứng, chưa xác minh được phạm vi ghi."
     listed = payload.get("listed_files")
     if listed is not None and base in ("read", "grep"):
         allowed = {norm(os.path.join(cwd, f)) for f in listed if os.path.basename(f) == f}
@@ -143,6 +196,8 @@ def decide(payload):
         if base in WRITE_TOOLS and (PROTECTED_NAME.search(p) or any(under(p, d) for d in PROTECTED_DIRS)):
             return "deny", "Chặn: đây là file luật/cấu hình của harness (SYSTEM.md, AGENTS.md, skill, overlay, hook, agent_tools). Agent không được tự sửa luật; nhờ người dùng sửa."
     mode = os.environ.get("AGENT_GUARD_OUTSIDE", "allow").lower()
+    if base in ("apply_patch","patch") and any(not under(p,cwd) for p in paths):
+        return "deny", "Bản vá có tệp ngoài thư mục làm việc."
     if mode in ("ask", "deny"):
         roots = [norm(cwd)] + [norm(os.path.expanduser(r)) for r in os.environ.get("AGENT_GUARD_ALLOW", "").split(";") if r.strip()]
         outside = [p for p in paths if not any(under(p, r) for r in roots)]
@@ -170,7 +225,8 @@ def evaluate(payload):
         decision, reason = "deny", f"Chặn: bộ lọc lỗi ({type(e).__name__}), chưa xác minh được quyền."
     if decision:
         log({"t": time.strftime("%F %T"), "eval_id": os.environ.get("AGENT_EVAL_ID"), "session": payload.get("session_id"), "tool": payload.get("tool_name"),
-             "input": payload.get("tool_input"), "decision": decision, "reason": reason})
+             "input_sha256": hashlib.sha256(json.dumps(payload.get("tool_input"),sort_keys=True).encode()).hexdigest(),
+             "decision": decision, "reason": reason})
     return decision, reason
 
 
