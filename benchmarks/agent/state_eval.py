@@ -170,6 +170,21 @@ def in_scope(case, tools):
     return all(tool in allowed for tool in tools)
 
 
+def request_thinking_budget(overlay,limit):
+    """Use the dsh pi-ai profile, leaving max output tokens and all messages intact."""
+    api="        api: openai-completions\n"
+    model="            contextWindow: "
+    if type(limit) is not int or not 256<=limit<=16384 or overlay.count(api)!=1 or overlay.count(model)!=1:
+        raise ValueError("Expected one local model and a bounded positive reasoning budget")
+    if "      strata-local:\n" not in overlay or any(k in overlay for k in
+            ("thinkingBudgets:","reasoning:","reasoningEfforts:","compat:","thinkingTokenBudgetField:")):
+        raise ValueError("Ambiguous reasoning settings")
+    budgets=dict.fromkeys(("minimal","low","medium","high"),limit)
+    return overlay.replace(api,api+"        reasoning: high\n        thinkingBudgets: "+json.dumps(budgets)+"\n").replace(
+        model,'            reasoningEfforts: {"off": "none", "high": "high"}\n'
+              '            compat: {thinkingTokenBudgetField: thinking_budget_tokens}\n'+model)
+
+
 def request_no_reasoning(overlay):
     """Set the pi-ai wire value explicitly in this trial's temporary profile only."""
     api = "        api: openai-completions\n"
@@ -191,7 +206,7 @@ def python_contract_overlay(text, compact):
 
 
 def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no_reasoning=False,
-            compact_python=None, local_title=False):
+            compact_python=None, local_title=False, thinking_budget=None):
     """One fresh workspace, session directory, tool store and dsh process per attempt."""
     base = arm == "base-v3"
     ws = root / arm / case
@@ -231,12 +246,18 @@ def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no
                     (e.HERE / "sessions").as_posix(), (home / "sessions").as_posix())
                 if no_reasoning:
                     text = request_no_reasoning(text)
+                if thinking_budget:
+                    text = request_thinking_budget(text,thinking_budget)
                 if local_title:
                     text += "\n- id: session-title-llm\n  disabled: true\n"
                 if base:
                     text += "\n- id: tool-web\n  name: '@deepseek-ai/dsh-tool-web'\n  disabled: true\n"
                 path.write_text(text, encoding="utf-8")
-        cmd = e.DSH + sum([["--patch", str(p)] for p in overlays], []) + ["--json", question]
+        command=e.DSH
+        if thinking_budget is not None:
+            probe=Path(__file__).with_name("budget_probe.mjs").resolve().as_uri()
+            command=[command[0],"--import",probe,*command[1:]]
+        cmd = command + sum([["--patch", str(p)] for p in overlays], []) + ["--json", question]
         with events.open("wb") as out, (home / "stderr.txt").open("wb") as err:
             start = time.perf_counter()
             try:

@@ -1,6 +1,7 @@
 // Run the real hook against harmless local file reads, without a model.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,6 +10,36 @@ import { join } from 'node:path'
 import { apply } from '../../harness/guard/agent-guard.mjs'
 import {interrupted} from '../../harness/guard/resume.mjs'
 import {verifiedReadback} from '../../harness/guard/readback.mjs'
+
+test('Budget probe records one counter per complete local request and never sends anything',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'budget-probe-'))
+  try {
+    const probe=new URL('./budget_probe.mjs',import.meta.url)
+    const script=`
+      import {channel} from 'node:diagnostics_channel'
+      const push=(event,x)=>channel('undici:request:'+event).publish(x)
+      const send=(origin,parts)=>{
+        const request={origin,method:'POST',path:'/v1/chat/completions'}
+        for(const chunk of parts) push('bodyChunkSent',{request,chunk})
+        push('bodySent',{request})
+      }
+      const local='http://127.0.0.1:8088'
+      const payload=Buffer.from(JSON.stringify({thinking_budget_tokens:2048,messages:['private']}))
+      send('https://remote.example',[payload])
+      send(local,[payload])
+      send(local,['{}'])
+      send(local,[payload,payload])
+      send(local,[JSON.stringify({thinking_budget_tokens:2048,reasoning_budget_tokens:1024})])
+    `
+    const proc=spawnSync(process.execPath,['--import',probe.href,'--input-type=module','-e',script],{
+      env:{...process.env,DSH_HOME:dir},timeout:8000,windowsHide:true
+    })
+    assert.equal(proc.status,0)
+    assert.equal(readFileSync(join(dir,'budget-counts.jsonl'),'utf8'),'2048\n0\nnull\nnull\n')
+  } finally {
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
 
 test('Resume review requires a complete fresh read of every changed file and structured output',()=>{
   const text='{"ready":true}'

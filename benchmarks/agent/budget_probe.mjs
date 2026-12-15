@@ -1,0 +1,30 @@
+// Fresh local CLI trials only. Passive observation, no headers, prompts or IDs on disk.
+import { subscribe } from 'node:diagnostics_channel'
+import { appendFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const file=join(process.env.DSH_HOME,'budget-counts.jsonl')
+const pending=new WeakMap()
+subscribe('undici:request:bodyChunkSent',({request,chunk})=>{
+  if (request.origin!=='http://127.0.0.1:8088' || request.method!=='POST' ||
+      request.path!=='/v1/chat/completions') return
+  // Only accept one complete JSON chunk. An ambiguous observation never counts.
+  let value=null
+  if (!pending.has(request)) {
+    try {
+      const payload=JSON.parse(typeof chunk==='string'?chunk:Buffer.from(chunk).toString('utf8'))
+      const fields=['reasoning_budget_tokens','thinking_token_budget','thinking_budget','thinking_budget_tokens']
+      const selected=fields.filter(k=>Object.hasOwn(payload,k))
+      if (selected.length===0) value=0
+      else if (selected.length===1 && selected[0]==='thinking_budget_tokens' &&
+               Number.isSafeInteger(payload.thinking_budget_tokens) && payload.thinking_budget_tokens>0)
+        value=payload.thinking_budget_tokens
+    } catch {}
+  }
+  pending.set(request,value)
+})
+subscribe('undici:request:bodySent',({request})=>{
+  if (!pending.has(request)) return
+  try {appendFileSync(file,JSON.stringify(pending.get(request))+'\n',{mode:0o600})} catch {}
+  pending.delete(request)
+})

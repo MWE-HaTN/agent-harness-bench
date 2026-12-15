@@ -42,7 +42,8 @@ for modes in (REVIEW_MODES,CLAUSE_MODES,STATIC_MODES):
     modes["in-place"]=modes["word-limit"]
 BARE_ARMS.update(("typed-input","in-place"))
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
-LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
+TRIAL_BUDGETS={"budget-control":0,"budget-2048":2048}
+LIVE_POLICIES = {**POLICIES, **dict.fromkeys(TRIAL_BUDGETS,"legacy"), "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
                  "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
                  "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy",
@@ -65,8 +66,9 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "lean-edit-ab":["checked-edit","lean-edit"],
                "word-limit-ab":["checked-edit","word-limit"],
                "in-place-ab":["word-limit","in-place"],
+               "budget-ab":["budget-control","budget-2048"],
                "typed-input-ab":["checked-edit","typed-input"]}
-WEB_POLICIES = [pair for pair in EXPERIMENTS.values() if "in-place" not in pair]
+WEB_POLICIES = [pair for pair in EXPERIMENTS.values() if "in-place" not in pair and not set(pair)&TRIAL_BUDGETS.keys()]
 WEB_POLICIES += [["fallback","json-ui"], ["checked-edit","edit-ui"]]
 
 
@@ -695,7 +697,21 @@ def measured_catalog():
     return module.catalog_hash()
 
 
+def budget_evidence(path,expected,generations):
+    try:
+        values=[json.loads(line) for line in path.read_text("utf8").splitlines()]
+    except (ValueError,OSError):
+        values=[]
+    matched=sum(type(v) is int and v==expected for v in values)
+    return dict(budget_requested=expected,budget_observed=len(values),budget_matched=matched,
+                budget_verified=bool(generations and len(generations)==len(values)==matched))
+
+
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False, resume_scope=False):
+    trial_arm=arm
+    budget=TRIAL_BUDGETS.get(arm)
+    if budget is not None:
+        arm="word-limit"
     catalog = measured_catalog() if rules is None else None
     transport = "paths" if arm in REVIEW_MODES else arm
     local_title = title_baseline or transport in ("fallback", "values", "sources", "snapshot", "streams", "paths")
@@ -737,7 +753,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
             (ws / "AGENTS.md").write_bytes(rules)
         return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
-        e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
+        e, workspace, case, trial_arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
+        thinking_budget=budget,
         compact_python=transport if transport in ("values","snapshot","streams","paths") else policy == "contract" if policy in ("staged", "contract") else None,
         local_title=local_title)
     ev = parse_events(e, events)
@@ -771,6 +788,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     if case in JSON_CASES and not spec.get("writes"):
         grade_json = lambda text: spec["grade"](text,ev,ws)
     draft, prior, errors, syntax_errors = events_summary(events, times, grade_json=grade_json)
+    if budget is not None:
+        times.update(budget_evidence(events.parent/"budget-counts.jsonl",budget,times.get("generations")))
     if case in daily_cases.SHORT_TASKS:
         _,score=daily_cases.short_task(case)
         times["final_fields"]=score(ev["final"] or "")
@@ -808,7 +827,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     finished = status == 0 and ev["reason"] == "completed" and not ev.get("malformed")
     keep = {k: m[k] for k in ("total_tokens", "input_tokens", "all_output_tokens", "reasoning_tokens",
                               "cached_tokens", "blocked", "approval_requests", "tool_errors", "reviews")}
-    return dict(case=case, arm=arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
+    return dict(case=case, arm=trial_arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
                 read_guard=next((r["readGuard"] for r in audit if r.get("readGuard")), None),
                 read_first=any(r.get("readFirst") for r in audit), opened=any(r.get("opened") for r in audit),
                 data_only=any(r.get("dataOnly") for r in audit),
@@ -1465,8 +1484,8 @@ def main():
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
-    if args.resume_scope and args.arm not in ("word-limit","in-place","in-place-ab"):
-        parser.error("Recovery regression requires word-limit, in-place or in-place-ab")
+    if args.resume_scope and args.arm not in ("word-limit","in-place","in-place-ab","budget-ab",*TRIAL_BUDGETS):
+        parser.error("Recovery regression requires a profile derived from word-limit")
     if args.review_report:
         paths = [p.resolve(strict=True) for p in args.review_report]
         if len(set(paths))!=len(paths) or any((args.partial,args.report,args.paired_report,args.comparison,args.progress)):

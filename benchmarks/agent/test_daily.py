@@ -10,6 +10,25 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_reasoning_budget_is_provider_local_and_needs_a_counter_for_every_generation(self):
+        from state_eval import request_thinking_budget
+        base=(Path(__file__).parent/"overlay-base.yml").read_text("utf8")
+        trial=request_thinking_budget(base,2048)
+        self.assertIn("thinkingTokenBudgetField: thinking_budget_tokens",trial)
+        self.assertEqual(trial.count("2048"),4)
+        self.assertEqual(trial.count("reasoning: high"),1)
+        for text,limit in [(base,0),(base,True),(base,30000),(trial,2048),
+                           (base.replace("strata-local","other"),2048),(base+base,2048)]:
+            with self.assertRaises(ValueError):
+                request_thinking_budget(text,limit)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"counts"
+            for values,expected,verified in [([2048,2048],2048,True),([0,0],0,True),([2048],2048,False),
+                                             ([2048,None],2048,False),([0,False],0,False),([0,2048],2048,False)]:
+                path.write_text("".join(json.dumps(v)+"\n" for v in values),encoding="utf8")
+                self.assertEqual(runner.budget_evidence(path,expected,[{},{}])["budget_verified"],verified)
+            self.assertFalse(runner.budget_evidence(path,2048,None)["budget_verified"])
+
     def test_in_place_experiment_keeps_all_pairs_and_does_not_hide_non_activation(self):
         root=runner.ROOT/"results/published/in-place-20261215"
         def rows(name):
