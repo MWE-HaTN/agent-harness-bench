@@ -26,3 +26,45 @@ Chưa tách được theo lớp. Hai yêu cầu đồng thời chỉ khác repet
 Lưu lệnh server và engine nguyên văn cùng SHA-256 UTF-8 ở `results/local/override-20261216/config-hash.log` và `README.md`. Hai mốc khớp nhau. Chỉ áp dụng cho lần kiểm này. Không dùng để suy ra lệnh của đêm cũ. Mốc watchdog 20.438.081.536 byte shared, RAM trống 26.476 MiB. TTFT 444 và 600 ms, không chạm ngưỡng.
 
 Đã khóa preserve_thinking trong [kế hoạch](plan.json). Cần log ngay tại sampler sau khi nhận tham số để mở cổng. Chưa chạy R2, chưa sửa reader hay đo hồi quy. Ngoại lệ cho Phase B chưa kết luận chỉ áp dụng khi đã qua cổng trước B.
+
+## Cổng 3 thay bằng kiểm tra hành vi
+
+Đạt trên Qwen4-35B. Dùng cùng lời nhắc, nhiệt độ 0, seed 20261216, cửa sổ 4096, chỉ thay hệ số phạt. Mỗi yêu cầu bắt đầu với một thông điệp người dùng. Ba lượt 1.0 đều chạm trần 64 token. Ba lượt 3.0 đều tự dừng ở 4 token theo bộ đếm Strata. Đầu ra trùng từng byte trong mỗi nhóm, khác nhau ở cả 3/3 cặp. Có thể đặt hệ số qua proxy theo lớp. Phép thử này chưa chứng minh mức 1.02 tốt hơn 1.08.
+
+Đầu ra đầy đủ theo thứ tự gửi, giữ nguyên nội dung trong chuỗi JSON UTF-8.
+
+**1.0 · lượt 1**
+
+```json
+"blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green"
+```
+
+**1.0 · lượt 2**
+
+```json
+"blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green"
+```
+
+**1.0 · lượt 3**
+
+```json
+"blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green"
+```
+
+**3.0 · lượt 1**
+
+```json
+"blue green blue"
+```
+
+**3.0 · lượt 2**
+
+```json
+"blue green blue"
+```
+
+**3.0 · lượt 3**
+
+```json
+"blue green blue"
+```

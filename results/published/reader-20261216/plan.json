@@ -34,5 +34,11 @@
     "exact": null,
     "repeat": null
   },
-  "status": "blocked_before_phase_b"
+  "status": "behavior_pass",
+  "gate3": {
+    "method": "behavior",
+    "request_override": true,
+    "sha256": "f04f2386f19ca27ae893ca507343cd012000bc6dbce67d5c6b2211316e16bce4",
+    "script_sha256": "481600a4b93a0bb960df349b95bb0b0c95533bfc3ac3a2b849974bc1a9b831d6"
+  }
 }

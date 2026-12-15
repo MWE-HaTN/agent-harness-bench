@@ -1,0 +1,107 @@
+{
+  "prompt": "Continue this pattern for another 12 pairs, using only the words in the pattern. Output the continuation on one line, no punctuation.\nblue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green",
+  "temperature": 0,
+  "seed": 20261216,
+  "arms": {
+    "neutral": {
+      "config_sha256": "07f77c682175ce2f944e5e007a0eaa7a5d459c7a904281f4248ccd4bdf7b18ab",
+      "server_sha256": "f6f229015482c59302cb06daa9965b15f2be09ee9815a743f36f1e719af9c388",
+      "engine_sha256": "49784ce077bc968f706be8680f47b6c06b746a7637b988f1861d32e3a9aa5f2a",
+      "before": "2026-12-15T17:58:52.0245657Z",
+      "after": "2026-12-15T17:58:57.1164556Z",
+      "watchdog": [
+        {
+          "utc": "2026-12-15T17:58:53.9050102Z",
+          "arm": "neutral",
+          "ram_free_mib": 24221,
+          "shared_bytes": 20516585472,
+          "initial_bytes": 20516585472,
+          "delta_bytes": 0,
+          "status": "ok"
+        }
+      ],
+      "trials": [
+        {
+          "arm": "neutral",
+          "n": 1,
+          "penalty": 1.0,
+          "output": "blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green",
+          "ttft": 0.3012843000033172,
+          "finish": "length",
+          "sha256": "0e5a48b8e119ee9aac770decf8fd848c3a9cc73399e40dee5269d11355869f2d",
+          "tokens": 64
+        },
+        {
+          "arm": "neutral",
+          "n": 2,
+          "penalty": 1.0,
+          "output": "blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green",
+          "ttft": 0.06249229999957606,
+          "finish": "length",
+          "sha256": "0e5a48b8e119ee9aac770decf8fd848c3a9cc73399e40dee5269d11355869f2d",
+          "tokens": 64
+        },
+        {
+          "arm": "neutral",
+          "n": 3,
+          "penalty": 1.0,
+          "output": "blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green blue green",
+          "ttft": 0.07389600000169594,
+          "finish": "length",
+          "sha256": "0e5a48b8e119ee9aac770decf8fd848c3a9cc73399e40dee5269d11355869f2d",
+          "tokens": 64
+        }
+      ]
+    },
+    "strong": {
+      "config_sha256": "07f77c682175ce2f944e5e007a0eaa7a5d459c7a904281f4248ccd4bdf7b18ab",
+      "server_sha256": "f6f229015482c59302cb06daa9965b15f2be09ee9815a743f36f1e719af9c388",
+      "engine_sha256": "49784ce077bc968f706be8680f47b6c06b746a7637b988f1861d32e3a9aa5f2a",
+      "before": "2026-12-15T17:59:01.7171092Z",
+      "after": "2026-12-15T17:59:05.1627714Z",
+      "watchdog": [
+        {
+          "utc": "2026-12-15T17:59:02.4618772Z",
+          "arm": "strong",
+          "ram_free_mib": 24310,
+          "shared_bytes": 20524556288,
+          "initial_bytes": 20524556288,
+          "delta_bytes": 0,
+          "status": "ok"
+        }
+      ],
+      "trials": [
+        {
+          "arm": "strong",
+          "n": 1,
+          "penalty": 3.0,
+          "output": "blue green blue",
+          "ttft": 0.07468960000551306,
+          "finish": "stop",
+          "sha256": "21cb6435901e26b1e7620b9ad05705ef4b4ae19d393322d73f74c6539dc69945",
+          "tokens": 4
+        },
+        {
+          "arm": "strong",
+          "n": 2,
+          "penalty": 3.0,
+          "output": "blue green blue",
+          "ttft": 0.053616999997757375,
+          "finish": "stop",
+          "sha256": "21cb6435901e26b1e7620b9ad05705ef4b4ae19d393322d73f74c6539dc69945",
+          "tokens": 4
+        },
+        {
+          "arm": "strong",
+          "n": 3,
+          "penalty": 3.0,
+          "output": "blue green blue",
+          "ttft": 0.033902000010129996,
+          "finish": "stop",
+          "sha256": "21cb6435901e26b1e7620b9ad05705ef4b4ae19d393322d73f74c6539dc69945",
+          "tokens": 4
+        }
+      ]
+    }
+  }
+}
