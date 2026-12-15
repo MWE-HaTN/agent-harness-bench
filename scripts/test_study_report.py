@@ -2,9 +2,24 @@ import unittest
 
 import study_report as report
 from unittest.mock import patch
+import json
+from pathlib import Path
+import tempfile
 
 
 class SummaryTests(unittest.TestCase):
+    def test_interrupted_turn_cost_is_a_lower_bound_only(self):
+        from study_plan import trace
+        item=dict(pair=1,index=1)
+        plan=dict(nonce="test",order=[item])
+        row=dict(item,uncached_tokens=None,output_tokens=None)
+        request=dict(eval_id=trace("test",item),status=200,prompt=90,cached=40,completion=12)
+        lines=[request,dict(request,eval_id="other"),dict(request,completion=None)]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp)/"usage.jsonl").write_text("\n".join(map(json.dumps,lines)))
+            self.assertEqual(report.partial_usage(Path(tmp),plan,[row]),[[1,1,90,40,50,12]])
+            self.assertIsNone(row["uncached_tokens"])
+
     def test_duration_split_review_overlaps(self):
         events=[dict(type=t,time=n,data={"source":{"kind":"agent-guard"}}) for t,n in
                 [("turn/start",0),("step/start",100),("user/message",120),

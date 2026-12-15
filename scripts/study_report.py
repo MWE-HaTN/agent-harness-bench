@@ -93,6 +93,31 @@ def cache(rows):
     return ratio(sum(r["cached_tokens"] for r in known),sum(r["input_tokens"] for r in known))
 
 
+def partial_usage(root,plan,rows):
+    """Separate lower bounds for interrupted requests, never backfill the trial ledger."""
+    from study_plan import trace
+    wanted={trace(plan["nonce"],plan["order"][r["index"]-1]):r for r in rows
+            if r["uncached_tokens"] is None or r["output_tokens"] is None}
+    if not wanted:
+        return []
+    complete=defaultdict(list)
+    for line in (root/"usage.jsonl").read_bytes().splitlines():
+        req=json.loads(line)
+        key=req.get("eval_id")
+        if key in wanted and req.get("status")==200 and all(
+                type(req.get(k)) is int and req[k]>=0 for k in ("prompt","cached","completion")
+                ) and req["cached"]<=req["prompt"]:
+            complete[key].append(req)
+    bounds=[]
+    for key,r in wanted.items():
+        parts=complete[key]
+        if parts:
+            bounds.append([r["index"],len(parts),sum(q["prompt"] for q in parts),
+                           sum(q["cached"] for q in parts),sum(q["prompt"]-q["cached"] for q in parts),
+                           sum(q["completion"] for q in parts)])
+    return bounds
+
+
 def table(headers,rows):
     def line(cells):
         if len(headers)!=len(cells):
@@ -101,7 +126,7 @@ def table(headers,rows):
     return "\n".join([line(headers),line(["---"]*len(headers)),*map(line,rows)])
 
 
-def report(plan, rows, proof, durations=()):
+def report(plan, rows, proof, durations=(), bounds=()):
     count=len(rows)
     k=plan["rounds"]
     labels=Counter(label for r in rows for label in r["errors"])
@@ -130,6 +155,11 @@ def report(plan, rows, proof, durations=()):
                  [[i,ratio(sum(r["passed"] for r in g),len(g)),total(g,"calls"),total(g,"repeat_calls"),
                    total(g,"uncached_tokens")] for i in range(1,k+1) for g in [[r for r in rows if r["round"]==i]]])
     failures=count-passed
+    lower=""
+    if bounds:
+        lower=("Số tối thiểu ghi được ở phiên thiếu bộ đếm, chỉ cộng yêu cầu đã hoàn thành. "
+               "Các số này đứng riêng, không thay thế giá trị thiếu trong bảng tổng.\n\n"+
+               table(["STT","Yêu cầu đủ số liệu","Vào","Cache","Chưa cache","Ra"],bounds)+"\n\n")
     reasons=table(["Nhãn","Số lượt","Tỉ lệ trong lượt trượt"],
                   [[key,n,ratio(n,failures)] for key,n in labels.most_common()] or [["—",0,"—"]])
     excluded=[n for n,t in plan["tasks"].items() if not t["eligible"]]
@@ -184,7 +214,7 @@ Mỗi ô ghi số đúng / sai / chưa xác minh. Định dạng chỉ kiểm tr
 
 Token suy luận nằm trong token ra. Tỉ lệ cache tính bằng tổng token đọc lại chia tổng đầu vào của cùng nhóm có đủ số liệu. Số trong ngoặc ở ô tổng cho biết số lượt có dữ liệu khi thiếu bộ đếm. Có {total(rows,"requests")} yêu cầu, trong đó {total(rows,"reader_calls")} yêu cầu đọc hộ. Chạy cục bộ, không tính phí API cloud hay tiền điện.
 
-{times}
+{lower}{times}
 
 TTFT ghi trung vị / p90 (số quan sát), dùng hạng gần nhất cho p90. Cột đầu phiên lấy yêu cầu chính đầu tiên, cột kế lấy từng yêu cầu chính có dữ liệu. Tổng giây là thời gian tiến trình dsh. Lần gọi lặp có cùng tên và tham số JSON trong một phiên, kể cả khi xen lệnh khác. Có {total(rows,"timeout")} lượt hết giờ và {sum(bool(r["exceeded"]) for r in rows)} lượt vượt ít nhất một trần.
 
@@ -237,7 +267,7 @@ def publish(out):
         raise ValueError("Measurement digest mismatch")
     rows=validate(plan,[json.loads(line) for line in source.read_bytes().splitlines()])
     durations=study_latency.extract(root,rows)
-    texts=report(plan,rows,proof,durations)
+    texts=report(plan,rows,proof,durations,partial_usage(root,plan,rows))
     (out/"duration-ms.jsonl").write_text("".join(json.dumps(d)+"\n" for d in durations),
                                          encoding="utf8",newline="\n")
     for name,text in texts.items():
