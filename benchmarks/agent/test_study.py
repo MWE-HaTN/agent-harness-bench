@@ -4,6 +4,29 @@ from pathlib import Path
 from unittest.mock import patch
 
 import study as s
+import study_plan as p
+
+
+class PlanTests(unittest.TestCase):
+    def test_counterbalance_and_seed(self):
+        order=p.schedule("development",["a","b"],3,37)
+        self.assertEqual(order,p.schedule("development",["a","b"],3,37))
+        self.assertEqual(len(order),36)
+        for a,b in zip(order[::2],order[1::2]):
+            self.assertEqual(a["case"],b["case"])
+            self.assertEqual(a["arm"],"a" if a["pair"]%2 else "b")
+            self.assertEqual(p.trace("study",a)[:8],p.trace("study",b)[:8])
+            self.assertNotEqual(p.trace("study",a),p.trace("study",b))
+        self.assertEqual(len(set(p.trace("study",r) for r in order)),36)
+
+    def test_floor_and_drift(self):
+        for lane,n,release in [("regression",4,False),("development",2,False),("development",4,True)]:
+            with self.assertRaises(ValueError):
+                p.schedule(lane,["x"],n,32,release=release)
+        locked=dict(tag="a",seed=2,nonce="abc",files={"test":"old"})
+        with patch.object(p,"make",return_value=dict(locked,files={"test":"new"})):
+            with self.assertRaises(ValueError):
+                p.verify(locked,None,None)
 
 
 class Oracles(unittest.TestCase):
