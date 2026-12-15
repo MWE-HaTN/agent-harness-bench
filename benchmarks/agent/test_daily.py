@@ -988,6 +988,38 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        exclusive_dir = root/"exclusive-20261215"
+        for name,expected in (("source-check",cases.SOURCE_CHECK),("source-data",cases.SOURCE_DATA),
+                              ("source-transfer",cases.SOURCE_TRANSFER),("workloads",cases.WORKLOADS)):
+            group = records("exclusive",name,2*len(expected))
+            order = [(n,a,1) for j,n in enumerate(expected)
+                     for a in (("static-json","one-source") if j%2==0 else ("one-source","static-json"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in group],order)
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(expected))
+            self.assertEqual(runner.latency_summary(group)["steps"]["missing"],0)
+        for name,expected in (("archive",runner.ARCHIVE),("daily",cases.NAMES)):
+            group = records("exclusive",name,len(expected))
+            self.assertEqual([(r["case"],r["arm"]) for r in group],[(n,"one-source") for n in expected])
+        cov = json.loads((exclusive_dir/"coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(cov["eligible"],list(cases.WEB_STATIC[2:]+cases.SOURCE_TRANSFER[:2]))
+        self.assertEqual(cov["skipped"],list(cases.WEB_STATIC[:2]+cases.SOURCE_TRANSFER[2:]))
+        trials = []
+        for name,arm in (("web","one-source"),("web-control","static-json")):
+            group = records("exclusive",name,len(cov["eligible"]))
+            self.assertEqual([r["case"] for r in group],cov["eligible"])
+            self.assertTrue(all(r["revision"]==26 and r["arm"]==arm for r in group))
+            trials.extend(group)
+        self.assertEqual(runner.web_pairs(trials)["pairs"],5)
+        for row in trials:
+            if "web_timeout" in row["flags"]:
+                self.assertFalse(row["passed"] or row["answer_ok"])
+        timing = [json.loads(s) for s in (exclusive_dir/"web-timing.jsonl").read_text(encoding="utf8").splitlines()]
+        self.assertEqual(len(timing),2)
+        for before,after in zip(trials[:2],timing,strict=True):
+            self.assertEqual(set(after),{"arm","case","stream_latency","main_cache_read",
+                                         "main_input_excluding_cache_reads","main_total"})
+            self.assertEqual((before["case"],before["arm"],before["tokens"],before["steps"]),
+                             (after["case"],after["arm"],after["main_total"],len(after["stream_latency"]["ttft_ms"])))
         recovered_dir = root/"recovered-20261215"
         for name,expected in (("source-check",cases.SOURCE_CHECK),("event-logs",cases.EVENT_LOGS),
                               ("reconciliation",cases.RECONCILIATION)):

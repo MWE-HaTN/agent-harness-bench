@@ -252,6 +252,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
 
+[Guard 26, 39 lượt chấm](../results/published/exclusive-20261215/REPORT.md) · Trong sáu cặp CLI có điều kiện nguồn độc quyền, thời gian giảm 319,52 → 242,92 giây và token giảm 195.211 → 171.389. Năm cặp không được cấp biến mới lại tăng 158,28 giây. Cả 11 cặp cùng đạt, đầu vào sau trừ đọc cache giảm 1.898 token nhưng đầu ra tăng 14.974 token. Web cùng đạt 4/5, bản thử mất 620,763 giây so với 264,806 giây. Ngay trên ba bài cùng đạt, bản thử vẫn chậm hơn 70,541 giây. Một lần lỗi đo CLI được tách riêng. Không bật chế độ này trên Web.
+
 **[Guard 25, 24 phiên mới](../results/published/recovered-20261215/REPORT.md)**. Thử bỏ tự kiểm khi lỗi tính toán muộn được khắc phục ngay ở lần cuối. Điều kiện mới chưa xuất hiện trong phiên thật. Hai bản cùng đạt 7/7 cặp CLI. Chênh 60,72 giây, trong đó 48,05 giây đến từ một bài có cùng số bước và không tự kiểm. Một lần tự kiểm định dạng ở đề mới cứu được câu sai với 5.178 token. Giữ kiểm tra định dạng và cấu hình cũ.
 
 **[Guard 24, 28 phiên mới](../results/published/single-20261215/REPORT.md)**. Mô tả công cụ đã thay đổi trong cả sáu phiên ứng viên có bản ghi tiêu đề yêu cầu. Qwen tham chiếu `SOURCE_TEXT` ở 1/16 lệnh Python trên các cặp CLI và 4/4 lệnh Web. Mười cặp giảm 24,9% thời gian và 8,5% token, cùng đạt 9/10 toàn quá trình. Riêng tám cặp cùng đạt, token giảm 0,5%, tăng 1,3% sau trừ đọc cache. Trong một phiên tính toán, tự kiểm tốn 26.624 token sau khi đã khắc phục lỗi và trả lại nguyên câu đúng. Cần đo việc sử dụng dữ liệu thực và ghi lại quyết định tự kiểm trước khi thay đổi cơ chế mặc định.

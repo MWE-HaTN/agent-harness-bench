@@ -1,0 +1,2 @@
+{"case":"grading_window","arm":"one-source","stream_latency":{"ttft_ms":[1634,1581,1209],"final_text_ms":166480},"main_cache_read":23363,"main_input_excluding_cache_reads":10660,"main_total":57577}
+{"case":"capacity_plan","arm":"one-source","stream_latency":{"ttft_ms":[1623,1996,467,405],"final_text_ms":61267},"main_cache_read":28534,"main_input_excluding_cache_reads":10444,"main_total":47440}
