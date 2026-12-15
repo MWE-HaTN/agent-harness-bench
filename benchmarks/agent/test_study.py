@@ -5,9 +5,21 @@ from unittest.mock import patch
 
 import study as s
 import study_plan as p
+import study_development as dev
 
 
 class PlanTests(unittest.TestCase):
+    def test_development_uses_only_public_fixtures(self):
+        manifest=dev.inputs(2026121601,"scope",p.LIMITS)
+        self.assertEqual(tuple(manifest),s.cohort("development"))
+        for family,spec in manifest.items():
+            self.assertEqual(spec["probes"],8)
+            self.assertEqual(set(spec["files"]),{"A.csv","B.csv","C.csv"})
+            self.assertFalse(set(spec)&{"oracle","expected","fixture"})
+            self.assertNotEqual(spec["prompt"],s.digest(dev.build(family,2026121601)["prompt"].encode()))
+        with self.assertRaises(ValueError):
+            dev.build(s.cohort("sealed")[0],2026121601)
+
     def test_counterbalance_and_seed(self):
         order=p.schedule("development",["a","b"],3,37)
         self.assertEqual(order,p.schedule("development",["a","b"],3,37))
