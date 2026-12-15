@@ -44,6 +44,43 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 """
 
 
+def eligible_requests(seed, ready):
+    """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
+    if not (ready.get("revision")==10 and ready.get("explicitSources") and ready.get("fileFocus")
+            and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
+            and ready.get("readFirst")):
+        raise ValueError("Unverified Web source restriction")
+    requests = []
+    for name in daily_cases.REQUESTS:
+        prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
+        question, files, *_ = daily_cases.with_prefix(name,prefix)
+        requests.append([question,list(files)])
+    check = """
+import {installFileFocus} from "./harness/guard/file-focus.mjs"
+import {readFileSync} from "node:fs"
+const hooks = {}
+const tools = {getAll:()=>["read","write","glob","skill","mcp__agent_tools__run_python"].map(name=>({name})),
+  restrict:()=>()=>{}}
+const agent = {ctx:{tools},session:{},model:{current:()=>({provider:"strata-local"})}}
+const active = installFileFocus({on:(n,fn)=>{hooks[n]=fn}},"inline","legacy","direct",false,true,false,true)
+const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
+  const message = {source:{kind:"user"},content:[{type:"text",text}]}
+  hooks["agent/inbox/claimed"]({agent,message,turn:1})
+  const state = active.get(agent)
+  hooks["session/event"](agent.session,{type:"turn/end"})
+  return !!(state?.readFirst && state.exclusive && state.scope==="read" &&
+            JSON.stringify(state.files)===JSON.stringify(files))
+})
+process.stdout.write(JSON.stringify(matches))
+"""
+    run = subprocess.run(["node","--input-type=module","-e",check],input=json.dumps(requests).encode(),
+                         cwd=observe.ROOT,capture_output=True,check=True,timeout=15)
+    checks = json.loads(run.stdout)
+    if not isinstance(checks,list) or len(checks)!=len(requests) or not all(type(v) is bool for v in checks):
+        raise ValueError("Invalid scope check")
+    return [name for name, ok in zip(daily_cases.REQUESTS,checks) if ok]
+
+
 def local_url(url):
     parsed = urlsplit(url)
     if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}
@@ -186,7 +223,15 @@ def main():
     dest.mkdir(parents=True,exist_ok=True)
     path = Path(tempfile.mkdtemp(prefix="web-eval-",dir=dest))/"rows.jsonl"
     print(path.parent.name,flush=True)
-    for name in (daily_cases.REQUESTS if args.arm=="sources" else daily_cases.WEB_TASKS):
+    names = daily_cases.WEB_TASKS
+    if args.arm=="sources":
+        names = eligible_requests(seed, ready)
+        coverage = dict(eligible=names,skipped=[name for name in daily_cases.REQUESTS if name not in names])
+        (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")
+        print(json.dumps(coverage),flush=True)
+        if not names:
+            raise RuntimeError("No source-restricted fixtures")
+    for name in names:
         row = run(name,args.arm,seed,workspace,url,ready,log,rules)
         with path.open("a",encoding="utf8") as output:
             output.write(json.dumps(row)+"\n")

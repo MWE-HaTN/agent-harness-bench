@@ -38,6 +38,16 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_shared_web_runs_only_with_a_verified_exclusive_data_list(self):
+        ready = dict(revision=10, explicitSources=True, fileFocus=True, dailyFocus="legacy",
+                     listedReads="direct", readFirst=True)
+        for key in ready:
+            with self.assertRaises(ValueError):
+                web_eval.eligible_requests("synthetic",dict(ready,**{key:None}))
+        names = web_eval.eligible_requests("synthetic",ready)
+        self.assertTrue(names)
+        self.assertEqual(set(names),set(web_eval.daily_cases.REQUESTS)-{"request_build_history"})
+
     def test_web_driver_limits_browser_and_file_scope(self):
         local = "http://127.0.0.1:3080/?example=dummy"
         self.assertEqual(web_eval.local_url(local),local)
