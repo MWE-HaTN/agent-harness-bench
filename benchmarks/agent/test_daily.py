@@ -10,6 +10,31 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_startup_accounting_does_not_publish_context_or_fabricate_title_costs(self):
+        events = [{"type":"turn/start","time":20},
+                  {"type":"system/message","data":{"message":{"content":[{"type":"text","text":"private"}]}}},
+                  {"type":"user/message","data":{"source":{"kind":"private"},"content":[]}},
+                  {"type":"session/title","time":25,"data":{"title":"private","source":{"kind":"fallback"}}},
+                  {"type":"assistant/message","time":150},
+                  {"type":"turn/end","time":170}]
+        info = runner.request_costs(events)["startup"]
+        self.assertEqual(info["first_message_ms"],130)
+        self.assertIsNone(info["title_ms"])
+        self.assertEqual(info["title_requests"],0)
+        self.assertEqual(info["fallback_titles"],1)
+        self.assertEqual(info["context_chars"],{"system":7,"other":0})
+        self.assertFalse(runner.request_costs(events[:-1]))
+        events.insert(4,{"type":"session/title-llm-request","time":26,"data":{"private":"private"}})
+        events.insert(5,{"type":"session/title","time":92,"data":{"source":{"kind":"provider"}}})
+        info = runner.request_costs(events)["startup"]
+        self.assertEqual(info["title_ms"],66)
+        self.assertNotIn("private",json.dumps(info))
+        totals = runner.startup_summary([{"startup":info},{}])
+        self.assertEqual(totals["observed"],1)
+        self.assertEqual(totals["missing"],1)
+        self.assertEqual(totals["title_requests"],1)
+        self.assertIsNone(runner.startup_summary([{}])["first_message_ms"])
+
     def test_web_filenames_change_only_names_and_all_references(self):
         prefix = "trial-a2b34567-"
         for case in cases.WEB_TASKS:

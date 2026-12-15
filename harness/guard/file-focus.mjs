@@ -125,7 +125,16 @@ function compactCatalog(messages, state) {
   })
 }
 
-export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false) {
+// A JSON-only answer has no Markdown links or file cards. The UI section is
+// optional for that request, while every tool permission and other section stays.
+function jsonOutput(text) {
+  const s = text.normalize('NFC').toLowerCase()
+  if (/markdown|liên kết|đính kèm|thẻ tệp|file card|hyperlink|download|link\b|tải xuống/.test(s)) return false
+  return /(?:chỉ (?:trả(?: về| lời)?|xuất|in)|(?:return|output|respond with) only)\s+(?:(?:một|mảng|đối tượng|a|an|valid)\s+){0,3}json\b|\bjson only\b/u.test(s)
+}
+
+export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
+                                 skipFileLinks = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -163,6 +172,9 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
     const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, dataOnly, catalogSaved:0}
+    if (skipFileLinks && (scope === 'read' || scope === 'text') && jsonOutput(message.content[0].text)) {
+      state.jsonOnly = true
+    }
     const compute = 'mcp__agent_tools__run_python'
     if (readFirst && files && allow.includes('read') && allow.includes(compute)) {
       state.readFirst = true
@@ -172,6 +184,18 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     active.set(agent, state)
     owners.set(agent.session, agent)
   })
+  if (skipFileLinks) ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
+    const agent = owners.get(context?.session)
+    const state = active.get(agent)
+    const result = await next()
+    if (!state?.jsonOnly || active.get(agent) !== state || owners.get(context.session) !== agent ||
+        context.signal?.aborted || !Array.isArray(result?.sections)) return result
+    const ui = result.sections.filter(s => s.name === 'ui:deliverable-file-references')
+    if (ui.length !== 1 || ui[0].retire || ui[0].complete || typeof ui[0].text !== 'string' ||
+        result.sections.some(s => s.complete)) return result
+    state.omittedUiChars = ui[0].text.length
+    return {...result, sections:result.sections.filter(s => s !== ui[0])}
+  }, {prepend:true})
   // Only defer the catalog. Preserve instructions and explicit skill invocations.
   ctx.on('agent/pre-step', async ({agent, turn}, next) => {
     const decision = await next()

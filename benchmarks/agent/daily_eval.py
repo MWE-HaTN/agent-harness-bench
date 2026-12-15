@@ -22,13 +22,14 @@ CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
-                 "contract": "legacy", "longfiles":"legacy"}
+                 "contract": "legacy", "longfiles":"legacy", "fallback":"legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
                "staged-ab": ["worker", "staged"], "data-ab": ["bounded", "data"],
                "web-policy-ab": ["bounded", "staged"], "contract-ab": ["staged", "contract"],
-               "filename-ab": ["contract","longfiles"]}
+               "filename-ab": ["contract","longfiles"], "title-ab":["contract","fallback"]}
+WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
 def rule_versions(*, working=False):
@@ -112,6 +113,40 @@ def cache_accounting(events):
         read += counts[2]
         total += counts[4]
     return dict(main_cache_read=read, main_input_excluding_cache_reads=new, main_total=total)
+
+
+def request_costs(events):
+    """Meter startup and auxiliary requests without retaining messages, titles or tool schemas."""
+    starts = [r["time"] for r in events if r["type"] == "turn/start"]
+    if len(starts) != 1 or sum(r["type"] == "turn/end" for r in events) != 1:
+        return {}
+    first = next((i for i,r in enumerate(events) if r["type"]=="assistant/message"),None)
+    if first is None or events[first]["time"] < starts[0]:
+        return {}
+    sizes = {}
+    for event in events[:first]:
+        if event["type"] not in ("user/message","system/message"):
+            continue
+        msg = event["data"]
+        if event["type"] == "system/message":
+            msg = msg["message"]
+            kind = "system"
+        else:
+            kind = msg.get("source",{}).get("kind")
+            if kind not in ("user","runtime-context","agent-instructions","time-context","skill-catalog"):
+                kind = "other"
+        size = sum(len(b.get("text","")) for b in msg.get("content",[]) if b.get("type")=="text")
+        sizes[kind] = sizes.get(kind,0)+size
+    titles = [r for r in events if r["type"]=="session/title"]
+    requests = [r for r in events if r["type"]=="session/title-llm-request"]
+    generated = [r for r in titles if r["data"].get("source",{}).get("kind")=="provider"]
+    elapsed = None
+    if len(requests)==len(generated)==1 and requests[0]["time"] <= generated[0]["time"]:
+        elapsed = generated[0]["time"]-requests[0]["time"]
+    return dict(startup=dict(first_message_ms=events[first]["time"]-starts[0],
+                context_chars=sizes,title_requests=len(requests),generated_titles=len(generated),
+                fallback_titles=sum(r["data"].get("source",{}).get("kind")=="fallback" for r in titles),
+                title_ms=elapsed))
 
 
 def generation_costs(events):
@@ -245,6 +280,7 @@ def events_summary(path, times=None):
                     times.update(cache_accounting(events))
                     times.update(step_counters(events, allow_partial=True))
                     times.update(generation_costs(events))
+                    times.update(request_costs(events))
                 return *review_snapshot(events), errors, syntax_errors
         except (OSError, ValueError, EOFError, zstd.ZstdError, KeyError, TypeError):
             pass
@@ -285,7 +321,7 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
-    policy = "contract" if arm == "longfiles" else arm
+    policy = "contract" if arm in ("longfiles","fallback") else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
              "listedReads": ("data" if arm == "data" else "direct" if policy in (
@@ -298,7 +334,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
         return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
-        compact_python=policy == "contract" if policy in ("staged", "contract") else None)
+        compact_python=policy == "contract" if policy in ("staged", "contract") else None,
+        local_title=arm=="fallback")
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
     m = e.metrics.measure(ev, trace, None, status_text)
@@ -370,6 +407,15 @@ def cost_summary(group):
             for field in ("steps","model_ms","prompt","output","calls","call_ms"):
                 merged[field] = merged.get(field,0) + item[field]
     return dict(complete=complete, partial=partial, missing=len(group)-complete-partial, observed=buckets)
+
+
+def startup_summary(group):
+    logs = [r["startup"] for r in group if r.get("startup")]
+    measured = [r["title_ms"] for r in logs if r["title_ms"] is not None]
+    return dict(observed=len(logs), missing=len(group)-len(logs),
+                **{key:sum(r[key] for r in logs) if logs else None
+                   for key in ("first_message_ms","title_requests","generated_titles","fallback_titles")},
+                measured_titles=len(measured), title_ms=sum(measured) if measured else None)
 
 
 def generation_summary(group):
@@ -444,6 +490,7 @@ def summarize(rows):
                  for r in group]
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
                            generations=generation_summary(group),
+                           startup=startup_summary(group),
                            step_costs=cost_summary(group),
                            outcomes=outcome_summary(group),
                            reads=read_summary(group),
@@ -566,7 +613,7 @@ def compare_efficiency(old, new):
 def web_pairs(rows):
     """Compare exactly two Web arms. Never impute CLI exit codes or unobserved tool counters."""
     labels = {r["arm"] for r in rows}
-    policy = next((pair for pair in EXPERIMENTS.values() if labels == set(pair)), None)
+    policy = next((pair for pair in WEB_POLICIES if labels == set(pair)), None)
     if not policy:
         raise ValueError("Expected two known Web policies")
     groups = {arm:{} for arm in policy}
@@ -597,7 +644,7 @@ def web_pairs(rows):
                     tokens=sum(tokens) if None not in tokens else None,
                     steps=sum(r["steps"] for r in subset),calls=sum(len(r["tools"]) for r in subset),
                     repeats=sum(r["repeats"] for r in subset),reviews=sum(r["review"] for r in subset),
-                    reads=read_summary(subset),step_costs=cost_summary(subset))
+                    reads=read_summary(subset),step_costs=cost_summary(subset),startup=startup_summary(subset))
     return dict(pairs=len(before),both_passed_pairs=len(common),
                 all_attempts={arm:totals(g.values()) for arm,g in groups.items()},
                 both_passed={arm:totals(g[k] for k in common) for arm,g in groups.items()},

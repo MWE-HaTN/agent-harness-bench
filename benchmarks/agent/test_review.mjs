@@ -245,6 +245,40 @@ test('Worker preserves ask and fails closed for malformed or incomplete replies'
   }
 })
 
+test('JSON-only read sessions omit only the optional Web file-link guide', async () => {
+  const {agent,hooks,claim,pre,masks}=rig({dailyFocus:'legacy',listedReads:'direct',readFirst:true,skipFileLinks:true})
+  const user=request('Offline. Chỉ đọc items.csv. Chỉ trả về một đối tượng JSON.')
+  const link={name:'ui:deliverable-file-references',text:'UI output'}
+  const other={name:'security',text:'keep'}
+  const context={session:agent.session}
+  const assemble=(sections,ctx=context,fn)=>hooks['system-prompt/assemble']({},ctx,fn??(async()=>({sections})))
+  const both=[link,other]
+  assert.deepEqual((await assemble(both)).sections,both)
+  claim(user)
+  const before=JSON.stringify(masks)
+  assert.deepEqual((await pre([user])).messages,[user])
+  assert.deepEqual((await assemble(both)).sections,[other])
+  assert.equal(JSON.stringify(masks),before)
+  assert.deepEqual((await assemble(both,{session:{}})).sections,both)
+  assert.deepEqual((await assemble(both,{...context,signal:AbortSignal.abort()})).sections,both)
+  for(const group of [[link,link,other],[{...link,retire:true},other],[link,{...other,complete:true}],[other]]){
+    assert.deepEqual((await assemble(group)).sections,group)
+  }
+  const mixed=await assemble(both,context,async()=>{claim(user);return {sections:both}})
+  assert.deepEqual(mixed.sections,both)
+  for(const text of ['Offline. Chỉ đọc items.csv. So sánh dữ liệu.',
+    'Offline. Chỉ đọc items.csv. Chỉ trả JSON gồm liên kết đến tệp.',
+    'Offline. Đọc items.csv. Ghi file export.csv. Chỉ trả JSON.',
+    'Analyze items.csv and return only JSON.']){
+    claim(request(text))
+    assert.deepEqual((await assemble(both)).sections,both)
+  }
+  claim(request('Offline. Only read items.csv. Return only JSON. Read-only.'))
+  assert.deepEqual((await assemble(both)).sections,[other])
+  hooks['session/event'](agent.session,{type:'turn/end'})
+  assert.deepEqual((await assemble(both)).sections,both)
+})
+
 test('Data-only trial limits explicit lists without dropping search or requested Python', async () => {
   const {agent,claim,hooks,masks,pre} = rig({dailyFocus:'legacy',listedReads:'data'})
   const user=request('Offline. Chỉ đọc README.md và amounts.csv.')

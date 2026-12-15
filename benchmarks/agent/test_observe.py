@@ -7,6 +7,7 @@ import unittest
 
 import metrics
 import observe
+import web_eval
 
 HEADER = {"type":"session","version":4,"id":"private-id","cwd":"private-directory"}
 CASE = next(iter(observe.CASES.values()))
@@ -37,6 +38,25 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_web_driver_limits_browser_and_file_scope(self):
+        local = "http://127.0.0.1:3080/?example=dummy"
+        self.assertEqual(web_eval.local_url(local),local)
+        for bad in ("https://example.org/", "http://127.0.0.1@example.org/", "file:///dsh",local.replace("/?","/other?")):
+            with self.assertRaises(ValueError):
+                web_eval.local_url(bad)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            def check(tool,ref):
+                call = event("tool/call",name=tool,arguments={"file_path":ref,"path":ref})
+                return web_eval.within_files([call],root,["data.csv"])
+            self.assertTrue(check("read","data.csv"))
+            self.assertTrue(check("grep","data.csv"))
+            self.assertFalse(check("read","other.csv"))
+            self.assertFalse(check("read","../data.csv"))
+            self.assertFalse(check("write","data.csv"))
+            self.assertFalse(check("skill","data.csv"))
+            self.assertFalse(check("grep",None))
+
     def test_python_runner_denial_in_successful_transport(self):
         marker = "PermissionError: [rào chắn] chặn đọc private-path"
         for tool, text, blocked in (

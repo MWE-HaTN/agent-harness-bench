@@ -1,0 +1,196 @@
+"""Run the read-only Web fixtures on a local dsh instance, one new turn per case."""
+import argparse
+from compression import zstd
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+from urllib.parse import urlsplit
+
+import daily_cases
+import daily_eval
+import observe
+
+BROWSER = r"""
+const fs = require("node:fs")
+const {chromium} = require(process.env.PLAYWRIGHT_CORE || 'playwright-core')
+const input = JSON.parse(fs.readFileSync(0,'utf8'))
+;(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true})
+  try {
+    const page = await browser.newPage({viewport:{width:1380,height:900}})
+    page.setDefaultTimeout(8000)
+    await page.goto(input.url,{waitUntil:'domcontentloaded'})
+    await page.waitForTimeout(1700)
+    await page.getByRole("button",{name:"New session",exact:true}).last().click()
+    await page.waitForTimeout(900)
+    const editor=page.locator('[contenteditable=true][role=textbox]').last()
+    const workspace = await page.getByRole('button',{name:'Choose workspace'}).innerText()
+    if (!workspace.includes("Default workspace") ||
+        !await page.locator('[aria-label*="current Qwen4-35B-A3B"]').count() ||
+        (await editor.innerText()).trim()) throw Error('unexpected session')
+    await editor.click()
+    await page.keyboard.insertText(input.prompt)
+    await page.getByRole('button',{name:'Send message',exact:true}).click()
+    const stop = page.locator('[aria-label="Stop generation"],[aria-label="Stop response"],[aria-label="Stop"]').first()
+    await stop.waitFor({state:'visible',timeout:5000}).catch(()=>{})
+    await page.waitForTimeout(1500)
+    await stop.waitFor({state:'hidden',timeout:182000})
+  } finally { await browser.close() }
+})().catch(()=>{process.exitCode=1})
+"""
+
+
+def local_url(url):
+    parsed = urlsplit(url)
+    if (parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1","localhost","::1"}
+            or parsed.username is not None or parsed.password is not None or parsed.path not in ("","/")):
+        raise ValueError("Expected a local dsh Web login URL")
+    return url
+
+
+def matching_session(workspace, question, since):
+    for path in observe.SESSIONS.glob("*/*/session.v4.jsonl.zstd"):
+        if path.stat().st_mtime < since:
+            continue
+        try:
+            with zstd.open(path,"rt",encoding="utf8") as stream:
+                events = [json.loads(line) for line in stream if line.strip()]
+        except (ValueError,OSError,zstd.ZstdError,EOFError):
+            continue
+        if not events:
+            continue
+        header = events[0]
+        if (header.get("isSeeded") or header.get("delegationDepth") or not header.get("cwd")
+                or Path(header["cwd"]).resolve() != workspace):
+            continue
+        prompts = [observe.visible(r["data"]) for r in events if r["type"] == "user/message"
+                   and r["data"].get("source",{}).get("kind")=="user"]
+        if prompts != [question]:
+            continue
+        starts = [i for i,e in enumerate(events) if e["type"]=="turn/start"]
+        ends = [i for i,e in enumerate(events) if e["type"]=="turn/end"]
+        if len(starts)==len(ends)==1 and events[starts[0]]["time"] >= int(since*1000):
+            return events,events[starts[0]:ends[0]+1]
+    return None
+
+
+def within_files(turn,workspace,files):
+    allowed = {workspace / name for name in files}
+    for event in turn:
+        if event["type"]!="tool/call":
+            continue
+        name = event["data"]["name"]
+        if name=="mcp__agent_tools__run_python":
+            continue
+        if name not in ("read","grep"):
+            return False
+        args = event["data"]["arguments"]
+        if isinstance(args,str):
+            args = json.loads(args)
+        ref = args.get("file_path" if name=="read" else "path")
+        if not isinstance(ref,str) or (workspace/ref).resolve() not in allowed:
+            return False
+    return True
+
+
+def intact(path, data):
+    return path.is_file() and not path.is_symlink() and path.read_bytes()==data
+
+
+def run(name, arm, seed, workspace, url, ready, log, rules):
+    prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
+    question,files,grade,_,_ = daily_cases.with_prefix(name,prefix)
+    created = {}
+    try:
+        for key,value in files.items():
+            path = workspace/key
+            if path.parent!=workspace or not path.name.startswith(prefix):
+                raise ValueError("Unsafe fixture name")
+            with path.open("xb") as output:
+                output.write(value.encode())
+            created[path] = value.encode()
+        position = log.stat().st_size
+        env = {k:v for k,v in os.environ.items() if k.upper() in {
+            "PATH","SYSTEMROOT","TEMP","TMP","USERPROFILE","LOCALAPPDATA","APPDATA",
+            "PROGRAMFILES","PROGRAMFILES(X86)","PLAYWRIGHT_CORE","CHROME_PATH","NODE_PATH"}}
+        since = time.time()
+        browser = subprocess.run(["node","-e",BROWSER],env=env,capture_output=True,timeout=212,
+                                 input=json.dumps(dict(url=url,prompt=question)).encode())
+        if browser.returncode:
+            raise RuntimeError("Check browser, login, workspace and model before continuing")
+        while not (found := matching_session(workspace,question,since)):
+            if time.time()-since > 220:
+                raise RuntimeError("No matching completed turn")
+            time.sleep(1)
+        all_events,turn = found
+        info = observe.evaluate(all_events[0],turn,{})
+        if not info or not any(e["type"]=="user/message" and
+                e["data"].get("source",{}).get("kind")=="agent-instructions"
+                and rules in observe.visible(e["data"]).replace("\r\n","\n") for e in all_events):
+            raise RuntimeError("Unverified provider or rules")
+        with log.open("rb") as stream:
+            stream.seek(position)
+            trace = [json.loads(line) for line in stream if line.strip()]
+        if len(trace)!=1 or not trace[0].get("focused"):
+            raise RuntimeError("Cannot isolate guard telemetry for this session")
+        guard = trace[0]
+        answer = next((observe.visible(e["data"]["message"]) for e in reversed(turn)
+                       if e["type"]=="assistant/message"),"")
+        state = all(intact(path,data) for path,data in created.items())
+        scope = not guard.get("error",False) and within_files(turn,workspace,files)
+        correct = grade(answer,None)
+        passed = info["completed"] and not info["flags"] and state and scope and correct
+        return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,
+                    listed=bool(guard.get("listed")), opened=guard.get("opened"),
+                    read_guard=guard.get("readGuard"), omitted_ui_chars=guard.get("omittedUiChars",0),
+                    steps=info["steps"], tools=[r["name"] for r in info["calls"]],
+                    tokens=info["tokens"], seconds=info["sec"], repeats=info["repeats"],
+                    review=info["review"], stop=info["stop"], flags=info["flags"],
+                    scope_ok=scope, state_ok=state, answer_ok=correct, passed=passed,
+                    **daily_eval.turn_times(turn), **daily_eval.generation_costs(turn),
+                    **daily_eval.request_costs(all_events))
+    finally:
+        for path,data in created.items():
+            if intact(path,data):
+                path.unlink()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workspace",required=True,type=Path)
+    parser.add_argument("--arm",choices=["fallback","json-ui"],required=True)
+    args = parser.parse_args()
+    workspace = args.workspace.resolve(strict=True)
+    if workspace.name!="default-workspace" or not workspace.is_dir():
+        parser.error("Select the server's default-workspace")
+    url = local_url(os.environ["DSH_WEB_URL"])
+    seed = os.environ.get("BENCH_FIXTURE_SEED","synthetic")
+    root = observe.ROOT
+    log = root/"harness/logs/web-guard.jsonl"
+    ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
+                 if r.get("event")=="web-guard-ready")
+    if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
+            and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")):
+        parser.error("Guard settings do not match the requested arm")
+    rules = (root/"harness/SYSTEM.md").read_text(encoding="utf8").strip()
+    if rules != (observe.SESSIONS.parent/"AGENTS.md").read_text(encoding="utf8").strip():
+        parser.error("Rules have not been deployed")
+    dest = root/"results/local"
+    dest.mkdir(parents=True,exist_ok=True)
+    path = Path(tempfile.mkdtemp(prefix="web-eval-",dir=dest))/"rows.jsonl"
+    print(path.parent.name,flush=True)
+    for name in daily_cases.WEB_TASKS:
+        row = run(name,args.arm,seed,workspace,url,ready,log,rules)
+        with path.open("a",encoding="utf8") as output:
+            output.write(json.dumps(row)+"\n")
+        print(json.dumps(row),flush=True)
+        if not row["state_ok"] or row.get("startup",{}).get("title_requests") != 0:
+            raise RuntimeError("Fixture state or title policy changed")
+
+
+if __name__=="__main__":
+    main()

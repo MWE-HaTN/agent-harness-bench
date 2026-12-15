@@ -189,7 +189,7 @@ def python_contract_overlay(text, compact):
 
 
 def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no_reasoning=False,
-            compact_python=None):
+            compact_python=None, local_title=False):
     """One fresh workspace, session directory, tool store and dsh process per attempt."""
     base = arm == "base-v3"
     ws = root / arm / case
@@ -229,6 +229,8 @@ def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no
                     (e.HERE / "sessions").as_posix(), (home / "sessions").as_posix())
                 if no_reasoning:
                     text = request_no_reasoning(text)
+                if local_title:
+                    text += "\n- id: session-title-llm\n  disabled: true\n"
                 if base:
                     text += "\n- id: tool-web\n  name: '@deepseek-ai/dsh-tool-web'\n  disabled: true\n"
                 path.write_text(text, encoding="utf-8")
