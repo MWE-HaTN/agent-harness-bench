@@ -1,0 +1,12 @@
+{"case":"config_contract","revision":32,"step":3,"model_ms":4178,"output":499,"reasoning_chars":808,"text_chars":0,"argument_chars":446,"requests":3}
+{"case":"keyword_migration","revision":32,"step":6,"model_ms":7994,"output":1022,"reasoning_chars":3009,"text_chars":0,"argument_chars":570,"requests":1}
+{"case":"project_rename","revision":32,"step":4,"model_ms":33291,"output":4379,"reasoning_chars":16403,"text_chars":297,"argument_chars":936,"requests":1}
+{"case":"refactor","revision":32,"step":3,"model_ms":2168,"output":238,"reasoning_chars":400,"text_chars":0,"argument_chars":415,"requests":1}
+{"case":"result_schema","revision":32,"step":4,"model_ms":75580,"output":10031,"reasoning_chars":35488,"text_chars":507,"argument_chars":1591,"requests":7}
+{"case":"soc_retention","revision":32,"step":5,"model_ms":13132,"output":1657,"reasoning_chars":5214,"text_chars":0,"argument_chars":521,"requests":1}
+{"case":"config_contract","revision":33,"step":3,"model_ms":6376,"output":696,"reasoning_chars":1537,"text_chars":0,"argument_chars":330,"requests":3}
+{"case":"keyword_migration","revision":33,"step":6,"model_ms":19153,"output":2011,"reasoning_chars":6030,"text_chars":886,"argument_chars":570,"requests":1}
+{"case":"project_rename","revision":33,"step":3,"model_ms":70114,"output":8147,"reasoning_chars":31167,"text_chars":588,"argument_chars":957,"requests":2}
+{"case":"refactor","revision":33,"step":3,"model_ms":3044,"output":307,"reasoning_chars":470,"text_chars":0,"argument_chars":434,"requests":2}
+{"case":"result_schema","revision":33,"step":5,"model_ms":128063,"output":14715,"reasoning_chars":55279,"text_chars":770,"argument_chars":1192,"requests":1}
+{"case":"soc_retention","revision":33,"step":5,"model_ms":4840,"output":512,"reasoning_chars":839,"text_chars":0,"argument_chars":536,"requests":3}

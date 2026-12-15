@@ -11,6 +11,8 @@ Mở dsh Web tại [127.0.0.1:3080](http://127.0.0.1:3080) bằng liên kết đ
 
 ## Chỉnh sửa và kiểm tra
 
+[Thử nghiệm CLI sửa tại chỗ](../results/published/in-place-20261215/REPORT.md) dùng `--arm in-place-ab` để so với chính sách hiện tại. Tùy chọn `inPlaceEdits` mặc định tắt. Giữ nguyên cấu hình Web vì số lệnh tăng và lợi ích phụ thuộc vào một dự án.
+
 Thư mục này là nơi sửa chung cho dsh và benchmark. Sửa luật trong [harness/SYSTEM.md](SYSTEM.md) và skill trong `harness/skills/`. Mỗi lần chạy, bộ đánh giá chép luật từ đây vào thư mục làm việc của nhánh có harness. Bản trong `~/.dsh` dùng cho dsh web.
 
 Từ thư mục gốc của repo, chạy các lệnh sau để kiểm tra trước khi dùng.

@@ -10,6 +10,52 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_in_place_experiment_keeps_all_pairs_and_does_not_hide_non_activation(self):
+        root=runner.ROOT/"results/published/in-place-20261215"
+        def rows(name):
+            return [json.loads(line) for line in (root/(name+".jsonl")).read_text("utf8").splitlines()]
+        for name,expected,repetitions in (
+            ("focus",("project_rename","refactor")+cases.EDIT_TRANSFER,1),
+            ("holdout",cases.EDIT_HOLDOUT,1),("layers",cases.EDIT_LAYERS,2)):
+            group=rows(name)
+            order=[(n,a,i+1) for i in range(repetitions) for j,n in enumerate(expected)
+                   for a in (("word-limit","in-place") if (i+j)%2==0 else ("in-place","word-limit"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in group],order)
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(order)//2)
+            for n in expected:
+                self.assertEqual(len({r["fixture_sha256"] for r in group if r["case"]==n}),1)
+            for row in group:
+                self.assertTrue(row["resume_scope"] and not row["resumed"])
+                if row["arm"]=="in-place":
+                    self.assertEqual(row["in_place"],row["case"]!="result_schema")
+                    if row["in_place"]:
+                        self.assertFalse({"write","apply_patch"}.intersection(row["calls"]))
+        old=rows("archive")+rows("daily")
+        self.assertEqual([r["case"] for r in old],list(runner.ARCHIVE+cases.NAMES))
+        self.assertEqual([r["case"] for r in old if not r["passed"]],["re2_js_config"])
+        self.assertEqual([r["case"] for r in old if r["blocked"]],["re2_js_config"])
+        self.assertTrue(all(r["answer_ok"] for r in old))
+        self.assertEqual(runner.output_breakdown(old)["recorded_sessions"],7)
+        self.assertEqual(len(rows("web-lengths")),12)
+        for rev in (32,33):
+            logs=[r for r in rows("web-lengths") if r["revision"]==rev]
+            prefix="resume" if rev==32 else "readback"
+            cases_file=root.parent/(prefix+"-20261215")/"after.jsonl"
+            trajectories={r["case"]:r["turns"][0].get("trajectory")
+                          for r in map(json.loads,cases_file.read_text("utf8").splitlines())}
+            self.assertEqual(set(trajectories),{r["case"] for r in logs})
+            for r in logs:
+                t=trajectories[r["case"]]
+                if t:
+                    self.assertEqual(len(t["steps"][r["step"]-1]["calls"]),r["requests"])
+
+    def test_compile_forms_retain_no_source_or_module_names(self):
+        calls=[dict(tool="run_python",input=dict(code=s)) for s in (
+            "compile('private', 'file','exec')","re.compile('secret')","secret.compile('x')",
+            "print('re.compile')","broken(")]
+        self.assertEqual(runner.compile_forms(calls),[["bare"],["re_attribute"],["attribute"],[],None])
+        self.assertFalse(runner.compile_forms(calls[-2:]))
+
     def test_generation_lengths_exclude_content_and_reject_partial_observations(self):
         blocks=[dict(type="reasoning",text="private"),dict(type="text",text="Đ"),
                 {"type":"tool-call","arguments":"secret","name":"private-tool"},
@@ -27,7 +73,13 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(summary["missing_sessions"],2)
         self.assertEqual(summary["by_step"],{"write":dict(steps=1,model_ms=6,output_tokens=3,
             requests=2,reasoning_chars=7,text_chars=1,argument_chars=8)})
-        sample["trajectory"]["steps"][0]["calls"].pop()
+        calls=sample["trajectory"]["steps"][0]["calls"]
+        calls[0][0]="run_python"
+        calls[1][0]="read"
+        self.assertIn("mixed",runner.output_breakdown([sample])["by_step"])
+        calls[1][0]="run_python"
+        self.assertIn("python",runner.output_breakdown([sample])["by_step"])
+        calls.pop()
         self.assertFalse(runner.output_breakdown([sample])["by_step"])
         blocks.append({"type":"unknown","text":"secret"})
         self.assertFalse(runner.generation_lengths(events,[{}]))

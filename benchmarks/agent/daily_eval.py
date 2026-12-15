@@ -1,5 +1,6 @@
 """Fresh dsh sessions for offline daily tasks. No keys or expected results in model input."""
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -641,6 +642,32 @@ def python_refs(calls):
     return result
 
 
+def compile_forms(calls):
+    """Describe syntax, never infer what a name resolves to or change tool permissions."""
+    labels=[]
+    for call in calls:
+        if call["tool"].removeprefix("mcp__agent_tools__")!="run_python":
+            continue
+        code=call["input"].get("code")
+        if not isinstance(code,str) or len(code)>65536:
+            labels.append(None)
+            continue
+        try:
+            forms=set()
+            for node in ast.walk(ast.parse(code)):
+                if not isinstance(node,ast.Call):
+                    continue
+                f=node.func
+                if isinstance(f,ast.Name) and f.id=="compile":
+                    forms.add("bare")
+                elif isinstance(f,ast.Attribute) and f.attr=="compile":
+                    forms.add("re_attribute" if isinstance(f.value,ast.Name) and f.value.id=="re" else "attribute")
+            labels.append(sorted(forms))
+        except (SyntaxError,RecursionError,ValueError,OverflowError):
+            labels.append(None)
+    return labels if any(labels) else []
+
+
 def python_payloads(calls):
     """Estimate literal transcription from tool inputs, without retaining any content."""
     result = []
@@ -752,6 +779,9 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     calls = ev["calls"]
     if arm=="records" or arm in STATIC_MODES:
         times["python_payloads"] = python_payloads(calls)
+        forms=compile_forms(calls)
+        if forms:
+            times["compile_forms"]=forms
         if isinstance(STATIC_MODES.get(arm), str):
             times["python_refs"] = python_refs(calls)
     names = [c["tool"] for c in calls]
@@ -909,7 +939,7 @@ def output_breakdown(group):
         for p,u,s in observed:
             names={c[0] for c in s["calls"]}
             key=("response" if not names else "write" if names.intersection({"edit","write","apply_patch"})
-                 else "python" if "mcp__agent_tools__run_python" in names else "other_tools")
+                 else "python" if names=={"run_python"} else "mixed" if "run_python" in names else "other_tools")
             entry=totals.setdefault(key,dict(steps=0,model_ms=0,output_tokens=0,**dict.fromkeys(fields,0)))
             entry["steps"]+=1
             entry["model_ms"]+=u["model_ms"]
