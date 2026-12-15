@@ -1,0 +1,181 @@
+{
+  "sources": [
+    "brief-20261215/archive.jsonl",
+    "brief-20261215/briefs.jsonl",
+    "brief-20261215/daily.jsonl",
+    "brief-20261215/edit-holdout.jsonl",
+    "brief-20261215/handoff.jsonl",
+    "edit-catalog-20261215/archive.jsonl",
+    "edit-catalog-20261215/daily.jsonl",
+    "edit-catalog-20261215/edit-focus.jsonl",
+    "edit-catalog-20261215/edit-holdout.jsonl",
+    "edit-catalog-20261215/reconciliation.jsonl",
+    "in-place-20261215/archive.jsonl",
+    "in-place-20261215/daily.jsonl",
+    "in-place-20261215/focus.jsonl",
+    "in-place-20261215/holdout.jsonl",
+    "in-place-20261215/layers.jsonl",
+    "readback-20261215/archive.jsonl",
+    "readback-20261215/daily.jsonl",
+    "resume-20261215/archive.jsonl",
+    "resume-20261215/daily.jsonl",
+    "trajectory-20261215/cli.jsonl",
+    "typed-input-20261215/archive.jsonl",
+    "typed-input-20261215/daily.jsonl",
+    "typed-input-20261215/joins.jsonl",
+    "typed-input-20261215/short.jsonl",
+    "web-edits-20261215/archive-repeat.jsonl",
+    "web-edits-20261215/archive.jsonl",
+    "web-edits-20261215/daily-repeat.jsonl",
+    "web-edits-20261215/daily.jsonl",
+    "web-edits-20261215/edit-focus.jsonl",
+    "web-edits-20261215/edit-holdout.jsonl"
+  ],
+  "summary": {
+    "edit": {
+      "trials": 57,
+      "steps": 308,
+      "fixtures": 8,
+      "passed": 57,
+      "model_ms": 1247273,
+      "limits": [
+        {
+          "limit": 2048,
+          "all_outputs_below": 39,
+          "missing_sessions": 0,
+          "shorter_steps": 289,
+          "steps_at_or_above": 19,
+          "sessions": 18,
+          "passed": 18,
+          "model_ms": 525720
+        },
+        {
+          "limit": 4096,
+          "all_outputs_below": 52,
+          "missing_sessions": 0,
+          "shorter_steps": 303,
+          "steps_at_or_above": 5,
+          "sessions": 5,
+          "passed": 5,
+          "model_ms": 270125
+        }
+      ]
+    },
+    "read": {
+      "trials": 28,
+      "steps": 80,
+      "fixtures": 6,
+      "passed": 27,
+      "model_ms": 491772,
+      "limits": [
+        {
+          "limit": 2048,
+          "all_outputs_below": 20,
+          "missing_sessions": 0,
+          "shorter_steps": 72,
+          "steps_at_or_above": 8,
+          "sessions": 8,
+          "passed": 7,
+          "model_ms": 203762
+        },
+        {
+          "limit": 4096,
+          "all_outputs_below": 26,
+          "missing_sessions": 0,
+          "shorter_steps": 78,
+          "steps_at_or_above": 2,
+          "sessions": 2,
+          "passed": 1,
+          "model_ms": 67851
+        }
+      ]
+    },
+    "static": {
+      "trials": 26,
+      "steps": 97,
+      "fixtures": 3,
+      "passed": 24,
+      "model_ms": 762145,
+      "limits": [
+        {
+          "limit": 2048,
+          "all_outputs_below": 18,
+          "missing_sessions": 0,
+          "shorter_steps": 83,
+          "steps_at_or_above": 14,
+          "sessions": 8,
+          "passed": 7,
+          "model_ms": 356363
+        },
+        {
+          "limit": 4096,
+          "all_outputs_below": 23,
+          "missing_sessions": 0,
+          "shorter_steps": 92,
+          "steps_at_or_above": 5,
+          "sessions": 3,
+          "passed": 3,
+          "model_ms": 181621
+        }
+      ]
+    },
+    "text": {
+      "trials": 53,
+      "steps": 56,
+      "fixtures": 9,
+      "passed": 43,
+      "model_ms": 307017,
+      "limits": [
+        {
+          "limit": 2048,
+          "all_outputs_below": 53,
+          "missing_sessions": 0,
+          "shorter_steps": 56,
+          "steps_at_or_above": 0,
+          "sessions": 0,
+          "passed": 0,
+          "model_ms": 0
+        },
+        {
+          "limit": 4096,
+          "all_outputs_below": 53,
+          "missing_sessions": 0,
+          "shorter_steps": 56,
+          "steps_at_or_above": 0,
+          "sessions": 0,
+          "passed": 0,
+          "model_ms": 0
+        }
+      ]
+    },
+    "all": {
+      "trials": 164,
+      "steps": 541,
+      "fixtures": 26,
+      "passed": 151,
+      "model_ms": 2808207,
+      "limits": [
+        {
+          "limit": 2048,
+          "all_outputs_below": 130,
+          "missing_sessions": 0,
+          "shorter_steps": 500,
+          "steps_at_or_above": 41,
+          "sessions": 34,
+          "passed": 32,
+          "model_ms": 1085845
+        },
+        {
+          "limit": 4096,
+          "all_outputs_below": 154,
+          "missing_sessions": 0,
+          "shorter_steps": 529,
+          "steps_at_or_above": 12,
+          "sessions": 10,
+          "passed": 9,
+          "model_ms": 519597
+        }
+      ]
+    }
+  }
+}

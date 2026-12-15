@@ -11,6 +11,8 @@ Mở dsh Web tại [127.0.0.1:3080](http://127.0.0.1:3080) bằng liên kết đ
 
 ## Chỉnh sửa và kiểm tra
 
+[Ngân sách suy luận](../results/published/budget-20261215/REPORT.md) chỉ thử trong CLI bằng `--arm budget-ab` hoặc `--arm budget-4k-ab`. Mỗi mức đặt cho một lần sinh. Không đặt hai mức này làm mặc định trên Web vì cả hai đều có lượt hết giờ.
+
 [Thử nghiệm CLI sửa tại chỗ](../results/published/in-place-20261215/REPORT.md) dùng `--arm in-place-ab` để so với chính sách hiện tại. Tùy chọn `inPlaceEdits` mặc định tắt. Giữ nguyên cấu hình Web vì số lệnh tăng và lợi ích phụ thuộc vào một dự án.
 
 Thư mục này là nơi sửa chung cho dsh và benchmark. Sửa luật trong [harness/SYSTEM.md](SYSTEM.md) và skill trong `harness/skills/`. Mỗi lần chạy, bộ đánh giá chép luật từ đây vào thư mục làm việc của nhánh có harness. Bản trong `~/.dsh` dùng cho dsh web.

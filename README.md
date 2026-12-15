@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Cấu hình dsh Web](harness/README.md)** · Giữ Guard 33. [So sánh cách sửa tệp trong 27 phiên CLI](results/published/in-place-20261215/REPORT.md).
+**[Cấu hình dsh Web](harness/README.md)** · Giữ Guard 33. [Thử hai mức ngân sách suy luận trong 29 phiên CLI](results/published/budget-20261215/REPORT.md).
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Ngân sách suy luận từng lần sinh](results/published/budget-20261215/REPORT.md) | 29 | Mức 2.048 đạt 6/9, mức 4.096 đạt 8/9. Cả hai chậm hơn đối chứng và hết giờ ở cùng một bài. Phân tích lại 164 phiên cũ |
 | [Sửa tại chỗ và tạo bản vá](results/published/in-place-20261215/REPORT.md) | 27 | Cả hai nhánh đạt 10/10 lượt sửa. Thử nghiệm giảm thời gian nhờ một dự án nhưng tăng 52 lệnh. Hồi quy đạt 6/7, một lệnh Python bị chặn |
 | [Kiểm tra tệp sau khi tiếp tục](results/published/readback-20261215/REPORT.md) | 13 | Web đạt 6/6 đầu ra, thiếu số token lúc hủy ở cả sáu. Giảm hai lần tự kiểm. Lượt tiếp tục nhanh hơn, tổng thời gian tăng 19,6%. CLI đạt 7/7, chậm hơn 28,59 giây |
 | [Tiếp tục sau khi dừng và tải lại trang](results/published/resume-20261215/REPORT.md) | 17 | 9/10 kết quả cuối đúng, 0/10 đạt đủ số liệu vì thiếu token lúc hủy. CLI đạt 7/7, giảm 7.569 token nhưng chậm hơn 29,12 giây so với mốc cũ |

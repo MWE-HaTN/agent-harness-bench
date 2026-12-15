@@ -42,7 +42,7 @@ for modes in (REVIEW_MODES,CLAUSE_MODES,STATIC_MODES):
     modes["in-place"]=modes["word-limit"]
 BARE_ARMS.update(("typed-input","in-place"))
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
-TRIAL_BUDGETS={"budget-control":0,"budget-2048":2048}
+TRIAL_BUDGETS={"budget-control":0,"budget-2048":2048,"budget-4096":4096}
 LIVE_POLICIES = {**POLICIES, **dict.fromkeys(TRIAL_BUDGETS,"legacy"), "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
                  "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
@@ -67,6 +67,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "word-limit-ab":["checked-edit","word-limit"],
                "in-place-ab":["word-limit","in-place"],
                "budget-ab":["budget-control","budget-2048"],
+               "budget-4k-ab":["budget-control","budget-4096"],
                "typed-input-ab":["checked-edit","typed-input"]}
 WEB_POLICIES = [pair for pair in EXPERIMENTS.values() if "in-place" not in pair and not set(pair)&TRIAL_BUDGETS.keys()]
 WEB_POLICIES += [["fallback","json-ui"], ["checked-edit","edit-ui"]]
@@ -707,6 +708,48 @@ def budget_evidence(path,expected,generations):
                 budget_verified=bool(generations and len(generations)==len(values)==matched))
 
 
+def budget_summary(group):
+    """Keep sender-side request counts distinct from complete generation usage."""
+    monitored=[r for r in group if r.get("arm") in TRIAL_BUDGETS]
+    if not monitored:
+        return None
+    observed=matched=complete=0
+    for row in monitored:
+        n=row.get("budget_observed")
+        ok=row.get("budget_matched")
+        expected=TRIAL_BUDGETS[row["arm"]]
+        if type(n) is not int or type(ok) is not int or not 0<=ok<=n:
+            continue
+        observed+=n
+        if row.get("budget_requested")!=expected:
+            continue
+        matched+=ok
+        if (row.get("budget_verified") is True and n>0 and n==ok==row.get("steps")
+                and n==len(row.get("generations") or [])):
+            complete+=1
+    return dict(trials=len(monitored),verified_sessions=complete,unverified_sessions=len(monitored)-complete,
+                observed_requests=observed,matching_requests=matched)
+
+
+def budget_exposure(group,limit):
+    """Bound possible budget contact. Output includes calls and text, so it cannot prove a cap hit."""
+    if type(limit) is not int or limit<=0:
+        raise ValueError("Expected a positive token count")
+    short=unknown=below=possible=0
+    for row in group:
+        steps=row.get("generations")
+        if (not isinstance(steps,list) or not steps or len(steps)!=row.get("steps") or
+            not all(isinstance(s,dict) and type(s.get("output")) is int and s["output"]>=0 for s in steps)):
+            unknown+=1
+            continue
+        n=sum(s["output"]>=limit for s in steps)
+        short+=not n
+        possible+=n
+        below+=len(steps)-n
+    return dict(limit=limit,all_outputs_below=short,missing_sessions=unknown,
+                shorter_steps=below,steps_at_or_above=possible)
+
+
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False, resume_scope=False):
     trial_arm=arm
     budget=TRIAL_BUDGETS.get(arm)
@@ -1204,6 +1247,7 @@ def summarize(rows):
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
                            generations=generation_summary(group),
                            output_breakdown=output_breakdown(group),
+                           request_budgets=budget_summary(group),
                            startup=startup_summary(group),
                            step_costs=cost_summary(group),
                            python_sequences=python_sequences(group),
@@ -1438,7 +1482,11 @@ def paired_summary(rows):
             missing.append(key)
         else:
             common.extend([old, new])
-    return dict(all_attempts=summarize(rows), pairs=len(indexed), gains=wins, losses=losses, efficiency=efficiency,
+    limit=TRIAL_BUDGETS.get(arms[1])
+    extra={}
+    if limit:
+        extra["budget_exposure"]={a:budget_exposure([p[a] for p in indexed.values()],limit) for a in arms}
+    return dict(**extra,all_attempts=summarize(rows), pairs=len(indexed), gains=wins, losses=losses, efficiency=efficiency,
                 both_passed=summarize(passed), both_passed_pairs=len(passed) // 2,
                 candidate_faster_when_both_pass=faster_when_both_pass,
                 candidate_faster=faster, missing_usage=missing, matched_usage=summarize(common))
@@ -1484,7 +1532,7 @@ def main():
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
-    if args.resume_scope and args.arm not in ("word-limit","in-place","in-place-ab","budget-ab",*TRIAL_BUDGETS):
+    if args.resume_scope and args.arm not in ("word-limit","in-place","in-place-ab","budget-ab","budget-4k-ab",*TRIAL_BUDGETS):
         parser.error("Recovery regression requires a profile derived from word-limit")
     if args.review_report:
         paths = [p.resolve(strict=True) for p in args.review_report]

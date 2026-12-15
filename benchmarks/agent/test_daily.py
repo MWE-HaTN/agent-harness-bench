@@ -10,6 +10,71 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_budget_history_uses_unique_completed_steps_from_published_cli_runs(self):
+        root=runner.ROOT/"results/published"
+        index=json.loads((root/"budget-20261215/history.json").read_text("utf8"))
+        rows=[]
+        for name in index["sources"]:
+            self.assertRegex(name,r"^[a-z0-9-]+-20261215/[a-z0-9-]+\.jsonl$")
+            for line in (root/name).read_text("utf8").splitlines():
+                row=json.loads(line)
+                steps=row.get("generations")
+                if (steps and row.get("fixture_sha256") and row.get("route") in {"edit","read","static","text"}
+                    and len(steps)==row["steps"] and sum(s["prompt"]+s["output"] for s in steps)==row["total_tokens"]):
+                    rows.append(row)
+        unique={(r["fixture_sha256"],tuple((s["prompt"],s["output"],s["model_ms"]) for s in r["generations"])) for r in rows}
+        self.assertEqual(len(rows),len(unique))
+        self.assertEqual(len(rows),164)
+        for route,stats in index["summary"].items():
+            g=[r for r in rows if route in ("all",r["route"])]
+            self.assertEqual(stats["trials"],len(g))
+            self.assertEqual(stats["fixtures"],len({r["fixture_sha256"] for r in g}))
+            self.assertEqual(stats["passed"],sum(r["passed"] for r in g))
+            self.assertEqual(stats["steps"],sum(r["steps"] for r in g))
+            self.assertEqual(stats["model_ms"],sum(s["model_ms"] for r in g for s in r["generations"]))
+            for group in stats["limits"]:
+                limit=group["limit"]
+                actual=runner.budget_exposure(g,limit)
+                for k,v in actual.items():
+                    self.assertEqual(group[k],v)
+                possible=[r for r in g if any(s["output"]>=limit for s in r["generations"])]
+                self.assertEqual(group["sessions"],len(possible))
+                self.assertEqual(group["passed"],sum(r["passed"] for r in possible))
+                self.assertEqual(group["model_ms"],sum(s["model_ms"] for r in g for s in r["generations"] if s["output"]>=limit))
+
+    def test_published_budget_comparisons_preserve_incomplete_and_blocked_attempts(self):
+        root=runner.ROOT/"results/published/budget-20261215"
+        def rows(stem):
+            return [json.loads(s) for s in (root/(stem+".jsonl")).read_text("utf8").splitlines()]
+        archive=rows("archive-control")
+        daily=rows("daily")
+        small=rows("layers")+daily+archive+rows("archive-budget")
+        large=rows("layers-4k")+rows("daily-4k")+rows("archive-4k")+archive+[
+            r for r in daily if r["arm"]=="budget-control"]
+        for group,arm,round_id in [(small,"budget-2048",2),(large,"budget-4096",1)]:
+            self.assertEqual(len(group),18)
+            summary=runner.paired_summary(group)
+            self.assertEqual(summary["pairs"],9)
+            self.assertEqual(set(summary["all_attempts"]),{"budget-control",arm})
+            self.assertEqual(summary["budget_exposure"][arm]["limit"],runner.TRIAL_BUDGETS[arm])
+            self.assertEqual({r["case"] for r in group},set(cases.EDIT_LAYERS+cases.NAMES+runner.ARCHIVE))
+            for r in group:
+                self.assertEqual(r["round"],round_id if r["case"] in cases.EDIT_LAYERS else 1)
+                self.assertEqual(r["budget_requested"],runner.TRIAL_BUDGETS[r["arm"]])
+                self.assertTrue(r["resume_scope"] and not r["resumed"])
+                self.assertEqual(r["budget_matched"],r["budget_observed"])
+                if r["status"]=="timeout":
+                    self.assertFalse(r["budget_verified"] or r["passed"])
+                    self.assertIsNone(r["total_tokens"])
+                else:
+                    self.assertTrue(r["budget_verified"])
+                    self.assertEqual(r["budget_matched"],len(r["generations"]))
+        failed=[r for r in small if r["arm"]=="budget-2048" and not r["passed"]]
+        self.assertEqual({r["case"] for r in failed if r["blocked"]},{"re3_ps1_config","queue_boundary"})
+        timeout,=[r for r in failed if r["status"]=="timeout"]
+        self.assertEqual((timeout["case"],timeout["partial_total"]),("re2_js_config",185651))
+        self.assertEqual(runner.budget_summary(small)["unverified_sessions"],1)
+
     def test_reasoning_budget_is_provider_local_and_needs_a_counter_for_every_generation(self):
         from state_eval import request_thinking_budget
         base=(Path(__file__).parent/"overlay-base.yml").read_text("utf8")
@@ -28,6 +93,14 @@ class DailyBenchTests(unittest.TestCase):
                 path.write_text("".join(json.dumps(v)+"\n" for v in values),encoding="utf8")
                 self.assertEqual(runner.budget_evidence(path,expected,[{},{}])["budget_verified"],verified)
             self.assertFalse(runner.budget_evidence(path,2048,None)["budget_verified"])
+        row=dict(arm="budget-4096",budget_requested=4096,budget_observed=2,budget_matched=2,
+                 budget_verified=True,steps=2,generations=[{},{}])
+        self.assertIsNone(runner.budget_summary([{"arm":"word-limit"}]))
+        self.assertEqual(runner.budget_summary([row,dict(row,generations=[]),dict(row,budget_requested=2048)]),
+                         dict(trials=3,verified_sessions=1,unverified_sessions=2,observed_requests=6,matching_requests=4))
+        self.assertEqual(runner.budget_exposure([dict(row,generations=[dict(output=30),dict(output=4096)]),
+                                                dict(row,generations=[dict(output=0),dict(output=4095)]),row],4096),
+                         dict(limit=4096,all_outputs_below=1,missing_sessions=1,shorter_steps=3,steps_at_or_above=1))
 
     def test_in_place_experiment_keeps_all_pairs_and_does_not_hide_non_activation(self):
         root=runner.ROOT/"results/published/in-place-20261215"
