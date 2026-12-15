@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Qwen 4 trên dsh Web và CLI](results/published/json-review-20261215/REPORT.md)** · Guard 17 đạt 11/11 trên Web, nhanh hơn 35,5% ở 10 bài chung. Trên bốn bài mới, điểm giảm từ 3/4 xuống 1/4. Máy chủ [giữ chính sách Guard 14](harness/README.md).
+**[Qwen 4 trên dsh Web và CLI](results/published/clause-20261215/REPORT.md)** · Guard 18 trả đúng 4/4 bài CLI mới, đạt đầy đủ 3/4. Trên 12 bài Web chung, bản thử đạt 9/12, đối chứng đạt 10/12. Máy chủ [giữ chính sách Guard 14](harness/README.md).
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Danh sách nguồn và tự kiểm](results/published/clause-20261215/REPORT.md) | 53 | 26 phiên CLI và 27 phiên Web. Tách thời gian chờ quyền và phân tích 51 lượt tự kiểm qua hai đợt |
 | [Tự kiểm, định dạng JSON và bài mới](results/published/json-review-20261215/REPORT.md) | 150 | 109 phiên CLI và 41 phiên Web. Tách câu gốc, định dạng, lỗi công cụ và điểm đạt đầy đủ |
 | [Khi nào nên tự kiểm JSON](results/published/review-20261215/REPORT.md) | 47 | 15 cặp CLI, 5 bài hằng ngày, 2 đề tĩnh và 10 lượt Web. Một đề tĩnh hết giờ |
 | [Tính trên văn bản đã đọc](results/published/snapshot-20261215/REPORT.md) | 114 | 82 phiên CLI và 32 phiên Web. Đo riêng bước sinh mã, chạy Python, tự kiểm và lỗi quyền |

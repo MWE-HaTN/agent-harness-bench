@@ -10,6 +10,21 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_source_reviews_separate_added_text_from_unchanged_invalid_output(self):
+        web = dict(verified_rules=True,exclusive_sources=True,review=True,stop="completed",
+                   draft_ok=True,answer_ok=False,source_review="trajectory",text_input={"calls":0},
+                   review_change=dict(before="list",after="wrapped",exact=False,post_calls=2))
+        cli = dict(status=0,exclusive_sources=True,reviews=1,stop="completed",draft_ok=False,
+                   answer_ok=False,source_review="format",text_input={"calls":1},review_tokens=123,
+                   review_change=dict(before="non_json",after="wrapped",exact=True,post_calls=0))
+        stats = runner.source_review_summary([web,cli,dict(web,draft_ok=None),dict(cli,status=1),
+                                              dict(web,review=False),dict(cli,exclusive_sources=False)])
+        self.assertEqual((stats["reviewed"],stats["missing"]),(4,2))
+        formatted, direct = stats["groups"]
+        self.assertEqual((direct["lost"],direct["added_text"],direct["tokens"]),(1,1,None))
+        self.assertEqual((formatted["identical"],formatted["added_text"],formatted["tokens"]),(1,0,123))
+        self.assertEqual(direct["extra_calls"],2)
+
     def test_formatting_is_measured_separately_from_model_accuracy(self):
         def row(raw,delivered,changed):
             return dict(raw_answer_ok=raw,answer_ok=delivered,stream_seen=True,
@@ -504,6 +519,45 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        clause_dir = root/"clause-20261215"
+        for name,expected in (("practice",cases.PRACTICE),("followup",cases.FOLLOWUP),
+                              ("field-check",cases.FIELD_CHECK)):
+            paired = records("clause",name,2*len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in paired},
+                             {(c,a) for c in expected for a in ("selective","clause")})
+            self.assertEqual(runner.paired_summary(paired)["pairs"],len(expected))
+        static = records("clause","archive",len(runner.ARCHIVE))
+        self.assertEqual({(r["case"],r["arm"]) for r in static},{(c,"clause") for c in runner.ARCHIVE})
+        diagnostic = [
+            json.loads(s) for s in (clause_dir/"scope-diagnostic.jsonl").read_text(encoding="utf8").splitlines()]
+        self.assertEqual(len(diagnostic),2)
+        self.assertEqual({r["arm"] for r in diagnostic},{"selective","clause"})
+        for row in diagnostic:
+            self.assertEqual(set(row),{"case","arm","all_teams","active_teams","inactive_zero","active_subtotal_matches"})
+            self.assertTrue(row["all_teams"] and row["inactive_zero"] and row["active_subtotal_matches"])
+            self.assertFalse(row["active_teams"])
+        for name,arm in (("web","clause"),("web-control","selective")):
+            file = "coverage.json" if name=="web" else "control-coverage.json"
+            cov = json.loads((clause_dir/file).read_text(encoding="utf8"))
+            self.assertEqual(set(cov["eligible"]+cov["skipped"]), set(cases.REQUESTS+cases.FOLLOWUP))
+            self.assertFalse(set(cov["eligible"]) & set(cov["skipped"]))
+            rows = records("clause",name,len(cov["eligible"]))
+            self.assertEqual([r["case"] for r in rows],cov["eligible"])
+            self.assertTrue(all(r["revision"]==18 and r["arm"]==arm and r["exclusive_sources"]
+                                and r["listed"] for r in rows))
+            approvals = [json.loads(line) for line in (clause_dir/(name+"-approvals.jsonl"))
+                         .read_text(encoding="utf8").splitlines()]
+            self.assertEqual([(r["case"],r["arm"]) for r in approvals],[(r["case"],arm) for r in rows])
+            for counts in approvals:
+                self.assertEqual(set(counts),{"case","arm","requested","rejected","wait_ms"})
+                self.assertEqual(counts["requested"],counts["rejected"])
+                self.assertGreaterEqual(counts["wait_ms"],0)
+            if arm=="clause":
+                self.assertFalse(cov["skipped"])
+                web_trial = rows
+            else:
+                shared = [r for r in web_trial if r["case"] in cov["eligible"]]
+                self.assertEqual(runner.web_pairs(shared+rows)["pairs"],len(rows))
         coverage = json.loads((root/"json-review-20261215/coverage.json").read_text(encoding="utf8"))
         self.assertEqual(set(coverage["eligible"]+coverage["skipped"]),set(cases.REQUESTS))
         self.assertFalse(set(coverage["eligible"]) & set(coverage["skipped"]))

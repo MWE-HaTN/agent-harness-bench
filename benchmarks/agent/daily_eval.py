@@ -681,6 +681,42 @@ def approval_summary(group):
                 passed_with_request=sum(r["passed"] for r in requests) if measured else None)
 
 
+def source_review_summary(group):
+    """Measure before/after answers on completed scoped turns, independent of scope penalties."""
+    buckets = {}
+    missing = reviewed = 0
+    for r in group:
+        if not r.get("exclusive_sources") or not r.get("reviews",r.get("review")):
+            continue
+        reviewed += 1
+        change = r.get("review_change") or {}
+        calls = (r.get("text_input") or {}).get("calls")
+        reason = r.get("source_review")
+        complete = (r.get("verified_rules") is True if "verified_rules" in r
+                    else r.get("status")==0 and not r.get("malformed"))
+        if (not complete or r.get("stop")!="completed" or not reason
+                or type(r.get("draft_ok")) is not bool or type(r.get("answer_ok")) is not bool
+                or type(calls) is not int or calls<0 or not change.get("before")
+                or type(change.get("post_calls")) is not int or type(change.get("exact")) is not bool):
+            missing += 1
+            continue
+        key = (reason,change["before"] in ("list","dict"),calls)
+        buckets.setdefault(key,[]).append(r)
+    groups = []
+    for (reason,structured,calls),rows in sorted(buckets.items()):
+        changes = [r["review_change"] for r in rows]
+        tokens = [r.get("review_tokens") for r in rows]
+        groups.append(dict(reason=reason,object_or_array=structured,prior_calculations=calls,
+            attempts=len(rows),identical=sum(c["exact"] for c in changes),
+            added_text=sum(not c["exact"] and c.get("after")=="wrapped" for c in changes),
+            recovered=sum(not r["draft_ok"] and r["answer_ok"] for r in rows),
+            lost=sum(r["draft_ok"] and not r["answer_ok"] for r in rows),
+            preserved=sum(r["draft_ok"] and r["answer_ok"] for r in rows),
+            extra_calls=sum(c["post_calls"] for c in changes),
+            tokens=sum(tokens) if all(type(t) is int and t>=0 for t in tokens) else None))
+    return dict(reviewed=reviewed,missing=missing,groups=groups)
+
+
 def review_summary(group):
     reviewed = [r for r in group if r.get("reviews")]
     paired = [r for r in reviewed if type(r.get("draft_ok")) is bool and type(r.get("answer_ok")) is bool
@@ -790,6 +826,7 @@ def summarize(rows):
                            outcomes=outcome_summary(group),
                            approvals=approval_summary(group),
                            review_outcomes=review_summary(group),
+                           source_reviews=source_review_summary(group),
                            main_cache=cache_summary(group),
                            review_generations=review_generation_costs(group),
                            source_requests=source_request_counts(group),
@@ -951,6 +988,7 @@ def web_pairs(rows):
                     python_sequences=python_sequences(subset),
                     calculations=calculation_summary(subset),
                     envelopes=envelope_summary(subset),
+                    source_reviews=source_review_summary(subset),
                     reads=read_summary(subset),step_costs=cost_summary(subset),startup=startup_summary(subset))
     return dict(pairs=len(before),both_passed_pairs=len(common),
                 all_attempts={arm:totals(g.values()) for arm,g in groups.items()},
@@ -1036,11 +1074,23 @@ def main():
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
+    parser.add_argument("--review-report", type=Path, nargs="+",
+                        help="Analyze scoped self-checks across saved CLI and Web trials")
     parser.add_argument("--partial", type=Path, help="Optional separately captured counters for --report")
     parser.add_argument("--paired-report", type=Path, nargs="+", help="Compare matching A/B attempts across JSONL files offline")
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
+    if args.review_report:
+        paths = [p.resolve(strict=True) for p in args.review_report]
+        if len(set(paths))!=len(paths) or any((args.partial,args.report,args.paired_report,args.comparison,args.progress)):
+            parser.error("Supply each trial file once and use --review-report alone")
+        rows = [json.loads(line) for p in paths
+                for line in p.read_text(encoding="utf8").splitlines() if line.strip()]
+        if not rows or any(not {"arm","case","passed","stop"} <= r.keys() for r in rows):
+            parser.error("Expected CLI/Web trial rows, not replay or diagnostic records")
+        print(json.dumps(source_review_summary(rows), indent=2))
+        return
     if args.partial and (not args.report or args.paired_report or args.progress or args.comparison):
         parser.error("--partial requires --report alone")
     if args.comparison:

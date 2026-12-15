@@ -1,0 +1,15 @@
+{"arm": "clause", "case": "request_retention", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_signals", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_replication", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_latency_review", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_token_review", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_coverage_report", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_lab_attendance", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_build_history", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_release_review", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_collector_health", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "request_quiz_feedback", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "feed_gaps", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "module_rebuild", "requested": 1, "rejected": 1, "wait_ms": 140127}
+{"arm": "clause", "case": "lab_retake", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "clause", "case": "cohort_delta", "requested": 0, "rejected": 0, "wait_ms": 0}

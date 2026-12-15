@@ -217,6 +217,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
 
+**[Guard 18 và phân tích 203 phiên](../results/published/clause-20261215/REPORT.md).** Có 51 lần tự kiểm trên nhiệm vụ giới hạn nguồn với đủ dữ liệu trước và sau. Trong 36 lần đã có đối tượng hoặc mảng JSON, tự kiểm không cứu câu nào, làm hỏng 5 câu và dùng 314.686 token. Ở 15 bản nháp khác, tự kiểm cứu 4 câu. Mỗi lần mất câu đúng đều có thêm văn bản ngoài bản nháp. Kết quả ủng hộ việc đo và xử lý riêng lỗi định dạng, chưa đủ để khẳng định có thể tắt mọi bước kiểm tra. Trên bốn bài mới, Guard 18 nhanh hơn 18,1% và giữ 3/4 lượt đạt. Trên 12 bài Web chung, số lượt đạt giảm từ 10 xuống 9. Riêng một yêu cầu quyền chờ 140,127 giây trước khi bị từ chối.
+
 **Dữ liệu mới từ [150 phiên Qwen 4](../results/published/json-review-20261215/REPORT.md).** Trên 10 bài Web chung, bản 17 đạt 10/10 so với đối chứng 7/10, giảm 35,5% thời gian và 27,1% token. Trên 15 cặp CLI, điểm tăng 13/15 → 14/15 sau khi bỏ dấu Markdown ở hai câu, trong khi bản thân model chỉ trả đúng 12 câu gốc. Tổng thời gian tăng 2,02 giây. Trong 61.553 token giảm được, chỉ 89 token còn lại sau khi trừ phần đọc cache.
 
 **Kiểm tra khả năng áp dụng.** Bốn bài mới sau khi chốt mã cho kết quả 1/4 so với đối chứng 3/4. Hai lần trả thẳng JSON đúng cú pháp vẫn sai nội dung. Bộ lọc cũng bỏ sót danh sách tệp vì hiểu ký hiệu thời gian là mẫu chọn tệp. Giữ chính sách Guard 14. Ưu tiên kiểm tra khả năng nhận diện nguồn ở câu lệnh độc lập và đo độ đúng khi model không tính trên dữ liệu. Khi đánh giá tiếp, cần ghi cả điểm gốc, điểm sau định dạng và các lệnh bị từ chối.
