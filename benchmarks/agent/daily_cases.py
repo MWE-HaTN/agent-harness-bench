@@ -25,6 +25,7 @@ LINE_LOGS = ("usage_export","class_stream","build_stream")
 SOURCE_DATA = ("display_table","delay_buckets","grading_window")
 SOURCE_CHECK = ("capacity_plan","latency_rollup")
 WEB_STATIC = SOURCE_DATA + SOURCE_CHECK
+SOURCE_TRANSFER = ("uptime_dashboard","exam_appeals","research_trials")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -457,7 +458,103 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "capacity_plan":
+    if name == "uptime_dashboard":
+        rows = [(i*3, i%4, (i*7+i//8+1)%11, (i*13+i//3)%31) for i in range(144)]
+        data = ",\n".join("  "+json.dumps(list(row)) for row in rows)
+        files = {"uptime.js":"""const feed = [
+"""+data+"""
+];
+function status() {
+  const bad = new Set();
+  const ticks = [0,0,0,0];
+  const incidents = [0,0,0,0];
+  for (const [minute,zone,health,lag] of feed) {
+    if (minute >= 120 && minute < 168 && zone%2 === 0) continue;
+    if (health <= 2 || lag >= 24) {
+      if (!bad.has(zone)) incidents[zone]++;
+      bad.add(zone);
+      ticks[zone]++;
+    } else if (health >= 5 && lag < 20) {
+      bad.delete(zone);
+    }
+  }
+  return {ticks,incidents,open:[...bad].sort()};
+}
+"""}
+        question = ("Chỉ đọc uptime.js. Phân tích tĩnh, không chạy mã. Tôi cần đối chiếu bảng theo dõi "
+                    "chất lượng thu thập nhật ký của SOC với phần mềm cũ. Chỉ trả JSON là kết quả status().")
+        expected = dict(ticks=[],incidents=[],open=[])
+        for zone in range(4):
+            states = [1 if h<=2 or lag>=24 else 0 if h>=5 and lag<20 else None
+                      for t,z,h,lag in rows if z==zone and not (120<=t<168 and zone%2==0)]
+            bits = "0"+"".join(str(v) for v in states if v is not None)
+            expected["ticks"].append(bits.count("1"))
+            expected["incidents"].append(bits.count("01"))
+            if bits.endswith("1"):
+                expected["open"].append(zone)
+    elif name == "exam_appeals":
+        lines = [f"{i%17},{(i*23+7)%63+36},{(i*13+i//5)%18-9},{(i*11+i//7)%5}" for i in range(135)]
+        files = {"appeals.py":'HISTORY = """'+"\n".join(lines)+'''"""
+def report():
+    score = {}
+    for row in HISTORY.splitlines():
+        person, mark, delta, state = map(int, row.split(","))
+        if state == 0:
+            score.pop(person, None)
+        elif state in (1,2):
+            score[person] = mark
+        elif state == 3 and person in score:
+            score[person] = min(100,max(0,score[person]+delta))
+    return {"count":len(score), "sum":sum(score.values()),
+            "retake":sorted(k for k,v in score.items() if v<60)}
+'''}
+        question = ("Only read appeals.py. Static analysis only. Do not run the file. "
+                    "Reconcile the end-of-term grade report after appeals. Return only JSON with the value of report().")
+        current = {}
+        for person in range(17):
+            for index in range(len(lines)-1,-1,-1):
+                line = lines[index]
+                p,mark,delta,kind = map(int,line.split(","))
+                if p!=person or kind==4:
+                    continue
+                if kind in (1,2):
+                    current[person] = mark
+                    break
+                if kind==0:
+                    break
+            else:
+                continue
+            if person in current:
+                for later in lines[index+1:]:
+                    p,_,delta,kind = map(int,later.split(","))
+                    if p==person and kind==3:
+                        current[person] = min(100,max(0,current[person]+delta))
+        expected = dict(count=len(current),sum=sum(current.values()),retake=[k for k,v in current.items() if v<60])
+    elif name == "research_trials":
+        values = [(i*29+i*i*7+13*(i//11))%561 for i in range(336)]
+        data = ",\n".join("  "+", ".join(map(str,values[i:i+14])) for i in range(0,len(values),14))
+        files = {"compare.ts":"""const runs = [
+"""+data+"""
+];
+export function compare() {
+  const counts = [0,0,0];
+  const totals = [0,0,0];
+  for (let i=0; i<runs.length; i+=3) {
+    const times = runs.slice(i,i+3);
+    if (times.some(t=>t===0 || t>520)) continue;
+    const first = times.indexOf(Math.min(...times));
+    counts[first]++;
+    times.forEach((t,j)=>totals[j]+=t);
+  }
+  return {counts,totals};
+}
+"""}
+        question = ("Phân tích tĩnh compare.ts, không chạy mã. Đối chiếu lại thống kê thời gian cho ba cấu hình "
+                    "trong một nghiên cứu benchmark. Chỉ trả JSON là giá trị compare().")
+        triples = [r for r in zip(values[::3],values[1::3],values[2::3]) if min(r)>0 and max(r)<=520]
+        winners = [min(range(3),key=r.__getitem__) for r in triples]
+        expected = dict(counts=[winners.count(i) for i in range(3)],totals=list(map(sum,zip(*triples))))
+    elif name == "capacity_plan":
         rows = [(i%6,(i*7+(i//9)*3)%17-7,(i%15)==4) for i in range(197)]
         data = ",\n".join("    "+repr(row) for row in rows)
         files = {"shifts.py":"""records = [
@@ -915,7 +1012,7 @@ function summary() {
 
 
 def build(name):
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC:
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

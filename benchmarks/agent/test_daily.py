@@ -67,6 +67,52 @@ class DailyBenchTests(unittest.TestCase):
             {"chars":len(calls[1]["input"]["code"]),"integer_run":4},
             {"chars":9,"integer_run":0},None])
 
+    def test_independent_transfer_summaries(self):
+        for name in cases.SOURCE_TRANSFER:
+            question,files,grade,writes,skills = cases.build(name)
+            (filename,src), = files.items()
+            self.assertTrue(filename in question and not writes and not skills)
+            data = src.split(" = ",1)[1]
+            if name=="uptime_dashboard":
+                ticks,incidents = [0]*4,[0]*4
+                down = set()
+                for t,z,h,lag in json.loads(data.split(";",1)[0]):
+                    if z in (0,2) and 120<=t<168:
+                        continue
+                    if h<=2 or lag>=24:
+                        incidents[z]+=int(z not in down)
+                        down.add(z)
+                        ticks[z]+=1
+                    elif h>=5 and lag<20:
+                        down.discard(z)
+                expected = dict(ticks=ticks,incidents=incidents,open=sorted(down))
+            elif name=="exam_appeals":
+                scores = {}
+                for row in data.split('"""')[1].splitlines():
+                    person,mark,delta,kind = map(int,row.split(","))
+                    if kind==0:
+                        scores.pop(person,None)
+                    elif kind==3 and person in scores:
+                        scores[person] = sorted((0,100,scores[person]+delta))[1]
+                    elif kind in (1,2):
+                        scores[person] = mark
+                expected = dict(count=len(scores),sum=sum(scores.values()),
+                                retake=sorted(k for k,v in scores.items() if v<60))
+            else:
+                raw = json.loads(data.split(";",1)[0])
+                counts,totals = [0]*3,[0]*3
+                for i in range(0,len(raw),3):
+                    times = raw[i:i+3]
+                    if any(t==0 or t>520 for t in times):
+                        continue
+                    counts[times.index(min(times))]+=1
+                    for j,v in enumerate(times):
+                        totals[j]+=v
+                expected = dict(counts=counts,totals=totals)
+            self.assertTrue(grade(json.dumps(expected),None))
+            self.assertFalse(grade(json.dumps(expected|{"extra":1}),None))
+            self.assertFalse(grade("{}",None))
+
     def test_static_checks_independent_of_implementation(self):
         import ast,math
         for name in cases.SOURCE_CHECK:
