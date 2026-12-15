@@ -96,6 +96,16 @@ class TraceTests(unittest.TestCase):
         """
         subprocess.run(["node","--input-type=module","-e",script],check=True,timeout=10)
 
+    def test_static_web_excludes_nonexclusive_prompts(self):
+        ready = dict(revision=23,explicitSources=True,fileFocus=True,dailyFocus="legacy",
+                     listedReads="direct",readFirst=True,sourceClause="records",
+                     staticText="json",textInput="paths")
+        names = web_eval.daily_cases.WEB_STATIC
+        self.assertEqual(web_eval.eligible_requests("fresh",ready,names),list(names[2:]))
+        self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,staticText=True),names),[])
+        with self.assertRaises(ValueError):
+            web_eval.eligible_requests("fresh",dict(ready,revision=22),names)
+
     def test_record_policy_only_submits_complete_lists(self):
         ready = dict(revision=21,explicitSources=True,fileFocus=True,dailyFocus="legacy",
                      listedReads="direct",readFirst=True,sourceClause="records")

@@ -59,6 +59,47 @@ class DailyBenchTests(unittest.TestCase):
             {"chars":len(calls[1]["input"]["code"]),"integer_run":4},
             {"chars":9,"integer_run":0},None])
 
+    def test_static_checks_independent_of_implementation(self):
+        import ast,math
+        for name in cases.SOURCE_CHECK:
+            question,files,grade,writes,skills = cases.build(name)
+            (filename,src), = files.items()
+            self.assertIn(filename,question)
+            self.assertFalse(writes or skills)
+            if name == "capacity_plan":
+                tree = ast.parse(src)
+                rows,stock,top = [ast.literal_eval(node.value) for node in
+                                  (tree.body[0],tree.body[1].body[0],tree.body[1].body[1])]
+                under = over = 0
+                for i,d,reset in rows:
+                    if reset:
+                        stock[i]=0
+                    stock[i]+=d
+                    if stock[i]<0:
+                        under-=stock[i]
+                        stock[i]=0
+                    if stock[i]>top[i]:
+                        over+=stock[i]-top[i]
+                        stock[i]=top[i]
+                expected = dict(stock=stock,under=under,over=over)
+            else:
+                times = json.loads(src.split(" = ",1)[1].split(";",1)[0])
+                longest = current = windows = peak = 0
+                for i in range(0,len(times),9):
+                    row = times[i:i+17]
+                    if len(row)<17:
+                        break
+                    a = sorted(t for t in row if 0<t<315)
+                    p = a[math.ceil(len(a)*0.8)-1] if len(a)>=13 else 0
+                    current = current+1 if p>=218 else 0
+                    longest = max(longest,current)
+                    windows += int(p>=218)
+                    peak = max(peak,p)
+                expected = dict(longest=longest,windows=windows,peak=peak)
+            self.assertTrue(grade(json.dumps(expected),None))
+            self.assertFalse(grade("{}",None))
+            self.assertFalse(grade(json.dumps(expected|{"unused":0}),None))
+
     def test_independent_source_aggregates_from_text_only(self):
         import re
         for name in cases.SOURCE_DATA:

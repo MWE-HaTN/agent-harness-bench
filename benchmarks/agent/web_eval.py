@@ -280,9 +280,12 @@ def main():
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
+    parser.add_argument("--static-files",action="store_true",help="Only static files with a verified exclusive read list")
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.static_files and (args.arm!="static-json" or args.event_logs or args.followup or args.field_check):
+        parser.error("Static files require a separate static-json trial")
     if args.event_logs and (args.followup or args.field_check):
         parser.error("Run event exports separately")
     if (args.followup or args.field_check or args.event_logs) and args.arm not in daily_eval.SOURCE_ARMS:
@@ -323,6 +326,8 @@ def main():
             requested += daily_cases.FIELD_CHECK
         if args.event_logs:
             requested = tuple(dict.fromkeys(daily_cases.EVENT_LOGS + daily_cases.LINE_LOGS))
+        if args.static_files:
+            requested = daily_cases.WEB_STATIC
         names = eligible_requests(seed, ready, requested)
         coverage = dict(eligible=names,skipped=[name for name in requested if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")

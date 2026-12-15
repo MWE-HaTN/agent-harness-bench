@@ -23,6 +23,8 @@ TRANSFER_CHECK = ("sensor_inventory","package_cost","lesson_policy","study_selec
 EVENT_LOGS = ("usage_export","attendance_export","telemetry_export")
 LINE_LOGS = ("usage_export","class_stream","build_stream")
 SOURCE_DATA = ("display_table","delay_buckets","grading_window")
+SOURCE_CHECK = ("capacity_plan","latency_rollup")
+WEB_STATIC = SOURCE_DATA + SOURCE_CHECK
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -41,7 +43,7 @@ def request_case(name):
 
 def with_prefix(case, prefix):
     """Reproduce Web fixture naming without changing data, answers or grade."""
-    if case not in WEB_TASKS + REQUESTS + FOLLOWUP + FIELD_CHECK + EVENT_LOGS + LINE_LOGS or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
+    if case not in WEB_TASKS + REQUESTS + FOLLOWUP + FIELD_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
         raise ValueError("Expected a Web fixture and a safe synthetic filename prefix")
     prompt, files, grade, writes, skills = build(case)
     if writes or not all(k in prompt for k in files):
@@ -455,7 +457,65 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "display_table":
+    if name == "capacity_plan":
+        rows = [(i%6,(i*7+(i//9)*3)%17-7,(i%15)==4) for i in range(197)]
+        data = ",\n".join("    "+repr(row) for row in rows)
+        files = {"shifts.py":"""records = [
+"""+data+"""
+]
+def capacity():
+    stock = [5,8,6,9,4,7]
+    top = [12,14,15,10,13,16]
+    under = over = 0
+    for team,delta,reset in records:
+        if reset:
+            stock[team] = 0
+        n = stock[team]+delta
+        if n < 0:
+            under -= n
+        if n > top[team]:
+            over += n-top[team]
+        stock[team] = max(0,min(top[team],n))
+    return dict(under=under,over=over,stock=stock)
+"""}
+        question = ("Chỉ đọc shifts.py. Phân tích tĩnh, không chạy mã của tệp. "
+                    "Đối chiếu báo cáo năng lực theo ca với cách tính cũ. Chỉ trả JSON có giá trị mà capacity() trả về.")
+        expected = dict(under=0,over=0,stock=[])
+        for team,(n,cap) in enumerate(zip([5,8,6,9,4,7],[12,14,15,10,13,16])):
+            for t,d,reset in rows:
+                if t!=team:
+                    continue
+                n = d if reset else n+d
+                expected["under"] += max(0,-n)
+                expected["over"] += max(0,n-cap)
+                n = sorted([0,n,cap])[1]
+            expected["stock"].append(n)
+    elif name == "latency_rollup":
+        times = [(i*i+41*i+(i//8)*23+5)%333 for i in range(323)]
+        data = ",\n".join("  "+", ".join(map(str,times[i:i+17])) for i in range(0,len(times),17))
+        files = {"rollup.ts":"""const latency: number[] = [
+"""+data+"""
+];
+export function report() {
+  let windows=0, longest=0, current=0, peak=0;
+  for (let i=0; i+17<=latency.length; i+=9) {
+    const a=latency.slice(i,i+17).filter(n=>n>0 && n<315).sort((a,b)=>a-b);
+    if (a.length < 13) { current=0; continue; }
+    const p=a[Math.ceil(a.length*0.80)-1];
+    if (p>=218) { current++; windows++; } else current=0;
+    peak=Math.max(peak,p);
+    longest=Math.max(longest,current);
+  }
+  return {windows,longest,peak};
+}
+"""}
+        question = ("Only read rollup.ts. Static analysis only. Do not execute the source. "
+                    "Compare a service dashboard to its legacy implementation. Return only JSON with the value of report().")
+        windows = [sorted(n for n in times[i:i+17] if 0<n<315) for i in range(0,len(times)-16,9)]
+        levels = [w[-1-len(w)//5] if len(w)>=13 else 0 for w in windows]
+        flags = "".join("1" if x>=218 else "0" for x in levels)
+        expected = dict(windows=flags.count("1"),longest=max(map(len,flags.split("0"))),peak=max(levels))
+    elif name == "display_table":
         raw = [(i*i*13+23*i+17+(i//7)*11)%251 for i in range(384)]
         table = ",\n".join("  "+", ".join(map(str,raw[i:i+16])) for i in range(0,len(raw),16))
         files = {"display.cpp":"""static const unsigned char frame[] = {
@@ -855,7 +915,7 @@ function summary() {
 
 
 def build(name):
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + SOURCE_DATA:
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)
