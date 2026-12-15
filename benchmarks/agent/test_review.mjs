@@ -311,8 +311,37 @@ test('Review selection is scoped to one clean calculation with a complete JSON d
     {turn:2,files:['a.csv','b.csv','c.csv'],textInput:{ready:true,count:3,calls},...opts},3+calls,'json')
   const afterRead=[start,user,...reads]
   const calc=event('tool/call',{name:'mcp__agent_tools__run_python',callId:'two'})
-  const finish=event('tool/result',{message:{toolCallId:'two',isError:false}})
+  const finish=event('tool/result',{message:{toolCallId:'two',isError:false,content:[{type:'text',text:'output'}]}})
   const series=[...afterRead,call,result,calc,finish]
+  const failure=(reason,id='py')=>event('tool/result',{message:{toolCallId:id,isError:true,
+    content:[{type:'text',text:'Error: [stderr]\nTraceback (most recent call last):\n  File "example"\n'+reason}]}})
+  const bad=failure('TypeError: invalid operation')
+  const retry=(items,extra={},calls=2)=>sourceReviewReason({session:{snapshotEvents:()=>items}},
+    {turn:2,error:true,files:['a.csv','b.csv','c.csv'],textInput:{ready:true,count:3,calls},...extra},3+calls,'retry')
+  const retried=[...afterRead,call,bad,calc,finish,answer('{"value":3}')]
+  assert.equal(retry(retried),'retried')
+  assert.equal(retry(retried,{denied:true}),'error')
+  assert.equal(jsonCheck(retried,2,{error:true}),'error')
+  for(const items of [
+    [...afterRead,call,bad,calc,finish,answer('text')],
+    [...afterRead,call,bad,calc,finish,answer('42')],
+    [...afterRead,call,failure('PermissionError: denied'),calc,finish,answer('{}')],
+    [...afterRead,call,failure('KeyError: missing'),calc,failure('ValueError: missing','two'),answer('{}')],
+    [...afterRead,call,bad,event('approval/asked',{}),calc,finish,answer('{}')],
+    [...afterRead,call,calc,bad,finish,answer('{}')],
+    [...afterRead,call,bad,calc,answer('{}')],
+    [...afterRead,call,bad,calc,event('tool/result',{message:{toolCallId:'two',isError:false}}),answer('{}')],
+    [...series,answer('{}')],
+    [...afterRead,call,result,calc,failure('TypeError: invalid','two'),answer('{}')],
+    [...afterRead,call,bad,calc,finish,user,answer('{}')],
+    [...afterRead.slice(0,-1),failure('TypeError: invalid','z'),call,result,calc,finish,answer('{}')],
+  ]) assert.notEqual(retry(items),'retried')
+  const truncated=answer('incomplete')
+  truncated.data.stream=[{type:'chunk',chunk:{type:'finish',reason:{kind:'max-tokens'}}}]
+  assert.equal(retry([...afterRead,truncated],{error:false},0),'limit')
+  assert.equal(retry([...afterRead,truncated],{error:false,denied:true},0),'error')
+  assert.equal(retry([truncated,...afterRead,answer('{}')],{error:false},0),'clean')
+  assert.equal(jsonCheck([...afterRead,truncated],0),'format')
   assert.equal(jsonCheck([...afterRead,answer('[]')],0),'clean')
   assert.equal(jsonCheck([...series,answer('{}')],2),'clean')
   assert.equal(jsonCheck(clean,1),'clean')

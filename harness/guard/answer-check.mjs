@@ -71,22 +71,41 @@ export function recoveredOutput(events, turn) {
   return literal?.[1] === answer
 }
 
-// This is a structural check on the current model draft, never a judgement
-// about the truth of its contents. Do not extract JSON from prose or tools.
+// Only an ordinary Python exception followed by a successful retry qualifies.
+// Never classify an incomplete trace, refusal or failed read as recovered.
+function calculationError(msg) {
+  if (msg?.isError !== true || msg.content?.length !== 1 || msg.content[0].type !== 'text') return false
+  const value = msg.content[0].text
+  return typeof value === 'string' && value.length < 8192 &&
+    /^Error: \[stderr\]\r?\nTraceback \(most recent call last\):\r?\n/u.test(value) &&
+    !/PermissionError|denied|rào chắn|timeout|blocked|không được phép/iu.test(value) &&
+    /\n(?:TypeError|ValueError|KeyError|IndexError|AttributeError|NameError|ZeroDivisionError):[^\r\n]+\s*$/u.test(value)
+}
+
+// Verify the tool history and draft structure only. Never treat the tool's
+// output as an answer, or claim that valid JSON establishes correctness.
 export function sourceReviewReason(agent, state, n, mode=true) {
-  if (state.error || state.denied) return 'error'
+  const retry = mode === 'retry' && state.error
+  if (state.denied || (state.error && !retry)) return 'error'
   if (!state.textInput?.ready || state.textInput.count !== state.files.length) return 'incomplete'
   const calls = state.textInput.calls
-  if (!Number.isSafeInteger(calls) || calls < 0 || (mode !== 'json' && calls !== 1) ||
+  if (!Number.isSafeInteger(calls) || calls < 0 || (!['json','retry'].includes(mode) && calls !== 1) ||
       n !== state.files.length + calls) return 'trajectory'
   try {
     const events = agent.session.snapshotEvents()
     const start = events.findLastIndex(e => e.type === 'turn/start')
     if (start < 0 || events[start].data.turn !== state.turn) return 'unavailable'
     let users = 0, calculations = 0, readCount = 0, draft
+    let failed = false, fixed = false
     const seen = new Set(), pending = new Set()
     for (let i=start+1; i<events.length; i++) {
       const {type, data} = events[i]
+      // dsh preserves max-tokens through the rest of the turn. A steering
+      // message here can spend tokens but cannot clear its terminal status.
+      if (mode === 'retry' && type === 'assistant/message' && data.turn === state.turn &&
+          data.stream?.some(e => e.type === 'chunk' && e.chunk?.type === 'finish' &&
+            e.chunk.reason?.kind === 'max-tokens')) return 'limit'
+      if (retry && type.startsWith('approval/') && type !== 'approval/policy') return 'error'
       if (type === 'turn/end' || (data?.turn !== undefined && data.turn !== state.turn)) return 'unavailable'
       if (type === 'user/message' && data.source?.kind === 'user') {
         if (seen.size) return 'unavailable'
@@ -106,12 +125,20 @@ export function sourceReviewReason(agent, state, n, mode=true) {
         pending.add(data.callId)
       }
       if (type === 'tool/result') {
-        if (data.message.isError !== false) return 'error'
         if (!pending.delete(data.message.toolCallId)) return 'trajectory'
+        if (data.message.isError !== false) {
+          if (!retry || calculations !== 1 || failed || !calculationError(data.message)) return 'error'
+          failed = true
+        } else if (failed && calculations === 2) {
+          const blocks = data.message.content
+          fixed = blocks?.length === 1 && blocks[0].type === 'text' &&
+            typeof blocks[0].text === 'string' && !!blocks[0].text.trim()
+        }
       }
       if (type === 'assistant/message' && !pending.size && seen.size === n) draft = data.message
     }
     if (pending.size || readCount !== state.files.length || calculations !== calls) return 'trajectory'
+    if (retry && (!fixed || calculations !== 2)) return 'error'
     if (users !== 1 || !draft) return 'unavailable'
     const blocks = draft.content.filter(b => b.type !== 'reasoning')
     if (blocks.length !== 1 || blocks[0].type !== 'text' ||
@@ -121,7 +148,7 @@ export function sourceReviewReason(agent, state, n, mode=true) {
       // Keep reviewing ambiguous scalar output on the newly eligible paths.
       if (calls !== 1 && (value === null || typeof value !== 'object')) return 'format'
     } catch { return 'format' }
-    return 'clean'
+    return retry ? 'retried' : 'clean'
   } catch { return 'unavailable' }
 }
 

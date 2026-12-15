@@ -59,7 +59,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in range(10,20) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,21) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -166,7 +166,10 @@ def source_audit(trace, arm, reviewed):
     if arm in daily_eval.SOURCE_ARMS and not (guard.get("exclusive") and guard.get("listed")):
         raise RuntimeError("Missing source restriction")
     if arm in daily_eval.REVIEW_MODES:
-        if guard.get("sourceReview") not in ("clean","error","format","unavailable","incomplete","trajectory"):
+        allowed = {"clean","error","format","unavailable","incomplete","trajectory"}
+        if arm=="retry":
+            allowed.update(("retried","limit"))
+        if guard.get("sourceReview") not in allowed:
             raise RuntimeError("Missing review decision")
         if guard.get("triggered") is not reviewed:
             raise RuntimeError("Review count disagrees with guard")
