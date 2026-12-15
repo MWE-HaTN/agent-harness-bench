@@ -13,11 +13,11 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v3'
-import { installFileFocus } from './file-focus.mjs?scope-v13'
+import { installFileFocus } from './file-focus.mjs?scope-v16'
 import { readWorker } from './read-worker.mjs'
 
 export const name = 'agent-guard'
-export const inject = { workingDirectory: { required: false } }
+export const inject = { workingDirectory: { required: false }, sessions: { required: false } }
 
 const FS = new Set(['read', 'write', 'edit', 'multi_edit', 'multiedit', 'glob', 'grep', 'list', 'ls', 'notebook_edit',
   'notebookedit', 'str_replace_editor', 'view', 'create', 'delete', 'move', 'rename', 'apply_patch', 'patch',
@@ -47,7 +47,8 @@ export function apply(ctx, config = {}) {
       ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus,
       ['direct', 'data'].includes(config.listedReads) ? config.listedReads : config.listedReads === true,
       config.compactCatalog, config.readFirst === true, config.skipFileLinks === true, config.explicitSources === true,
-      ['streams','paths'].includes(config.textInput) ? config.textInput : config.textInput === true) : undefined
+      ['streams','paths'].includes(config.textInput) ? config.textInput : config.textInput === true,
+      config.bareJson === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -61,7 +62,11 @@ export function apply(ctx, config = {}) {
       const agent = ev?.agent
       if (!agent) { note({ selfCheck: 'không có agent trong sự kiện' }); return }
       const issue = inspectDraft(agent, ev.turn, config.answerContract)
-      if (checked.has(agent)) { checked.delete(agent); counts.delete(agent); complex.delete(agent); note({ afterIssue: issue, selfCheck: 'đã kiểm xong, cho dừng' }); return }
+      if (checked.has(agent)) {
+        checked.delete(agent); counts.delete(agent); complex.delete(agent)
+        note({ afterIssue: issue, finalEnvelope: focused?.get(agent)?.envelope, selfCheck: 'đã kiểm xong, cho dừng' })
+        return
+      }
       const n = counts.get(agent) ?? 0
       counts.delete(agent)
       // Optional experiment: postpone the extra review for short, read-only lookups.
@@ -84,6 +89,7 @@ export function apply(ctx, config = {}) {
         const reason = [true,'json'].includes(config.reviewSources) && state.exclusive && !config.contractReview
           ? sourceReviewReason(agent, state, n, config.reviewSources) : undefined
         sourceAudit = {scope:state.scope, listed:!!state.files, exclusive:state.exclusive, sourceReview:reason,
+          jsonStream:state.jsonStream, envelope:state.envelope,
           catalogSaved:state.catalogSaved, readGuard:state.readGuard, omittedUiChars:state.omittedUiChars, textInput:state.textInput,
           dataOnly:state.dataOnly || undefined, readFirst:state.readFirst, opened:state.readFirst && !state.hold, error:state.error}
         if (!reason || reason === 'clean' || n < minTools) {
@@ -98,6 +104,7 @@ export function apply(ctx, config = {}) {
       try {
         mk ??= await makeUserMessage(config.dshDir)
         checked.add(agent)
+        if (state) delete state.envelope
         const prompt = !targeted ? SELF_CHECK : config.boundedReview
           ? formatRequest(issue, config.answerContract, config.evalId)
           : repairMessage(issue, config.answerContract)

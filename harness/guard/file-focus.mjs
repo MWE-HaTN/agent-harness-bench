@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { jsonStream } from './json-stream.mjs'
 import { readText } from './read-text.mjs?mode=13'
 
 // Narrow inherited tools only for user-requested offline data-file work.
@@ -149,7 +150,7 @@ function jsonOutput(text) {
 }
 
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
-                                 skipFileLinks = false, explicitSources = false, textInput = false) {
+                                 skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -191,7 +192,10 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
     const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, dataOnly, catalogSaved:0}
-    if (exclusive) state.exclusive = true
+    if (exclusive) {
+      state.exclusive = true
+      if (bareJson && message.id) state.requestId = message.id
+    }
     if (skipFileLinks && (scope === 'read' || scope === 'text') && jsonOutput(message.content[0].text)) {
       state.jsonOnly = true
     }
@@ -208,6 +212,20 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     active.set(agent, state)
     owners.set(agent.session, agent)
   })
+  if (bareJson) ctx.on('llm/stream', (options, next) => {
+    if (!options.sessionId || options.purpose !== undefined || options.provider !== 'strata-local' ||
+        !Array.isArray(options.messages)) return next()
+    const session = ctx.sessions?.get(options.sessionId)
+    const agent = session && owners.get(session)
+    const state = agent && active.get(agent)
+    if (!state?.requestId || !state.exclusive || !state.textInput?.ready ||
+        options.messages.findLast(m => m.role === 'user' && m.source?.kind === 'user')?.id !== state.requestId)
+      return next()
+    const current = () => active.get(agent) === state && !state.denied && !state.error && !options.signal?.aborted
+    if (!current()) return next()
+    state.jsonStream = true
+    return jsonStream(next(), current, envelope => { state.envelope = envelope })
+  }, {prepend:true})
   if (skipFileLinks) ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
     const agent = owners.get(context?.session)
     const state = active.get(agent)

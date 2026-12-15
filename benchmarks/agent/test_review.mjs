@@ -9,6 +9,50 @@ import { join } from 'node:path'
 import { apply } from '../../harness/guard/agent-guard.mjs'
 import { checkAnswer, formatRequest, recoveredOutput, sourceReviewReason } from '../../harness/guard/answer-check.mjs'
 
+import { unboxJson, jsonStream } from '../../harness/guard/json-stream.mjs'
+
+test('Bare JSON preserves value spelling and changes only an entire fenced object or array',()=>{
+  const body = '{"raw":1.00,"big":9007199254740993,"order":["Hà Nội","\x60\x60\x60"]}'
+  const mark = '\x60\x60\x60'
+  for (const eol of ['\n','\r\n']) for (const lang of ['json','']) {
+    const result = unboxJson(mark+lang+eol+body+eol+mark)
+    assert.equal(result.text,body)
+    assert.deepEqual(result.envelope,{json:!!lang,crlf:eol==='\r\n'})
+  }
+  const good=mark+'json\n[]\n'+mark
+  for (const text of [body,'note '+good,good+'\n',good+good,'',good+' trailing',good.replace('json','js'),
+      ...['true','1','null','"hi"','[','[1,]','{} []',' []','x'.repeat(65537)].map(t=>mark+'json\n'+t+'\n'+mark)])
+    assert.equal(unboxJson(text),undefined)
+})
+
+test('Only a matching final text block and stop event may lose a JSON fence',async()=>{
+  const a={type:'block-start',index:1,blockType:'text'}
+  const chunk=text=>({type:'text-delta',index:1,text})
+  const end=text=>({type:'block-end',index:1,block:{type:'text',text}})
+  const text='\x60\x60\x60json\n[12345678901234567890123456]\n\x60\x60\x60'
+  const body=unboxJson(text).text
+  const usage={type:'usage',usage:{outputTokens:8}}
+  const stop={type:'finish',reason:{kind:'stop'}}
+  const finished={...stop,replayState:{old:true}}
+  const thought={type:'reasoning-delta',index:0,text:'preserve'}
+  const single=[a,chunk(text),end(text),usage]
+  const capture=async (items,live=true)=>{
+    const output=[],frames=[]
+    for await (const c of jsonStream(items,()=>live,f=>frames.push(f))) output.push(c)
+    return {output,frames}
+  }
+  for(const pos of [0,1,3,5,12,text.length]){
+    const r=await capture([thought,a,chunk(text.slice(0,pos)),chunk(text.slice(pos)),end(text),usage,finished])
+    assert.deepEqual(r.output,[thought,a,chunk(body),end(body),usage,stop])
+    assert.deepEqual(r.frames,[{json:true,crlf:false}])
+  }
+  for (const items of [single,[...single,...single,finished],[...single,{type:'tool-call-delta'},finished],
+      [a,chunk(text),end('other'),finished],[a,chunk('ordinary'),end('ordinary'),finished],
+      ...['max-tokens','tool-calls','aborted','error'].map(kind=>[...single,{type:'finish',reason:{kind}}])])
+    assert.deepEqual(await capture(items),{output:items,frames:[]})
+  assert.deepEqual(await capture([...single,finished],false),{output:[...single,finished],frames:[]})
+})
+
 const contract = {prefix:'ĐÁP ÁN', empty:'RONG', missing:'THIEU', count:2,
   files:['A.CSV','B.CSV'], sources:{A01:{id:'M100',file:'A.CSV'},
     B01:{id:'M100',file:'B.CSV'}, B02:{id:'M200',file:'B.CSV'}}}

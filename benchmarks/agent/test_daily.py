@@ -10,6 +10,22 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_raw_json_grade_restores_exact_frame_before_and_after_review(self):
+        initial = {"triggered":True,"envelope":dict(json=True,crlf=True),"jsonStream":True}
+        end = dict(finalEnvelope=dict(json=False,crlf=False))
+        raw = []
+        def grade(text):
+            raw.append(text)
+            return text=="[]"
+        r=runner.raw_json_scores([initial,end],True,"[]","{}",grade)
+        self.assertEqual(raw,["```\n[]\n```","```json\r\n{}\r\n```"])
+        self.assertEqual(r,dict(stream_seen=True,unboxed=True,raw_answer_ok=False,
+                                draft_unboxed=True,raw_draft_ok=False))
+        self.assertTrue(runner.raw_json_scores([initial],True,"[]","{}",grade)["raw_answer_ok"])
+        self.assertFalse(runner.raw_json_scores([initial],False,"[]",None,grade)["raw_answer_ok"])
+        with self.assertRaises(ValueError):
+            runner.raw_json_scores([dict(triggered=False,envelope={"json":"text"})],False,"[]",None,grade)
+
     def test_calculation_history_only_scores_successful_complete_json_after_turn(self):
         def call(i):
             return dict(type="tool/call",data=dict(name="mcp__agent_tools__run_python",callId=i))

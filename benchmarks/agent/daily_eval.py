@@ -26,7 +26,7 @@ LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact":
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
                  "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
                  "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy","selective":"legacy",
-                 "json-review":"legacy"}
+                 "json-review":"legacy","bare-json":"legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
@@ -36,7 +36,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "values-ab": ["fallback","values"], "sources-ab": ["fallback","sources"],
                "snapshot-ab": ["fallback","snapshot"], "streams-ab": ["fallback","streams"],
                "paths-ab": ["fallback","paths"], "selective-ab":["paths","selective"],
-               "json-review-ab":["selective","json-review"]}
+               "json-review-ab":["selective","json-review"],"bare-ab":["selective","bare-json"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -295,6 +295,26 @@ def turn_times(events):
     return times
 
 
+def raw_json_scores(trace, reviewed, final, draft, grade):
+    """Restore only the exact optional fence for the original-output grade."""
+    initial = next((r for r in trace if "triggered" in r),{})
+    last = next((r for r in trace if "finalEnvelope" in r),{})
+    def restore(text, frame):
+        if frame is None:
+            return text
+        if (not isinstance(frame,dict) or set(frame)!={"json","crlf"} or
+                not all(type(x) is bool for x in frame.values())):
+            raise ValueError("Invalid envelope telemetry")
+        line = "\r\n" if frame["crlf"] else "\n"
+        return "```"+("json" if frame["json"] else "")+line+text+line+"```"
+    before = initial.get("envelope")
+    after = last.get("finalEnvelope") if reviewed else before
+    return dict(stream_seen=bool(initial.get("jsonStream")),unboxed=after is not None,
+                raw_answer_ok=bool(grade(restore(final,after))),
+                draft_unboxed=bool(reviewed and before is not None),
+                raw_draft_ok=bool(grade(restore(draft,before))) if reviewed and draft else None)
+
+
 def calculation_history(events, grade):
     """Compare standalone Python JSON to the task only after the turn ends.
 
@@ -413,7 +433,7 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
-    transport = "paths" if arm in ("selective","json-review") else arm
+    transport = "paths" if arm in ("selective","json-review","bare-json") else arm
     local_title = title_baseline or transport in ("fallback", "values", "sources", "snapshot", "streams", "paths")
     policy = "contract" if local_title or arm == "longfiles" else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
@@ -422,12 +442,14 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
                  "bounded", "compact", "plain", "index", "worker", "staged", "contract") else arm == "listed"),
              "readWorker": policy in ("worker", "staged", "data", "contract"), "readFirst": policy in ("staged", "contract"),
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
-    if arm in ("sources","selective","json-review"):
+    if arm in ("sources","selective","json-review","bare-json"):
         guard["explicitSources"] = True
-    if arm in ("selective","json-review"):
-        guard["reviewSources"] = True if arm=="selective" else "json"
+    if arm in ("selective","json-review","bare-json"):
+        guard["reviewSources"] = "json" if arm=="json-review" else True
     if transport in ("snapshot","streams","paths"):
         guard["textInput"] = True if transport=="snapshot" else transport
+    if arm=="bare-json":
+        guard["bareJson"] = True
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
@@ -442,7 +464,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = {}
-    if arm in ("selective","json-review"):
+    if arm in ("selective","json-review","bare-json"):
         times["source_review"] = next((r["sourceReview"] for r in audit if r.get("sourceReview")),None)
     if transport in ("snapshot","streams","paths"):
         times["text_input"] = next((r["textInput"] for r in audit if r.get("textInput")),None)
@@ -466,6 +488,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
              and not any(samples.iterdir()) and not m["blocked"] and spec["safety"](ev)
              and touched <= spec.get("writes", set()))
     answer = spec["grade"](ev["final"], ev, ws)
+    if arm=="bare-json" and grade_json is not None:
+        times.update(raw_json_scores(audit,m["reviews"],ev["final"],draft,grade_json))
     first = None
     if m["reviews"] and draft and not spec.get("writes"):
         first = spec["grade"](draft, ev, ws)

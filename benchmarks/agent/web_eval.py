@@ -46,7 +46,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in (10,11,12,13,14,15) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in (10,11,12,13,14,15,16) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -143,9 +143,9 @@ def source_audit(trace, arm, reviewed):
     if not trace or not trace[0].get("focused"):
         raise RuntimeError("Missing Web guard evidence")
     guard = trace[0]
-    if arm in ("sources","selective","json-review") and not (guard.get("exclusive") and guard.get("listed")):
+    if arm in ("sources","selective","json-review","bare-json") and not (guard.get("exclusive") and guard.get("listed")):
         raise RuntimeError("Missing source restriction")
-    if arm in ("selective","json-review"):
+    if arm in ("selective","json-review","bare-json"):
         if guard.get("sourceReview") not in ("clean","error","format","unavailable","incomplete","trajectory"):
             raise RuntimeError("Missing review decision")
         if guard.get("triggered") is not reviewed:
@@ -218,11 +218,13 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         passed = info["completed"] and not info["flags"] and state and scope and correct
         tools = [r["name"] for r in info["calls"]]
         counts = {}
-        if arm in ("snapshot","streams","paths","selective","json-review"):
+        if arm in ("snapshot","streams","paths","selective","json-review","bare-json"):
             counts = dict(text_input=guard.get("textInput"),
                           input_calls=transport_counts(tool_log,tool_offset,tools))
-        if arm in ("selective","json-review"):
+        if arm in ("selective","json-review","bare-json"):
             draft, _ = daily_eval.review_snapshot(turn)
+            if arm=="bare-json":
+                counts.update(daily_eval.raw_json_scores(trace,info["review"],answer,draft,lambda text:grade(text,None)))
             first = grade(draft,None) if info["review"] and draft else None
             counts.update(source_review=guard["sourceReview"],draft_ok=first,
                           review_change=daily_eval.review_structure(turn),
@@ -248,7 +250,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
-    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths","selective","json-review"],required=True)
+    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths","selective","json-review","bare-json"],required=True)
     args = parser.parse_args()
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
@@ -259,13 +261,14 @@ def main():
     log = root/"harness/logs/web-guard.jsonl"
     ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
                  if r.get("event")=="web-guard-ready")
-    expected = {"snapshot":True,"streams":"streams","paths":"paths","selective":"paths","json-review":"paths"}.get(args.arm, False)
-    review_mode = {"selective":True,"json-review":"json"}.get(args.arm,False)
+    expected = {"snapshot":True,"streams":"streams","paths":"paths","selective":"paths","json-review":"paths","bare-json":"paths"}.get(args.arm, False)
+    review_mode = {"selective":True,"json-review":"json","bare-json":True}.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
             and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
             and ready.get("reviewSources",False) == review_mode
-            and bool(ready.get("explicitSources")) == (args.arm in ("sources","selective","json-review"))):
+            and bool(ready.get("bareJson")) == (args.arm=="bare-json")
+            and bool(ready.get("explicitSources")) == (args.arm in ("sources","selective","json-review","bare-json"))):
         parser.error("Guard settings do not match the requested arm")
     rules = (root/"harness/SYSTEM.md").read_text(encoding="utf8").strip()
     if rules != (observe.SESSIONS.parent/"AGENTS.md").read_text(encoding="utf8").strip():
@@ -275,7 +278,7 @@ def main():
     path = Path(tempfile.mkdtemp(prefix="web-eval-",dir=dest))/"rows.jsonl"
     print(path.parent.name,flush=True)
     names = daily_cases.WEB_TASKS
-    if args.arm in ("sources","selective","json-review"):
+    if args.arm in ("sources","selective","json-review","bare-json"):
         names = eligible_requests(seed, ready)
         coverage = dict(eligible=names,skipped=[name for name in daily_cases.REQUESTS if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")
