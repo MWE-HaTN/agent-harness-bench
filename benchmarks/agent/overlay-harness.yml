@@ -21,13 +21,10 @@
           AGENT_TOOLS_SAMPLE_ROOTS: <SAMPLES>;<EVAL_WS>
           AGENT_TOOLS_TAG: <TAG>
           AGENT_EVAL_ID: '<EVAL_ID>'
-          AGENT_TOOLS_READER_URL: <LLM_URL>/chat/completions
-          AGENT_TOOLS_READER_MODEL: <MODEL_ID>
           AGENT_TOOLS_VM: <VM>
           AGENT_TOOLS_VM_KEY: <VM_KEY>
           AGENT_TOOLS_SEARX: '<SEARX>'
           AGENT_TOOLS_SAMPLES: <VM_SAMPLES>
-          BENCH_API_KEY: '<API_KEY>'
         toolCallTimeoutMs: 600000
         startupTimeoutMs: 30000
 - id: tool-web
