@@ -715,36 +715,15 @@ class QuietServer(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
-class Usage:
-    """Collect counters only. Never persist messages, generated text or headers."""
-    def __init__(self, trace):
-        self.start = time.perf_counter()
-        self.row = {"eval_id": trace, "started": time.time()}
-        self.buf = b""
-
-    def observe(self, data):
-        try:
-            obj = json.loads(data)
-            if not isinstance(obj, dict):
-                return
-            usage = obj.get("usage") or {}
-            if usage:
-                self.row.update(prompt=usage.get("prompt_tokens"), completion=usage.get("completion_tokens"),
-                                cached=(usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
-                                reasoning=(usage.get("completion_tokens_details") or {}).get("reasoning_tokens"))
-            for choice in obj.get("choices") or ():
-                delta = choice.get("delta") or {}
-                if any(delta.get(k) for k in ("content", "reasoning", "reasoning_content", "tool_calls")):
-                    self.row.setdefault("ttft", round(time.perf_counter() - self.start, 4))
-        except (TypeError, ValueError, AttributeError):
-            return
-
-    def feed(self, data):
-        self.buf += data
-        while b"\n" in self.buf:
-            line, self.buf = self.buf.split(b"\n", 1)
-            if line.startswith(b"data:"):
-                self.observe(line[5:].strip())
+def load_meter(path):
+    if path is None:
+        return None
+    import importlib.util
+    source = Path(__file__).resolve().parents[1] / "scripts" / "proxy_metrics.py"
+    spec = importlib.util.spec_from_file_location("proxy_metrics", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.Meter(Path(path))
 
 
 FORMAT_TOKENS = 512
@@ -833,7 +812,7 @@ def format_response(model, content, usage, stream):
 
 class Proxy(BaseHTTPRequestHandler):
     router = None
-    usage_log = None
+    meter = None
     protocol_version = "HTTP/1.1"
     upstream = ("127.0.0.1", 8087)
 
@@ -842,16 +821,14 @@ class Proxy(BaseHTTPRequestHandler):
 
     def _forward(self):
         self.usage = None
-        match = re.match(r"^/eval/([0-9a-f]{32})(/v1/chat/completions(?:\?.*)?)$", self.path)
-        if self.usage_log and match and self.command == "POST":
-            self.path = match[2]
-            self.usage = Usage(match[1])
+        if self.meter is None:
+            return self._send()
+        self.path, self.usage = self.meter.begin(self.command, self.path)
         try:
             self._send()
         finally:
             if self.usage:
-                with _log_lock, self.usage_log.open("a", encoding="utf-8") as f:
-                    f.write(json.dumps(self.usage.row) + "\n")
+                self.meter.finish(self.usage)
 
     def _format(self, payload, draft, spec, stream):
         # Buffer a single short completion so failed repairs cannot replace a draft.
@@ -1093,7 +1070,7 @@ def main():
         Proxy.router = Router(a.routes,a.allow_remote_provider)
     u = urlsplit(a.upstream)
     Proxy.upstream = (u.hostname, u.port or 80)
-    Proxy.usage_log = a.usage_log
+    Proxy.meter = load_meter(a.usage_log)
     srv = QuietServer((a.host, a.listen), Proxy)
     if Proxy.router:
         print(f"Local router · {len(Proxy.router.routes)} routes · {Proxy.router.digest[:12]}",flush=True)

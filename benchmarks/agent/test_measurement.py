@@ -19,6 +19,42 @@ proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
 
 
+def usage_for_test(trace):
+    with tempfile.TemporaryDirectory() as folder:
+        meter = proxy.load_meter(Path(folder)/"usage.jsonl")
+        return meter.begin("POST", f"/eval/{trace}/v1/chat/completions")[1]
+
+
+class MeterTests(unittest.TestCase):
+    def test_flag_is_required(self):
+        with patch.object(importlib.util, "spec_from_file_location", side_effect=AssertionError):
+            self.assertIsNone(proxy.load_meter(None))
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(OSError):
+                proxy.load_meter(Path(folder)/"absent"/"log")
+
+    def test_trace_isolation_and_failed_request(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"usage.jsonl"
+            meter = proxy.load_meter(path)
+            url = "/eval/" + "a"*32 + "/v1/chat/completions"
+            for method, address in (("GET",url), ("POST",url+"s"), ("POST","/v1/chat/completions")):
+                self.assertEqual(meter.begin(method,address), (address,None))
+            client = Mock(meter=meter, command="POST", path=url)
+            def fail():
+                client.usage.observe(b'{"usage":{"prompt_tokens":"private","completion_tokens":1}}')
+                raise OSError
+            client._send.side_effect = fail
+            with self.assertRaises(OSError):
+                proxy.Proxy._forward(client)
+            self.assertEqual(client.path, "/v1/chat/completions")
+            row = json.loads(path.read_text())
+            self.assertEqual(row["completion"],1)
+            self.assertIsNone(row["prompt"])
+            self.assertNotIn("private",str(row))
+            self.assertNotIn("ttft",row)
+
+
 class ProgressTests(unittest.TestCase):
     @staticmethod
     def events(n, distinct=False, error=False, changing_result=False):
@@ -508,7 +544,7 @@ class FormatReview(unittest.TestCase):
         self.assertEqual(merge(self.fixed,"length")[0],self.draft)
 
     def test_timeout_returns_draft_without_inventing_usage(self):
-        client = Mock(headers={},usage=proxy.Usage(self.trace),wfile=io.BytesIO(),
+        client = Mock(headers={},usage=usage_for_test(self.trace),wfile=io.BytesIO(),
                       upstream=("localhost",0),path="/v1/chat/completions")
         with patch.object(proxy.http.client,"HTTPConnection") as conn:
             conn.return_value.connect.side_effect = TimeoutError
@@ -525,7 +561,7 @@ class FormatReview(unittest.TestCase):
         usage = dict(prompt_tokens=99,completion_tokens=16,
                      completion_tokens_details=dict(reasoning_tokens=0))
         result = proxy.format_response("demo",self.fixed,usage,True)
-        meter = proxy.Usage(self.trace)
+        meter = usage_for_test(self.trace)
         for start in range(0,len(result),7):
             meter.feed(result[start:start+7])
         self.assertEqual((meter.row["prompt"],meter.row["completion"],meter.row["reasoning"]),(99,16,0))
@@ -571,7 +607,7 @@ class Counters(unittest.TestCase):
             self.assertEqual(measured["completion"], 20)
 
     def test_fragmented_stream(self):
-        u = proxy.Usage("T")
+        u = usage_for_test("a"*32)
         for part in [b'data: {"choices":[{"delta":{"role":"assistant"}}]}\r\n',
                      b'data: {"choices":[{"delta":{"reasoning_content":"private"}}]}\n',
                      b'data: {"usage":{"prompt_tokens":200, "comp', b'letion_tokens":12,',
