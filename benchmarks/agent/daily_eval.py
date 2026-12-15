@@ -65,7 +65,8 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "word-limit-ab":["checked-edit","word-limit"],
                "in-place-ab":["word-limit","in-place"],
                "typed-input-ab":["checked-edit","typed-input"]}
-WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"], ["checked-edit","edit-ui"]]
+WEB_POLICIES = [pair for pair in EXPERIMENTS.values() if "in-place" not in pair]
+WEB_POLICIES += [["fallback","json-ui"], ["checked-edit","edit-ui"]]
 
 
 def rule_versions(*, working=False, scope=False):
@@ -385,6 +386,35 @@ def step_counters(events, *, allow_partial=False):
     return {"generations": steps}
 
 
+def generation_lengths(events, counters):
+    """Measure serialized output lengths only, never save model text or tool arguments."""
+    if not counters:
+        return {}
+    sizes=[]
+    for event in events:
+        if event.get("type")!="assistant/message":
+            continue
+        blocks=event.get("data",{}).get("message",{}).get("content")
+        if not isinstance(blocks,list) or not blocks:
+            return {}
+        counts={"reasoning_chars":0,"text_chars":0,"argument_chars":0,"requests":0}
+        for part in blocks:
+            if not isinstance(part,dict):
+                return {}
+            kind=part.get("type")
+            if kind in ("reasoning","text") and type(part.get("text")) is str:
+                counts[kind+"_chars"]+=len(part["text"])
+            elif kind=="tool-call" and type(part.get("arguments")) is str:
+                counts["argument_chars"]+=len(part["arguments"])
+                counts["requests"]+=1
+            else:
+                return {}
+        sizes.append(counts)
+    if len(sizes)!=len(counters):
+        return {}
+    return {"generation_lengths":sizes}
+
+
 def turn_times(events):
     """Timing only. No response text, tool arguments, timestamps or identifiers."""
     starts = [e["time"] for e in events if e.get("type") == "turn/start"]
@@ -539,6 +569,7 @@ def events_summary(path, times=None, *, grade_json=None):
                     times.update(stream_times(events))
                     times.update(cache_accounting(events))
                     times.update(step_counters(events, allow_partial=True))
+                    times.update(generation_lengths(events,times.get("generations")))
                     times.update(generation_costs(events))
                     times.update(python_outcomes(events))
                     times.update(trajectory.capture(events))
@@ -855,6 +886,39 @@ def startup_summary(group):
                 measured_titles=len(measured), title_ms=sum(measured) if measured else None)
 
 
+def output_breakdown(group):
+    """Only assign a step when the model usage and recorded calls agree."""
+    totals={}
+    valid=0
+    fields=("reasoning_chars","text_chars","argument_chars","requests")
+    for row in group:
+        parts=row.get("generation_lengths")
+        usage=row.get("generations")
+        steps=(row.get("trajectory") or {}).get("steps")
+        if not all(isinstance(a,list) and a and len(a)==row.get("steps") for a in (parts,usage,steps)):
+            continue
+        observed=list(zip(parts,usage,steps))
+        if not all(isinstance(p,dict) and all(type(p.get(k)) is int and p[k]>=0 for k in fields)
+                   and isinstance(s,dict) and isinstance(u,dict)
+                   and isinstance(s.get("calls"),list) and p["requests"]==len(s["calls"])
+                   and all(isinstance(c,(list,tuple)) and len(c)==2 and isinstance(c[0],str) for c in s["calls"])
+                   and all(type(u.get(k)) is int and u[k]>=0 for k in ("prompt","output","model_ms"))
+                   and u["prompt"]+u["output"]==s.get("tokens") for p,u,s in observed):
+            continue
+        valid+=1
+        for p,u,s in observed:
+            names={c[0] for c in s["calls"]}
+            key=("response" if not names else "write" if names.intersection({"edit","write","apply_patch"})
+                 else "python" if "mcp__agent_tools__run_python" in names else "other_tools")
+            entry=totals.setdefault(key,dict(steps=0,model_ms=0,output_tokens=0,**dict.fromkeys(fields,0)))
+            entry["steps"]+=1
+            entry["model_ms"]+=u["model_ms"]
+            entry["output_tokens"]+=u["output"]
+            for k in fields:
+                entry[k]+=p[k]
+    return dict(recorded_sessions=valid,missing_sessions=len(group)-valid,by_step=totals)
+
+
 def generation_summary(group):
     """Never count unrecorded model calls as zero effort."""
     complete = [row for row in group if row.get("generations") and len(row["generations"]) == row["steps"]]
@@ -1090,6 +1154,7 @@ def summarize(rows):
         known = [observed_floor(r) for r in group]
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
                            generations=generation_summary(group),
+                           output_breakdown=output_breakdown(group),
                            startup=startup_summary(group),
                            step_costs=cost_summary(group),
                            python_sequences=python_sequences(group),
@@ -1139,7 +1204,7 @@ def progress(run_id):
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
                  + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.EVALUATION + JSON_CASES
-                 + daily_cases.WORKLOADS[:1] + daily_cases.EDIT_TRANSFER + daily_cases.EDIT_HOLDOUT + daily_cases.SHORT_BRIEFS + daily_cases.HANDOFFS + daily_cases.SHORT_TASKS)
+                 + daily_cases.WORKLOADS[:1] + daily_cases.EDIT_TRANSFER + daily_cases.EDIT_HOLDOUT + daily_cases.EDIT_LAYERS + daily_cases.SHORT_BRIEFS + daily_cases.HANDOFFS + daily_cases.SHORT_TASKS)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
@@ -1360,6 +1425,8 @@ def main():
                  "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","data-joins","workloads","edit-transfer","edit-focus","edit-holdout","edit-layers","briefs","handoff","short-tasks"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
+    parser.add_argument("--start-round", type=int, default=1,
+                        help="First recorded round. Continue the alternating arm order in a separate fresh run.")
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
     parser.add_argument("--review-report", type=Path, nargs="+",
                         help="Analyze scoped self-checks across saved CLI and Web trials")
@@ -1399,8 +1466,8 @@ def main():
         report = paired_summary(rows) if args.paired_report else summarize(rows)
         print(json.dumps(report, indent=2))
         return
-    if args.rounds < 1 or args.timeout < 1:
-        parser.error("rounds and timeout must be positive")
+    if min(args.start_round,args.rounds,args.timeout)<1:
+        parser.error("start-round, rounds and timeout must be positive")
     if args.arm in ("longfiles","filename-ab") and args.suite != "web-files":
         parser.error("Filename trials require --suite web-files")
     seed = os.environ.pop("BENCH_FIXTURE_SEED","synthetic")
@@ -1467,7 +1534,8 @@ def main():
                  "projects": daily_cases.PROJECTS,
                  "static-check": ("codec",) + ARCHIVE[::-1] + ("calibration", "seminar") + daily_cases.FIELD,
                  "all": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE}[args.suite]
-        for rep in range(args.rounds):
+        initial=args.start_round-1
+        for rep in range(initial,initial+args.rounds):
             e.RUNS = root / str(rep + 1)
             for i, case in enumerate(cases):
                 spec = archived(e, case) if case in ARCHIVE else daily(case)

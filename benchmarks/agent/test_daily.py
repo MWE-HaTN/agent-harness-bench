@@ -10,6 +10,28 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_generation_lengths_exclude_content_and_reject_partial_observations(self):
+        blocks=[dict(type="reasoning",text="private"),dict(type="text",text="Đ"),
+                {"type":"tool-call","arguments":"secret","name":"private-tool"},
+                {"type":"tool-call","arguments":"{}"}]
+        events=[{"type":"assistant/message","data":{"message":{"content":blocks}}}]
+        result=runner.generation_lengths(events,[{}])
+        self.assertEqual(result,{"generation_lengths":[
+            dict(reasoning_chars=7,text_chars=1,argument_chars=8,requests=2)]})
+        self.assertFalse(runner.generation_lengths(events,None))
+        self.assertFalse(runner.generation_lengths(events,[{},{}]))
+        sample=dict(steps=1,generations=[dict(prompt=17,output=3,model_ms=6)],
+                    trajectory=dict(steps=[dict(tokens=20,calls=[["edit","ok"],["edit","ok"]])]),**result)
+        summary=runner.output_breakdown([sample,{},dict(sample,steps=3)])
+        self.assertEqual(summary["recorded_sessions"],1)
+        self.assertEqual(summary["missing_sessions"],2)
+        self.assertEqual(summary["by_step"],{"write":dict(steps=1,model_ms=6,output_tokens=3,
+            requests=2,reasoning_chars=7,text_chars=1,argument_chars=8)})
+        sample["trajectory"]["steps"][0]["calls"].pop()
+        self.assertFalse(runner.output_breakdown([sample])["by_step"])
+        blocks.append({"type":"unknown","text":"secret"})
+        self.assertFalse(runner.generation_lengths(events,[{}]))
+
     def test_layered_edits_validate_consumer_and_producer_without_execution(self):
         for name in cases.EDIT_LAYERS:
             _,files,grade,writes,_=cases.build(name)
@@ -2388,6 +2410,15 @@ class DailyBenchTests(unittest.TestCase):
             self.assertFalse(spec["grade"]("OK", {}, None))
             self.assertFalse(spec["writes"])
             self.assertNotIn("write", spec["tools"])
+
+    def test_progress_can_follow_a_separate_second_round_of_layered_edits(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(tempfile,"gettempdir",return_value=tmp):
+            key="dsh-daily-12345678"
+            p=Path(tmp)/key/"2/homes/in-place/cache_columns/events.jsonl"
+            p.parent.mkdir(parents=True)
+            p.write_text('{"type":"tool_call","tool":"edit","input":"private"}\n')
+            self.assertEqual(runner.progress(key),[dict(case="cache_columns",round=2,arm="in-place",
+                                                         steps=0,tools=["edit"],finished=False)])
 
     def test_progress_does_not_repeat_private_text_or_parse_unfinished_lines(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(tempfile, "gettempdir", return_value=tmp):
