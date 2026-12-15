@@ -1,0 +1,190 @@
+{
+  "cells": {
+    "A0": {
+      "exact": 0.9333333333333333,
+      "character_match": 0.99919311457773,
+      "repeat_rate": 0.2393026941362916,
+      "duplicate_grams": 453,
+      "grams": 1893,
+      "tokens": 5014,
+      "copy_correct": 14,
+      "repeat_correct": 7,
+      "input_tokens": 16302,
+      "cached": 3697,
+      "uncached": 12605,
+      "calls": 7,
+      "repeats": 0,
+      "ttft": 0.44137,
+      "wall": 42.3315,
+      "invalid": false,
+      "passed": 21,
+      "request_count": 37,
+      "ttft_p90": 0.51617,
+      "finish": {
+        "stop": 30
+      },
+      "failed_tools": 0,
+      "timeouts": 0,
+      "by_family": {
+        "base64": {
+          "passed": 5,
+          "calls": 4,
+          "repeated_calls": 0,
+          "output_tokens": 877,
+          "uncached_tokens": 2728,
+          "duplicate_grams": 0,
+          "grams": 30
+        },
+        "config": {
+          "passed": 4,
+          "calls": 2,
+          "repeated_calls": 0,
+          "output_tokens": 1611,
+          "uncached_tokens": 2515,
+          "duplicate_grams": 200,
+          "grams": 785
+        },
+        "duplicates": {
+          "passed": 0,
+          "calls": 0,
+          "repeated_calls": 0,
+          "output_tokens": 15,
+          "uncached_tokens": 2708,
+          "duplicate_grams": 0,
+          "grams": 0
+        },
+        "hash": {
+          "passed": 5,
+          "calls": 1,
+          "repeated_calls": 0,
+          "output_tokens": 324,
+          "uncached_tokens": 1732,
+          "duplicate_grams": 0,
+          "grams": 0
+        },
+        "list": {
+          "passed": 5,
+          "calls": 0,
+          "repeated_calls": 0,
+          "output_tokens": 148,
+          "uncached_tokens": 1373,
+          "duplicate_grams": 0,
+          "grams": 64
+        },
+        "loop": {
+          "passed": 2,
+          "calls": 0,
+          "repeated_calls": 0,
+          "output_tokens": 2039,
+          "uncached_tokens": 1549,
+          "duplicate_grams": 453,
+          "grams": 1829
+        }
+      }
+    },
+    "R1": {
+      "exact": 0.8666666666666667,
+      "character_match": 0.8703604088219473,
+      "repeat_rate": 0.10326530612244898,
+      "duplicate_grams": 506,
+      "grams": 4900,
+      "tokens": 10868,
+      "copy_correct": 13,
+      "repeat_correct": 4,
+      "input_tokens": 15774,
+      "cached": 3015,
+      "uncached": 12759,
+      "calls": 8,
+      "repeats": 0,
+      "ttft": 0.44311,
+      "wall": 72.5582,
+      "invalid": true,
+      "passed": 17,
+      "request_count": 37,
+      "ttft_p90": 0.49556,
+      "finish": {
+        "stop": 26,
+        "tool_calls": 1,
+        "length": 3
+      },
+      "failed_tools": 1,
+      "timeouts": 0,
+      "by_family": {
+        "base64": {
+          "passed": 5,
+          "calls": 5,
+          "repeated_calls": 0,
+          "output_tokens": 917,
+          "uncached_tokens": 2885,
+          "duplicate_grams": 0,
+          "grams": 30
+        },
+        "config": {
+          "passed": 3,
+          "calls": 1,
+          "repeated_calls": 0,
+          "output_tokens": 1150,
+          "uncached_tokens": 2479,
+          "duplicate_grams": 160,
+          "grams": 628
+        },
+        "duplicates": {
+          "passed": 0,
+          "calls": 0,
+          "repeated_calls": 0,
+          "output_tokens": 15,
+          "uncached_tokens": 2708,
+          "duplicate_grams": 0,
+          "grams": 0
+        },
+        "hash": {
+          "passed": 5,
+          "calls": 1,
+          "repeated_calls": 0,
+          "output_tokens": 321,
+          "uncached_tokens": 1732,
+          "duplicate_grams": 0,
+          "grams": 0
+        },
+        "list": {
+          "passed": 2,
+          "calls": 0,
+          "repeated_calls": 0,
+          "output_tokens": 4847,
+          "uncached_tokens": 1373,
+          "duplicate_grams": 0,
+          "grams": 1990
+        },
+        "loop": {
+          "passed": 2,
+          "calls": 1,
+          "repeated_calls": 0,
+          "output_tokens": 3618,
+          "uncached_tokens": 1582,
+          "duplicate_grams": 506,
+          "grams": 2910
+        }
+      }
+    }
+  },
+  "eligible": [
+    "A0"
+  ],
+  "joint_pass": 16,
+  "paired": {
+    "A0": {
+      "uncached_tokens": 6827,
+      "output_tokens": 2688,
+      "calls": 6,
+      "steps": 22
+    },
+    "R1": {
+      "uncached_tokens": 6966,
+      "output_tokens": 2906,
+      "calls": 6,
+      "steps": 22
+    }
+  },
+  "only_A0": 5,
+  "only_R1": 1
+}
