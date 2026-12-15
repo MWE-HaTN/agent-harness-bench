@@ -359,6 +359,8 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
   ctx.on('tools/result', (exec, result) => {
     const state = active.get(exec.agent)
     if (state && result.isError) state.error = true
+    if (state?.trialReads?.delete(exec.token ?? exec) && result.isError === false &&
+        !exec.signal?.aborted) state.editRead = true
     if (state?.edits && state.mutations?.delete(exec.token ?? exec)) {
       const counts=verify(exec.name,result)
       if (counts) for(const key of Object.keys(state.edits)) state.edits[key]+=counts[key]

@@ -30,6 +30,7 @@ HANDOFFS = ("queue_update","release_update")
 SHORT_BRIEFS = ("support_note","service_brief","sampling_lesson")
 EDIT_HOLDOUT = ("result_schema","soc_retention")
 EDIT_LAYERS = ("cache_columns","queue_boundary")
+EDIT_ROLLOUT = ("soc_window","course_scores")
 EDIT_TRANSFER = ("config_contract","keyword_migration")
 WORKLOADS = ("project_rename","stable_lesson","run_accounting")
 RECONCILIATION = ("collector_coverage","study_merge")
@@ -1462,7 +1463,83 @@ def layered_edit(name):
     return prompt,files,grade,writes,{"code-kiem-thu"}
 
 
+def rollout_edit(name):
+    """Independent cross-file changes. Only the initial tree goes to dsh."""
+    if name=="soc_window":
+        prompt=("Sửa dự án giám sát từ dispatch.py. Chuyển cửa sổ tổng hợp từ 5 lên 15 phút "
+                "cho các luồng đang bật thuộc cụm production, trừ các luồng có chính sách cố định. "
+                "Đồng bộ cấu hình và giá trị mặc định trong mã của từng luồng được đổi. "
+                "Giữ nguyên đơn vị, nhịp lấy mẫu, mã khác và mọi tệp ngoài phạm vi.")
+        active=["atlas","plum","silk","fjord","opal","elm","moss","cloud"]
+        frozen=["opal","plum","reef"]
+        prod=["atlas","silk","elm","plum","opal","reef","moss"]
+        files={"dispatch.py":"import json\n\ndef enabled():\n    return json.load(open('streams.json'))['enabled']\n",
+               "streams.json":json.dumps({"enabled":active,"disabled":["reef","lake"]}),
+               "clusters.json":json.dumps({"production":prod,"test":["fjord","cloud","lake"]}),
+               "fixed.json":json.dumps({"locked":frozen})}
+        target={}
+        for i,k in enumerate(("atlas","cloud","elm","fjord","lake","moss","opal","plum","reef","silk")):
+            unit="minutes" if i%3 else "seconds"
+            def pair(m):
+                n=m if unit=="minutes" else m*60
+                return {k+".json":json.dumps({"window":n,"unit":unit,"poll":5})+"\n",
+                        k+".py":("def group(events, window="+str(n)+", poll=5):\n"
+                                 "    return [event for event in events if event['age'] < window][::poll]\n")}
+            files.update(pair(5))
+            if k in active and k in prod and k not in frozen:
+                target.update(pair(15))
+    elif name=="course_scores":
+        prompt=("Sửa dự án điểm học viên từ report.py. Chỉ với các học phần dùng định dạng công khai "
+                "v3, đổi trường điểm đầu ra score thành points trong dữ liệu xuất, cấu hình cột "
+                "và phần đọc dữ liệu xuất để hiện thẻ. Giữ nguyên tên trường nhập, nhãn hiển thị, "
+                "khóa thẻ, các phiên bản khác, học phần nội bộ và mọi logic còn lại.")
+        modules=["cobalt","maple","delta","iris","pearl","clay","birch"]
+        files={"report.py":"def make(module, record):\n    return module.export(record)\n",
+               "courses.json":json.dumps({"public":["iris","maple","pearl","clay","cobalt"],
+                                          "internal":["delta","birch"]}),
+               "formats.json":json.dumps({"v2":["pearl","clay"],"v3":["iris","cobalt","birch","maple","delta"]})}
+        target={}
+        for k in modules:
+            def pair(key):
+                return {k+".py":("def export(row):\n    return {'"+key+"': row.get('score', 0), 'id': row['id']}\n"),
+                        k+"_card.py":"def display(exported):\n    return {'score': exported['"+key+"']}\n",
+                        k+".json":json.dumps({"columns":["id",key],"label":"score","sort_by":"id"})+"\n"}
+            files.update(pair("score"))
+            if k in {"iris","maple","cobalt"}:
+                target.update(pair("points"))
+    else:
+        raise ValueError(name)
+    def unique(pairs):
+        if len(pairs)!=len(dict(pairs)):
+            raise ValueError("duplicate key")
+        return dict(pairs)
+    def canonical(path,text):
+        if path.endswith(".py"):
+            return ast.dump(ast.parse(text))
+        return json.dumps(json.loads(text,object_pairs_hook=unique),sort_keys=True,allow_nan=False)
+    def grade(text,ws):
+        if not isinstance(text,str) or text.strip()!=str(len(target)):
+            return False
+        try:
+            for key,initial in files.items():
+                path=ws/key
+                if path.is_symlink() or not path.is_file() or path.stat().st_size>8192:
+                    return False
+                if key in target:
+                    if canonical(key,path.read_text("utf8"))!=canonical(key,target[key]):
+                        return False
+                elif path.read_bytes()!=initial.encode():
+                    return False
+            return True
+        except (OSError,ValueError,RecursionError,SyntaxError):
+            return False
+    return (prompt+" Không chạy mã. Chỉ trả về số tệp đã sửa dưới dạng số nguyên.",
+            files,grade,set(target),{"code-kiem-thu"})
+
+
 def build(name):
+    if name in EDIT_ROLLOUT:
+        return rollout_edit(name)
     if name in EDIT_LAYERS:
         return layered_edit(name)
     if name in SHORT_TASKS:

@@ -587,6 +587,40 @@ test('Opt-in in-place editing restricts both listing and execution without overr
   }
 })
 
+test('Sampling experiment uses a successful same-turn read and restores defaults after the write',async()=>{
+  const cfg={dailyFocus:'legacy',verifyEdits:true,editSampling:true,evalId:'trial',trialTools:['read','edit']}
+  for (const extra of [{evalId:''},{trialTools:null},{editSampling:false}])
+    assert.equal(rig({...cfg,...extra}).hooks['agent/request'],undefined)
+  const {agent,hooks,claim}=rig(cfg)
+  const original=Object.freeze({provider:'strata-local',model:'local',reasoningEffort:'high'})
+  const requestConfig=(options=original,turn=1)=>hooks['agent/request']({agent,turn},async()=>options)
+  claim(request('Edit data.py. Do not run code.'))
+  const read={agent,name:'read',arguments:{file_path:'data.py'},token:{}}
+  const success=()=>hooks['tools/result'](read,{isError:false})
+  success()
+  assert.equal(await requestConfig(),original)
+  assert.equal(await hooks['tools/pre-execute'](read,async()=>'ok'),'ok')
+  assert.equal(await requestConfig(),original)
+  success()
+  assert.equal(await requestConfig(original,2),original)
+  assert.equal((await requestConfig({...original,provider:'other'})).temperature,undefined)
+  assert.equal((await requestConfig({...original,temperature:0})).temperature,0)
+  const sampled=await requestConfig()
+  assert.deepEqual(sampled,{...original,temperature:0.25})
+  assert.deepEqual(await requestConfig(sampled),sampled)
+  const edit={agent,name:'edit',arguments:{file_path:'data.py'},token:{}}
+  assert.equal(await hooks['tools/pre-execute'](edit,async()=>'ok'),'ok')
+  assert.deepEqual(await requestConfig(sampled),original)
+  hooks['tools/result'](edit,{isError:false,value:{path:'data.py',after:'x=1'}})
+  assert.equal(await requestConfig(),original)
+  claim(request('Edit data.py. Do not run code.'))
+  success()
+  assert.equal(await requestConfig(),original)
+  await hooks['tools/pre-execute'](read,async()=>'ok')
+  hooks['tools/result'](read,{isError:true})
+  assert.equal(await requestConfig(),original)
+})
+
 function rig(config = {}, cwd) {
   const hooks = {}, reviews = [], masks = []
   const tools = {getAll:()=>['read','write','edit','glob','grep','skill','pwsh','mcp__agent_tools__sample_add',

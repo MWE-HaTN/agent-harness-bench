@@ -4,6 +4,7 @@ import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const file=join(process.env.DSH_HOME,'budget-counts.jsonl')
+const sampling=process.env.DSH_TRIAL_TEMPERATURE==='1'
 const pending=new WeakMap()
 subscribe('undici:request:bodyChunkSent',({request,chunk})=>{
   if (request.origin!=='http://127.0.0.1:8088' || request.method!=='POST' ||
@@ -15,7 +16,10 @@ subscribe('undici:request:bodyChunkSent',({request,chunk})=>{
       const payload=JSON.parse(typeof chunk==='string'?chunk:Buffer.from(chunk).toString('utf8'))
       const fields=['reasoning_budget_tokens','thinking_token_budget','thinking_budget','thinking_budget_tokens']
       const selected=fields.filter(k=>Object.hasOwn(payload,k))
-      if (selected.length===0) value=0
+      if (sampling) {
+        if (!Object.hasOwn(payload,'temperature')) value='default'
+        else if (Number.isFinite(payload.temperature)) value=payload.temperature
+      } else if (selected.length===0) value=0
       else if (selected.length===1 && selected[0]==='thinking_budget_tokens' &&
                Number.isSafeInteger(payload.thinking_budget_tokens) && payload.thinking_budget_tokens>0)
         value=payload.thinking_budget_tokens

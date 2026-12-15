@@ -64,6 +64,30 @@ export function apply(ctx, config = {}) {
   const minTools = Number(config.selfCheckMinTools ?? 3)
   const counts = new WeakMap()     // agent -> số lời gọi công cụ từ lần dừng trước
   const complex = new WeakSet()
+  // Opt-in only for isolated, one-turn CLI evaluations. dsh persists call
+  // controls in the session header, so undo our own value on the next
+  // ineligible request. Never replace an explicit temperature.
+  const editSampling = config.editSampling === true && !!config.evalId &&
+    Array.isArray(config.trialTools) && !!focused
+  if (editSampling) {
+    const applied = new WeakSet()
+    ctx.on('agent/request', async ({agent,turn,signal},next) => {
+      const state = focused.get(agent)
+      const proposed = await next()
+      const own = applied.delete(agent) && proposed.temperature === 0.25
+      if (proposed.temperature !== undefined && !own) return proposed
+      if (proposed.provider === 'strata-local' && state?.editRead && state.edits &&
+          focused.get(agent) === state && turn === state.turn && !state.recovery &&
+          !signal?.aborted && !state.error && !state.denied && !state.mutations?.size &&
+          !state.edits.checked && !state.edits.unknown && !state.edits.invalid) {
+        applied.add(agent)
+        return {...proposed,temperature:0.25}
+      }
+      if (!own) return proposed
+      const {temperature,...rest} = proposed
+      return rest
+    })
+  }
   const checked = new WeakSet()    // agent đã được nhắc kiểm trong lượt này
   let mk
   if (config.selfCheck !== false && config.dshDir) {
@@ -215,6 +239,10 @@ export function apply(ctx, config = {}) {
       scope.readGuard.checks++
     }
     function forward() {
+      if (editSampling && scope?.edits && exec.name === 'read') {
+        scope.trialReads ??= new Set()
+        scope.trialReads.add(exec.token ?? exec)
+      }
       if (scope?.edits && ['write','edit','apply_patch'].includes(exec.name)) {
         scope.mutations ??= new Set()
         scope.mutations.add(exec.token ?? exec)

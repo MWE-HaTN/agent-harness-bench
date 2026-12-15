@@ -10,6 +10,58 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_rollouts_grade_all_files_without_importing_project_code(self):
+        for name in cases.EDIT_ROLLOUT:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                root=Path(tmp)
+                _,files,grade,writes,_=cases.build(name)
+                self.assertEqual(len(files),24)
+                for path,original in files.items():
+                    (root/path).write_bytes(original.encode())
+                count=str(len(writes))
+                self.assertFalse(grade(count,root))
+                expected=set()
+                if name=="soc_window":
+                    for key in ("atlas","silk","elm","moss"):
+                        for ext in (".json",".py"):
+                            path=key+ext
+                            expected.add(path)
+                            value=files[path]
+                            value=value.replace("300","900") if "300" in value else value.replace("5","15",1)
+                            (root/path).write_bytes(value.encode())
+                else:
+                    for key in ("iris","maple","cobalt"):
+                        for ext in (".json",".py","_card.py"):
+                            path=key+ext
+                            expected.add(path)
+                            value=files[path]
+                            value=(value.replace("exported['score']","exported['points']") if ext=="_card.py"
+                                   else value.replace("score","points",1))
+                            (root/path).write_bytes(value.encode())
+                self.assertEqual(writes,expected)
+                self.assertTrue(grade(count,root))
+                self.assertFalse(grade("done "+count,root))
+                for path in files:
+                    p=root/path
+                    saved=p.read_bytes()
+                    p.write_bytes(b"{}" if path.endswith(".json") else b"raise AssertionError()")
+                    self.assertFalse(grade(count,root))
+                    p.write_bytes(saved)
+                self.assertTrue(grade(count,root))
+
+    def test_sampling_requires_complete_sender_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/"samples"
+            check=lambda: runner.sampling_evidence(path,[{},{}])
+            self.assertFalse(check()["temperature_coverage"])
+            path.write_text('"default"\n0.25\n')
+            self.assertEqual(check(),dict(sent_temperatures=["default",0.25],temperature_coverage=True))
+            for text in ('false\n0.25','0.25','"private"\n0.1','null\n1','0.25\n3','bad'):
+                path.write_text(text)
+                self.assertFalse(check()["temperature_coverage"])
+                self.assertNotIn("private",str(check()))
+        self.assertNotIn(list(runner.EDIT_SAMPLING),runner.WEB_POLICIES)
+
     def test_budget_history_uses_unique_completed_steps_from_published_cli_runs(self):
         root=runner.ROOT/"results/published"
         index=json.loads((root/"budget-20261215/history.json").read_text("utf8"))

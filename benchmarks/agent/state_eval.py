@@ -206,7 +206,7 @@ def python_contract_overlay(text, compact):
 
 
 def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no_reasoning=False,
-            compact_python=None, local_title=False, thinking_budget=None):
+            compact_python=None, local_title=False, thinking_budget=None, sample_probe=False):
     """One fresh workspace, session directory, tool store and dsh process per attempt."""
     base = arm == "base-v3"
     ws = root / arm / case
@@ -254,7 +254,10 @@ def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no
                     text += "\n- id: tool-web\n  name: '@deepseek-ai/dsh-tool-web'\n  disabled: true\n"
                 path.write_text(text, encoding="utf-8")
         command=e.DSH
-        if thinking_budget is not None:
+        env.pop("DSH_TRIAL_TEMPERATURE",None)
+        if sample_probe:
+            env["DSH_TRIAL_TEMPERATURE"]="1"
+        if thinking_budget is not None or sample_probe:
             probe=Path(__file__).with_name("budget_probe.mjs").resolve().as_uri()
             command=[command[0],"--import",probe,*command[1:]]
         cmd = command + sum([["--patch", str(p)] for p in overlays], []) + ["--json", question]
