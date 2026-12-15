@@ -10,6 +10,22 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_short_tasks_distinguish_limit_failure_and_missing_facts(self):
+        texts={"retry_notice":"Mia, 132/150 completed (88%). Retry 18 by 17:45.",
+               "average_lesson":"85% khác 88,3% do số câu khác nhau. Vì sao?",
+               "latency_note":"Linh, p95 240ms → 300ms (+25%), vượt 280ms. Hoãn phát hành, kiểm tra 09:15."}
+        for name in cases.SHORT_TASKS:
+            _,files,grade,writes,skills=cases.build(name)
+            _,score=cases.short_task(name)
+            self.assertFalse(files or writes or skills)
+            self.assertTrue(grade(texts[name],None))
+            self.assertFalse(grade("",None))
+            long="x "*40+texts[name]
+            self.assertFalse(grade(long,None))
+            self.assertEqual([k for k,v in score(long).items() if not v],["within_length"])
+            self.assertFalse(grade(texts[name].replace("%",""),None))
+            self.assertTrue(score(texts[name].replace("%",""))["within_length"])
+
     def test_new_exports_reconcile_from_serialized_sources(self):
         import csv
         import math

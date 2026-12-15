@@ -33,6 +33,7 @@ EDIT_TRANSFER = ("config_contract","keyword_migration")
 WORKLOADS = ("project_rename","stable_lesson","run_accounting")
 RECONCILIATION = ("collector_coverage","study_merge")
 DATA_JOINS = ("meter_rollup","source_audit")
+SHORT_TASKS = ("retry_notice","average_lesson","latency_note")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -1142,6 +1143,41 @@ function summary() {
     return question, files, grade, set(), set()
 
 
+def short_task(name):
+    """Check explicit fields separately from length. No content from the model is exported."""
+    if name=="retry_notice":
+        question=("No tools. Write one short English status message to Mia. We received 150 uploads, "
+                  "132 completed, the rest need a retry by 17:45. Include all three counts as digits, "
+                  "the completion rate as a percentage and the retry deadline. At most 13 words.")
+        maximum=13
+        fields={"recipient":r"\bmia\b","total":r"\b150\b","completed":r"\b132\b",
+                "retry_count":r"\b18\b","rate":r"\b88\s*%","action":r"\b(retry|re-try|restart|resubmit|reupload|rerun)",
+                "time":r"\b17:45\b"}
+    elif name=="average_lesson":
+        question=("Không dùng công cụ. Giải thích cho học viên vì sao lấy trung bình hai tỷ lệ đúng có thể sai. "
+                  "Lớp A đúng 8/10 câu, B đúng 45/50 câu. Nêu trung bình hai tỷ lệ và tỷ lệ gộp dạng phần trăm, "
+                  "làm tròn đến một chữ số thập phân nếu cần. Kết thúc bằng một câu hỏi. Không quá 28 từ.")
+        maximum=28
+        fields={"unweighted":r"\b85(?:[.,]0)?\s*%","pooled":r"\b88[.,]3\s*%",
+                "weight":r"trọng|quy mô|cỡ|số câu|số lượng|mẫu|mẫu số|nhiều câu|ít câu|kích thước",
+                "question":r"\?[*_]*$"}
+    elif name=="latency_note":
+        question=("Không dùng công cụ. Gửi Linh một tin bàn giao tiếng Việt. Độ trễ p95 tăng từ 240ms lên "
+                  "300ms, vượt ngưỡng 280ms. Ghi cả ba mốc bằng chữ số, phần trăm tăng, yêu cầu hoãn phát hành "
+                  "và kiểm tra lại lúc 09:15. Tối đa 18 từ.")
+        maximum=18
+        fields={"recipient":r"\blinh\b","initial":r"\b240(?:\s*ms)?\b","final":r"\b300(?:\s*ms)?\b",
+                "limit":r"\b280(?:\s*ms)?\b","percent":r"\b25\s*%","time":r"\b09:15\b",
+                "hold":r"hoãn|dừng|tạm giữ|chưa phát hành|lùi|khoan","check":r"kiểm|đo lại|soát|xem lại|check"}
+    else:
+        raise ValueError(name)
+    def score(text):
+        value=text.strip().casefold()
+        return dict(within_length=0<len(value.split())<=maximum,
+                    **{k:bool(re.search(pattern,value)) for k,pattern in fields.items()})
+    return question,score
+
+
 def handoff(name):
     if name=="queue_update":
         prompt=("Không dùng công cụ. Gửi tin bàn giao ca SOC cho người trực tiếp theo. Trong 240 cảnh báo, "
@@ -1354,6 +1390,9 @@ def project_rename():
 
 
 def build(name):
+    if name in SHORT_TASKS:
+        question,score=short_task(name)
+        return question,{},lambda text,ws:all(score(text).values()),set(),set()
     if name in HANDOFFS:
         return handoff(name)
     if name in SHORT_BRIEFS:
