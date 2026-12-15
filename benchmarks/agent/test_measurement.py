@@ -34,6 +34,8 @@ class MeterTests(unittest.TestCase):
             self.assertEqual((req["repetition_penalty"], req["penalty_last_n"]), (1.02, 512))
             self.assertEqual(req["min_p"], 0)
             self.assertNotIn("arm", req)
+            paired = json.dumps(dict(model=model, seed=123)).encode()
+            self.assertEqual(json.loads(proxy.apply_sampler(paired, name, paired=True))["seed"], 123)
         with self.assertRaises(KeyError):
             proxy.apply_sampler(body, "unknown")
         with self.assertRaises(ValueError):
