@@ -21,10 +21,12 @@
         "top_k": 20,
         "min_p": 0,
         "seed": 20261216,
+        "presence_penalty": 0,
+        "frequency_penalty": 0,
         "repetition_penalty": 1.08,
         "penalty_last_n": 4096
       },
-      "sha256": "e919cd1e1d53daa815fcfdcbcb8374517ccda534f03f2279c82cab8103117eb6"
+      "sha256": "3fa75fc5fde405620c93f429da8720e8e75ecf1e79d9e82a4a83586c0e91e5ec"
     },
     "R1": {
       "sampling": {
@@ -33,10 +35,12 @@
         "top_k": 20,
         "min_p": 0,
         "seed": 20261216,
+        "presence_penalty": 0,
+        "frequency_penalty": 0,
         "repetition_penalty": 1.0,
         "penalty_last_n": 0
       },
-      "sha256": "b339efd021392ddefba93406c3580f141badb961ffd75cbf0de169af1b933d70"
+      "sha256": "e6c447387e9d2207cfebfb4a5ebe1c6b6c66f7537d9a3103d224187a69f2f9db"
     }
   },
   "order": [
@@ -318,7 +322,7 @@
     "--conversation-cache-mib": "2048"
   },
   "runner": "d50af470c8db6678e77b69f33ad3857ef8e63d7b10b0cb4cc2a988435a5a6724",
-  "fixtures": "4c9c089fb9e246753af8e35aac6a6e5e155921b44508186e701d88637bd2d035",
+  "fixtures": "3b468d0055e0c5155daddba439cece94c6af51316a1957ed55371a43f37e046d",
   "source_config": "07f77c682175ce2f944e5e007a0eaa7a5d459c7a904281f4248ccd4bdf7b18ab",
   "audit": "26072eece97c64ff55061479ab6f26e9b281c9c786048324e5b4157dd3f46a49",
   "metric": "exact response, then duplicate normalized four-grams / total, then output tokens, then simpler setting",
