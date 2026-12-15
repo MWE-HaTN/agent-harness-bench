@@ -44,14 +44,16 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 """
 
 
-def eligible_requests(seed, ready):
+def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in (10,11,12,13,14,15,16,17) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in (10,11,12,13,14,15,16,17,18) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
     requests = []
-    for name in daily_cases.REQUESTS:
+    if ready.get("sourceClause") and ready.get("revision")!=18:
+        raise ValueError("Source clause handling requires Guard 18")
+    for name in names:
         prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
         question, files, *_ = daily_cases.with_prefix(name,prefix)
         requests.append([question,list(files)])
@@ -63,7 +65,7 @@ const tools = {getAll:()=>["read","write","glob","skill","mcp__agent_tools__run_
   restrict:()=>()=>{}}
 const agent = {ctx:{tools},session:{},model:{current:()=>({provider:"strata-local"})}}
 const active = installFileFocus({on:(n,fn)=>{hooks[n]=fn}},"inline","legacy","direct",false,true,false,true,
-                                false,false,process.argv[1]==="1")
+                                false,false,process.argv[1]==="1",process.argv[2]==="1")
 const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
   const message = {source:{kind:"user"},content:[{type:"text",text}]}
   hooks["agent/inbox/claimed"]({agent,message,turn:1})
@@ -74,13 +76,14 @@ const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
 })
 process.stdout.write(JSON.stringify(matches))
 """
-    run = subprocess.run(["node","--input-type=module","-e",check,"1" if ready.get("outputKeys") else "0"],
+    run = subprocess.run(["node","--input-type=module","-e",check,"1" if ready.get("outputKeys") else "0",
+                          "1" if ready.get("sourceClause") else "0"],
                          input=json.dumps(requests).encode(),
                          cwd=observe.ROOT,capture_output=True,check=True,timeout=15)
     checks = json.loads(run.stdout)
     if not isinstance(checks,list) or len(checks)!=len(requests) or not all(type(v) is bool for v in checks):
         raise ValueError("Invalid scope check")
-    return [name for name, ok in zip(daily_cases.REQUESTS,checks) if ok]
+    return [name for name, ok in zip(names,checks) if ok]
 
 
 def local_url(url):
@@ -252,8 +255,11 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
+    parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.followup and args.arm not in daily_eval.SOURCE_ARMS:
+        parser.error("--followup requires explicit source restrictions")
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
         parser.error("Select the server's default-workspace")
@@ -271,6 +277,7 @@ def main():
             and ready.get("reviewSources",False) == review_mode
             and bool(ready.get("bareJson")) == (args.arm in daily_eval.BARE_ARMS)
             and bool(ready.get("outputKeys")) == (args.arm=="combined")
+            and bool(ready.get("sourceClause")) == (args.arm=="clause")
             and bool(ready.get("explicitSources")) == (args.arm in daily_eval.SOURCE_ARMS)):
         parser.error("Guard settings do not match the requested arm")
     rules = (root/"harness/SYSTEM.md").read_text(encoding="utf8").strip()
@@ -282,8 +289,9 @@ def main():
     print(path.parent.name,flush=True)
     names = daily_cases.WEB_TASKS
     if args.arm in daily_eval.SOURCE_ARMS:
-        names = eligible_requests(seed, ready)
-        coverage = dict(eligible=names,skipped=[name for name in daily_cases.REQUESTS if name not in names])
+        requested = daily_cases.REQUESTS + (daily_cases.FOLLOWUP if args.followup else ())
+        names = eligible_requests(seed, ready, requested)
+        coverage = dict(eligible=names,skipped=[name for name in requested if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")
         print(json.dumps(coverage),flush=True)
         if not names:

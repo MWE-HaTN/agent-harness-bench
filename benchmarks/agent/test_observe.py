@@ -64,6 +64,15 @@ class TraceTests(unittest.TestCase):
                 path.write_bytes(json.dumps(dict(row,**diff)).encode())
                 self.assertIsNone(web_eval.transport_counts(path,0,["run_python"]))
 
+    def test_post_freeze_web_sources_require_matching_policy(self):
+        ready = dict(revision=18,explicitSources=True,fileFocus=True,dailyFocus="legacy",
+                     listedReads="direct",readFirst=True,sourceClause=True)
+        names = web_eval.daily_cases.REQUESTS + web_eval.daily_cases.FOLLOWUP
+        self.assertEqual(web_eval.eligible_requests("fresh",ready,names),list(names))
+        self.assertEqual(len(web_eval.eligible_requests("fresh",dict(ready,sourceClause=False),names)),12)
+        with self.assertRaises(ValueError):
+            web_eval.eligible_requests("fresh",dict(ready,revision=17),names)
+
     def test_shared_web_runs_only_with_a_verified_exclusive_data_list(self):
         ready = dict(revision=10, explicitSources=True, fileFocus=True, dailyFocus="legacy",
                      listedReads="direct", readFirst=True)

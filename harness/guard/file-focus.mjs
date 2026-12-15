@@ -103,21 +103,35 @@ function readList(message, intro = /(?:chỉ đọc|only read|read only)\s+/iu) 
 
 // A direct, exclusive list of local data sources can stand on its own.
 // Preserve the normal catalog for discovery, mixed work and ambiguous text.
-function explicitInputs(message, outputKeys=false) {
+function explicitInputs(message, outputKeys=false, sourceClause=false) {
   if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
       message.content[0].type !== 'text') return
-  const text = message.content[0].text
+  let text = message.content[0].text
   if (text.length > 2400 || /[\x60$@<>]|https?:|www\./iu.test(text)) return
+  if (sourceClause) {
+    // Only the first sentence can grant reads. Interpret numeric intervals
+    // and time fields in the description without changing any model input.
+    const end = text.search(/\.(?=\s)/u)
+    if (end > 0) {
+      const body = text.slice(end+1)
+        .replace(/(?<![\p{L}\p{N}_.])[(\[]\s*-?\d+\s*,\s*-?\d+\s*[\])](?![\p{L}\p{N}_])/gu,' ')
+        .replace(/((?:thời (?:điểm|gian)|ngày|giờ|phút|giây)\s+)gửi(?=\s)/giu,'$1')
+      text = text.slice(0,end+1)+body
+      message = {source:message.source,content:[{type:'text',text}]}
+    }
+  }
   if (/\b(?:api|online|web|browser|internet|network|search|git|shell|powershell|terminal|npm|plugin|skill|subagent|run|execute|script|python|sql|excel|command|tools?)\b/iu.test(text)) return
   if (/tra cứu|tìm kiếm|trình duyệt|mạng|công cụ|chạy |gửi |đăng |sửa |tạo |cập nhật |xóa |xoá |lưu (?:vào|ra|tệp|file)|ghi (?:vào|ra|đè|tệp|file)|viết (?:vào|ra|tệp|file)/iu.test(text)) return
   if (/\b(?:write|save|send|create|upload|download|delete|update|modify|edit|patch|append|rename|move|copy)\b/iu.test(text)) return
   const intro = /^\s*(?:chỉ (?:đọc|(?:sử dụng|dùng)(?: dữ liệu)? (?:trong|từ))|dựa (?:duy nhất|hoàn toàn) vào|read only|only read|use only(?: data from)?|based only on)\s+/iu
   if (!intro.test(text) || !jsonOutput(text)) return
-  if (outputKeys) {
+  if (outputKeys || sourceClause) {
     // A slash between two identifiers in the final JSON output specification
     // can describe a key. Only the preceding literal input list grants reads.
     const end = text.match(/(?:^|[.!?]\s+)(?:chỉ (?:trả(?: về| lời)?|xuất|in)|(?:return|output|respond with) only)\s+json\b[^.!?\r\n]*[.!]?\s*$/iu)
-    if (end && !/\b(?:read|open|load|from|use|path|folder|file|directory|include|fetch)\b|đọc|mở |nạp |từ |dùng |tệp|đường dẫn/iu.test(end[0])) {
+    if (end && !/\b(?:read|open|load|from|use|path|folder|file|directory|include|fetch)\b|đọc|mở |nạp |dùng |tệp|đường dẫn/iu.test(end[0])) {
+      const from = sourceClause ? /từ\s+[\p{L}\p{N}_-]+\//iu : /từ /iu
+      if (from.test(end[0])) return readList(message, intro)
       const clause = end[0].replace(/(?<![\p{L}\p{N}_./\\-])[\p{L}_][\p{L}\p{N}_-]*\/[\p{L}_][\p{L}\p{N}_-]*(?![\p{L}\p{N}_/\\-])/gu, 'key')
       if (clause !== end[0]) {
         const parsed = text.slice(0,end.index)+clause
@@ -163,7 +177,7 @@ function jsonOutput(text) {
 
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
                                  skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false,
-                                 outputKeys = false) {
+                                 outputKeys = false, sourceClause = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -183,7 +197,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (agent.model?.current()?.provider !== 'strata-local') return
     const original = daily ? taskScope(message, daily) : undefined
     const exclusive = !original && daily && listedReads === 'direct' && explicitSources
-      ? explicitInputs(message, outputKeys) : undefined
+      ? explicitInputs(message, outputKeys, sourceClause) : undefined
     const scope = exclusive ? 'read' : original
     if (!scope && !offlineFiles(message)) return
     const tools = agent.ctx?.tools

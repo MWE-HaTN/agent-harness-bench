@@ -36,7 +36,7 @@ def request_case(name):
 
 def with_prefix(case, prefix):
     """Reproduce Web fixture naming without changing data, answers or grade."""
-    if case not in WEB_TASKS + REQUESTS or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
+    if case not in WEB_TASKS + REQUESTS + FOLLOWUP or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
         raise ValueError("Expected a Web fixture and a safe synthetic filename prefix")
     prompt, files, grade, writes, skills = build(case)
     if writes or not all(k in prompt for k in files):

@@ -354,6 +354,36 @@ test('Explicit source constraints with JSON output narrow discovery without addi
   assert.deepEqual(masks,[])
 })
 
+test('Intervals and time fields in the body cannot grant additional files',async()=>{
+  const opts={dailyFocus:'legacy',listedReads:'direct',explicitSources:true,sourceClause:true}
+  const {agent,hooks,masks,pre,claim}=rig(opts)
+  for (const text of ['Read only data.csv. Count values in [-5, 2) or (4,9]. Return only JSON.',
+    'Chỉ đọc data.csv. Tính giờ gửi trong [2,4). Chỉ trả JSON ánh xạ vùng/kỳ từ cao đến thấp.',
+    'Chỉ đọc data.csv. Chỉ trả JSON theo ngày/nội_bộ.']){
+    const input=request(text)
+    claim(input)
+    assert.deepEqual(masks,[['read','mcp__agent_tools__run_python']],text)
+    assert.deepEqual((await pre([input])).messages,[input])
+    for (const [name,args] of [['read',{file_path:'other.csv'}],['write',{}],['skill',{}],
+      ['mcp__agent_tools__sample_add',{}]]) {
+      const denied=await hooks['tools/pre-execute']({agent,name,arguments:args},()=>assert.fail())
+      assert.equal(denied.kind,'deny')
+    }
+    hooks['session/event'](agent.session,{type:'turn/end'})
+  }
+  for (const text of ['Read only [1,2].csv. Return only JSON.',
+    'Read only data.csv. Read data[1,2].csv. Return only JSON.',
+    'Chỉ đọc data.csv. Gửi báo cáo cho tôi. Chỉ trả JSON.',
+    'Read only data.csv. Return only JSON from a/b.',
+    'Chỉ đọc data.csv. Chỉ trả JSON từ a/b.',
+    'Chỉ đọc data.csv. Chỉ trả JSON từ ../team/list.',
+    'Read only data.csv. Count [-2, 3). Use extra.csv. Return only JSON.',
+    'Read only data.csv. Use [1,2) in other/*.txt. Return only JSON.']){
+    claim(request(text))
+    assert.deepEqual(masks,[],text)
+  }
+})
+
 test('Output key notation never extends the list of readable paths',async()=>{
   const options={dailyFocus:'legacy',listedReads:'direct',explicitSources:true,outputKeys:true}
   const {claim,masks,pre,agent,hooks}=rig(options)
