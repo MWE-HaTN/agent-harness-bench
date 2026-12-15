@@ -1,0 +1,33 @@
+import unittest
+
+import study_report as report
+
+
+class SummaryTests(unittest.TestCase):
+    def test_excluding_timeout_does_not_redefine_k(self):
+        rows=[dict(case=case,passed=i!=1 or case=="a",timeout=i==1 and case=="b")
+              for case in ("a","b") for i in range(5)]
+        self.assertEqual(report.passes(rows,5),["9/10 (90.0%)","2/2 (100.0%)","1/2 (50.0%)"])
+        complete=report.passes([r for r in rows if not r["timeout"]],5)
+        self.assertEqual(complete,["9/9 (100.0%)","1/1 (100.0%)","1/1 (100.0%)"])
+
+    def test_no_mean_of_percentages_or_zero_imputation(self):
+        rows=[dict(input_tokens=100,cached_tokens=90,uncached_tokens=10),
+              dict(input_tokens=20,cached_tokens=0,uncached_tokens=20),
+              dict(input_tokens=30,cached_tokens=None,uncached_tokens=None)]
+        self.assertEqual(report.cache(rows),"90/120 (75.0%)")
+        self.assertEqual(report.total(rows,"uncached_tokens"),"30 (2/3)")
+        self.assertEqual(report.timing([None,1,2,3,4]),"2.500 / 4.000 (4)")
+
+    def test_only_real_reviews(self):
+        rows=[dict(draft=None if x is None else dict(dung_toan_bo=x),final=dict(dung_toan_bo=y))
+              for x,y in [(True,False),(False,True),(True,True),(True,True),(False,False),(None,False)]]
+        self.assertEqual(report.reviews(rows),[1,1,2,1])
+
+    def test_schedule_and_oracle_errors_stop_publication(self):
+        item=dict(case="a",index=1)
+        plan=dict(order=[item],tasks={"a":{"eligible":True}})
+        for rows in ([],[dict(item,status="excluded")],[dict(item,status=0,errors=["loi-oracle"])],
+                     [dict(item,status=0,index=2)]):
+            with self.assertRaises(ValueError):
+                report.validate(plan,rows)
