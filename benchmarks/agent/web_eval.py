@@ -44,7 +44,13 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
     const reject = page.getByRole('button',{name:'Reject',exact:true})
     const deadline = Date.now()+182000
     while (await stop.isVisible()) {
-      if (Date.now()>=deadline) throw Error('turn timeout')
+      if (Date.now()>=deadline) {
+        const shown = (await page.locator('body').innerText()).replace(/\s+/gu,' ')
+        if (page.url()!==trialURL || !shown.includes(input.prompt.replace(/\s+/gu,' '))) throw Error('unexpected session')
+        await stop.click({timeout:2000})
+        process.exitCode=3
+        break
+      }
       if (await reject.count()===1 && await reject.isVisible()) {
         const shown = (await page.locator('body').innerText()).replace(/\s+/gu,' ')
         if (page.url()!==trialURL || !shown.includes(input.prompt.replace(/\s+/gu,' '))) throw Error('unexpected session')
@@ -203,6 +209,18 @@ def transport_counts(path, position, tools):
     return sum(bool(row.get("text_inputs")) for row in rows)
 
 
+def timed_out_row(name, arm, ready, all_events, turn, info, workspace, files, state):
+    return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,
+                approval_requests=sum(e["type"]=="approval/asked" for e in turn),
+                steps=info["steps"], tools=[c["name"] for c in info["calls"]],
+                tokens=info["tokens"], seconds=info["sec"], repeats=info["repeats"],
+                review=info["review"], stop=info["stop"], flags=[*info["flags"],"web_timeout"],
+                scope_ok=within_files(turn,workspace,files), state_ok=state, answer_ok=False, passed=False,
+                **daily_eval.turn_times(turn), **daily_eval.generation_costs(turn),
+                **daily_eval.stream_times(turn), **daily_eval.cache_accounting(turn),
+                **daily_eval.request_costs(all_events))
+
+
 def run(name, arm, seed, workspace, url, ready, log, rules):
     prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
     question,files,grade,_,_ = daily_cases.with_prefix(name,prefix)
@@ -224,7 +242,8 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         since = time.time()
         browser = subprocess.run(["node","-e",BROWSER],env=env,capture_output=True,timeout=212,
                                  input=json.dumps(dict(url=url,prompt=question)).encode())
-        if browser.returncode:
+        timed_out = browser.returncode==3
+        if browser.returncode and not timed_out:
             raise RuntimeError("Check browser, login, workspace and model before continuing")
         while not (found := matching_session(workspace,question,since)):
             if time.time()-since > 220:
@@ -239,6 +258,11 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         with log.open("rb") as stream:
             stream.seek(position)
             trace = [json.loads(line) for line in stream if line.strip()]
+        if timed_out:
+            # A cancelled turn can end before the normal stop hook. Keep its
+            # metered usage and failure even when that audit never arrived.
+            return timed_out_row(name, arm, ready, all_events, turn, info, workspace, files,
+                                 all(intact(path,data) for path,data in created.items()))
         guard = source_audit(trace,arm,info["review"])
         answer = next((observe.visible(e["data"]["message"]) for e in reversed(turn)
                        if e["type"]=="assistant/message"),"")
@@ -291,14 +315,15 @@ def main():
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
+    parser.add_argument("--transfer-files",action="store_true",help="Only check the additional static workloads")
     parser.add_argument("--all-static",action="store_true",help="Check static and transfer fixtures for exclusive access")
     parser.add_argument("--static-files",action="store_true",help="Only static files with a verified exclusive read list")
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
-    if (args.static_files or args.all_static) and (
+    if (args.static_files or args.all_static or args.transfer_files) and (
             not isinstance(daily_eval.STATIC_MODES.get(args.arm), str) or args.event_logs or
-            args.followup or args.field_check or (args.static_files and args.all_static)):
+            args.followup or args.field_check or sum((args.static_files,args.all_static,args.transfer_files))>1):
         parser.error("Static files require a separate trial with static JSON support")
     if args.event_logs and (args.followup or args.field_check):
         parser.error("Run event exports separately")
@@ -342,6 +367,8 @@ def main():
             requested += daily_cases.FIELD_CHECK
         if args.event_logs:
             requested = tuple(dict.fromkeys(daily_cases.EVENT_LOGS + daily_cases.LINE_LOGS))
+        if args.transfer_files:
+            requested = daily_cases.SOURCE_TRANSFER
         if args.static_files or args.all_static:
             requested = daily_cases.WEB_STATIC + (daily_cases.SOURCE_TRANSFER if args.all_static else ())
         names = eligible_requests(seed, ready, requested)

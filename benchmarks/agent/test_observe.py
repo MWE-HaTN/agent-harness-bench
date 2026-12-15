@@ -56,6 +56,19 @@ class TraceTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             web_eval.source_audit([audit,end],"paths",True)
 
+    def test_web_timeout_is_a_failure_even_if_an_answer_arrives(self):
+        turn=sample()
+        info=observe.evaluate(HEADER,turn,{})
+        self.assertTrue(info["completed"])
+        row=web_eval.timed_out_row("example","one-source",dict(revision=26),[HEADER]+turn,
+                                  turn,info,Path("."),{},None)
+        self.assertIn("web_timeout",row["flags"])
+        self.assertFalse(row["passed"])
+        self.assertFalse(row["answer_ok"])
+        self.assertIsNone(row["state_ok"])
+        self.assertEqual(row["tokens"],74)
+        self.assertNotIn("private",json.dumps(row))
+
     def test_transport_count_omits_arguments_and_rejects_concurrent_sessions(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)/"calls.jsonl"
