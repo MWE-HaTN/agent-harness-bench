@@ -14,6 +14,19 @@ from test_observe import HEADER, message, sample
 
 
 class StateTests(unittest.TestCase):
+    def test_python_contract_is_explicit_and_scoped_to_one_overlay(self):
+        raw = (se.ROOT / "benchmarks/agent/overlay-harness.yml").read_text(encoding="utf8")
+        for flag, mode in ((True,"compact"),(False,"standard")):
+            variant = se.python_contract_overlay(raw,flag)
+            line = f"          AGENT_TOOLS_PYTHON_CONTRACT: {mode}\n"
+            self.assertEqual(variant.count(line),1)
+            self.assertEqual(variant.replace(line,""),raw)
+            with self.assertRaises(ValueError):
+                se.python_contract_overlay(variant,flag)
+        for invalid in ("",raw+raw):
+            with self.assertRaises(ValueError):
+                se.python_contract_overlay(invalid,True)
+
     def test_focus_trials_include_all_arms_and_failures(self):
         path = se.ROOT / "results/published/focus-20261214/trials.jsonl"
         rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]

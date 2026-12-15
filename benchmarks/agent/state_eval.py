@@ -180,7 +180,16 @@ def request_no_reasoning(overlay):
         model, '            reasoningEfforts: {"off": "none", "high": "high"}\n' + model)
 
 
-def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no_reasoning=False):
+def python_contract_overlay(text, compact):
+    line = "          AGENT_TOOLS_MODE: "
+    if text.count(line) != 1 or "AGENT_TOOLS_PYTHON_CONTRACT:" in text:
+        raise ValueError("Expected one agent tools environment")
+    mode = "compact" if compact else "standard"
+    return text.replace(line, f"          AGENT_TOOLS_PYTHON_CONTRACT: {mode}\n" + line)
+
+
+def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no_reasoning=False,
+            compact_python=None):
     """One fresh workspace, session directory, tool store and dsh process per attempt."""
     base = arm == "base-v3"
     ws = root / arm / case
@@ -205,6 +214,9 @@ def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no
         for name in e.ARMS[arm] + (["overlay-guard.yml"] if base else []):
             path = e.render_overlay(name, arm, case, trace)
             overlays.append(path)
+            if name == "overlay-harness.yml" and compact_python is not None:
+                text = python_contract_overlay(path.read_text(encoding="utf8"), compact_python)
+                path.write_text(text, encoding="utf8")
             if name == "overlay-guard.yml" and guard:
                 with path.open("a", encoding="utf-8") as f:
                     for option, value in guard.items():

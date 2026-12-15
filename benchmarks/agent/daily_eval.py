@@ -21,12 +21,13 @@ PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
 CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
-                 "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy"}
+                 "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
+                 "contract": "legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
                "staged-ab": ["worker", "staged"], "data-ab": ["bounded", "data"],
-               "web-policy-ab": ["bounded", "staged"]}
+               "web-policy-ab": ["bounded", "staged"], "contract-ab": ["staged", "contract"]}
 
 
 def rule_versions(*, working=False):
@@ -111,6 +112,66 @@ def cache_accounting(events):
     return dict(main_cache_read=read, main_input_excluding_cache_reads=new, main_total=total)
 
 
+def generation_costs(events):
+    """Attribute only completed steps. No tool arguments or model content leave the process."""
+    costs = {}
+    start = message = None
+    tools = []
+    waiting = {}
+    elapsed = 0
+    for ev in events:
+        kind = ev.get("type")
+        if kind == "step/start":
+            if start is not None:
+                return {}
+            start = ev.get("time")
+            tools = []
+            elapsed = 0
+        elif kind == "assistant/message":
+            if start is None or message is not None:
+                return {}
+            message = ev
+        elif kind == "tool/call":
+            if message is None:
+                return {}
+            details = ev.get("data",{})
+            tools.append(details.get("name"))
+            call_id = details.get("callId")
+            if not isinstance(call_id, str) or call_id in waiting or type(ev.get("time")) is not int:
+                return {}
+            waiting[call_id] = ev["time"]
+        elif kind == "tool/result":
+            call_id = ev.get("data",{}).get("message",{}).get("toolCallId")
+            if not isinstance(call_id, str) or call_id not in waiting or type(ev.get("time")) is not int:
+                return {}
+            delta = ev["time"] - waiting.pop(call_id)
+            if delta < 0:
+                return {}
+            elapsed += delta
+        elif kind == "step/end":
+            if message is None or waiting:
+                return {}
+            usage = message.get("data",{}).get("usage") or {}
+            ms, tokens, total = message.get("time"), usage.get("outputTokens"), usage.get("totalTokens")
+            if any(type(x) is not int for x in (start,ms,tokens,total)) or ms < start or not 0 <= tokens <= total:
+                return {}
+            # One generation can request several tools. Charge it exactly once.
+            bucket = ("response" if not tools else
+                      "python" if all(n == "mcp__agent_tools__run_python" for n in tools) else
+                      "mixed" if "mcp__agent_tools__run_python" in tools else "other_tools")
+            item = costs.setdefault(bucket,dict(steps=0,model_ms=0,prompt=0,output=0,calls=0,call_ms=0))
+            item["steps"] += 1
+            item["model_ms"] += ms - start
+            item["prompt"] += total - tokens
+            item["output"] += tokens
+            item["calls"] += len(tools)
+            item["call_ms"] += elapsed  # summed durations can overlap, never add to wall time
+            start = message = None
+    if not costs or (start is not None and any(e["type"] == "turn/end" for e in events)):
+        return {}
+    return {"step_costs":costs}
+
+
 def step_counters(events, *, allow_partial=False):
     """Return complete per-step counts without any message, argument or model text."""
     steps = []
@@ -181,6 +242,7 @@ def events_summary(path, times=None):
                     times.update(turn_times(events))
                     times.update(cache_accounting(events))
                     times.update(step_counters(events, allow_partial=True))
+                    times.update(generation_costs(events))
                 return *review_snapshot(events), errors, syntax_errors
         except (OSError, ValueError, EOFError, zstd.ZstdError, KeyError, TypeError):
             pass
@@ -224,15 +286,16 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
              "listedReads": ("data" if arm == "data" else "direct" if arm in (
-                 "bounded", "compact", "plain", "index", "worker", "staged") else arm == "listed"),
-             "readWorker": arm in ("worker", "staged", "data"), "readFirst": arm == "staged",
+                 "bounded", "compact", "plain", "index", "worker", "staged", "contract") else arm == "listed"),
+             "readWorker": arm in ("worker", "staged", "data", "contract"), "readFirst": arm in ("staged", "contract"),
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
         return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
-        e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain")
+        e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
+        compact_python=arm == "contract" if arm in ("staged", "contract") else None)
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
     m = e.metrics.measure(ev, trace, None, status_text)
@@ -284,6 +347,26 @@ def longest_streak(calls):
         run = run + 1 if name == last else 1
         last, longest = name, max(run, longest)
     return longest
+
+
+def cost_summary(group):
+    """Aggregate observed steps, separating partial sessions from complete traces."""
+    complete = partial = 0
+    buckets = {}
+    for row in group:
+        costs = row.get("step_costs")
+        if not costs:
+            continue
+        count = sum(item["steps"] for item in costs.values())
+        if row.get("stop") == "completed" and count == row.get("steps"):
+            complete += 1
+        else:
+            partial += 1
+        for key,item in costs.items():
+            merged = buckets.setdefault(key,{})
+            for field in ("steps","model_ms","prompt","output","calls","call_ms"):
+                merged[field] = merged.get(field,0) + item[field]
+    return dict(complete=complete, partial=partial, missing=len(group)-complete-partial, observed=buckets)
 
 
 def generation_summary(group):
@@ -343,6 +426,7 @@ def summarize(rows):
                  for r in group]
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
                            generations=generation_summary(group),
+                           step_costs=cost_summary(group),
                            reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),

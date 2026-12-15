@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -16,6 +17,46 @@ import workflows
 spec = importlib.util.spec_from_file_location("metered_proxy", Path(__file__).resolve().parents[2]/"harness"/"proxy.py")
 proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
+
+
+class ToolTransport(unittest.TestCase):
+    def setUp(self):
+        source = Path(__file__).resolve().parents[2] / "harness" / "agent_tools.py"
+        module = importlib.util.spec_from_file_location("tools_under_test", source)
+        self.tools = importlib.util.module_from_spec(module)
+        with patch.dict(os.environ, {"AGENT_TOOLS_MODE":"host"}):
+            module.loader.exec_module(self.tools)
+
+    def test_contract_changes_description_only_on_host(self):
+        def catalog(mode):
+            with patch.dict(os.environ, {"AGENT_TOOLS_PYTHON_CONTRACT":mode}):
+                items = self.tools.handle({"method":"tools/list"})["tools"]
+            return {tool["name"]: tool for tool in items}
+        normal, compact = catalog("standard"), catalog("compact")
+        self.assertEqual(normal,catalog("unknown"))
+        description = compact["run_python"].pop("description")
+        self.assertLess(len(description),len(normal["run_python"].pop("description")))
+        self.assertEqual(compact,normal)
+        with patch.object(self.tools, "MODE","vm"):
+            self.assertEqual(catalog("compact"),catalog("standard"))
+
+    def test_permission_and_exit_code_reach_mcp_and_log_without_poisoning_next_call(self):
+        m = self.tools
+        call = {"method":"tools/call","params":{"name":"run_python","arguments":{"code":"print(1)"}}}
+        with tempfile.TemporaryDirectory() as temp, patch.object(m,"HOST_SAMPLES",Path(temp)), \
+                patch.object(m,"_log_call") as log, patch.object(m,"_policy",return_value=("allow",[])), \
+                patch.object(m,"_host_run") as run:
+            for value, error in [((0,"1","warning"),False), ((1,"","exception"),True),
+                                 ((0,"","PermissionError: [rào chắn] denied"),True),
+                                 (m.subprocess.TimeoutExpired("test",1),True),
+                                 (m.ToolsMissing("missing"),True), ((0,"1",""),False)]:
+                run.side_effect = [value]
+                self.assertIs(m.handle(call)["isError"],error)
+                self.assertIs(log.call_args.args[-1],error)
+            with patch.object(m,"_policy",return_value=("deny",["policy"])):
+                self.assertTrue(m.handle(call)["isError"])
+                self.assertTrue(log.call_args.args[-1])
+            self.assertEqual(run.call_count,6)
 
 
 class FormatReview(unittest.TestCase):

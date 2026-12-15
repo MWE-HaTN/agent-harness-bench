@@ -10,6 +10,36 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_step_costs_exclude_content_and_charge_multi_call_once(self):
+        def step(*tools):
+            return [{"type":"step/start","time":10},
+                    {"type":"assistant/message","time":35,"data":{"text":"private",
+                      "usage":{"outputTokens":8,"totalTokens":23}}},
+                    *[{"type":"tool/call","time":40,"data":{"name":t,"arguments":"private","callId":str(i)}}
+                      for i,t in enumerate(tools)],
+                    *[{"type":"tool/result","time":45,"data":{"message":{"toolCallId":str(i)}}}
+                      for i in reversed(range(len(tools)))],
+                    {"type":"step/end"}]
+        py = "mcp__agent_tools__run_python"
+        events = step("read","read") + step(py) + step(py,py) + step(py,"private") + step()
+        costs = runner.generation_costs(events)["step_costs"]
+        self.assertEqual(costs["python"],dict(steps=2,model_ms=50,output=16,prompt=30,calls=3,call_ms=15))
+        self.assertFalse(runner.generation_costs([e for e in step(py) if e["type"] != "tool/result"]))
+        self.assertEqual(costs["response"]["steps"],1)
+        group = [dict(steps=5,stop="completed",step_costs=costs), dict(steps=6,step_costs=costs),{}]
+        summary = runner.cost_summary(group)
+        self.assertEqual((summary["complete"],summary["partial"],summary["missing"]),(1,1,1))
+        self.assertEqual(summary["observed"]["python"]["model_ms"],100)
+        self.assertEqual(summary["observed"]["python"]["call_ms"],30)
+        self.assertEqual(runner.cost_summary([{}])["observed"],{})
+        self.assertEqual(costs["python"]["model_ms"],50)
+        self.assertEqual(costs["mixed"]["calls"],2)
+        self.assertEqual(costs["other_tools"]["model_ms"],25)
+        self.assertNotIn("private",json.dumps(costs))
+        self.assertEqual(runner.generation_costs(events + step()[:-1])["step_costs"],costs)
+        self.assertFalse(runner.generation_costs(events[:-1]+[{"type":"turn/end"}]))
+        self.assertFalse(runner.generation_costs(events[1:]))
+
     def test_fresh_fixtures_and_strict_answers(self):
         for name, expected in (("coverage_report", {"e":["log"],"g":["log"]}),
                                ("lab_attendance", {"A":33,"B":50,"C":50}),

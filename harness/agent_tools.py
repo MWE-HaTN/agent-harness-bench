@@ -228,9 +228,13 @@ def host_run_python(code, t):
             rc, so, se = _host_run([TOOLS_PY, "-I", "-X", "utf8", str(GUARD / "py_runner.py"), str(cf), tmp, str(HOST_SAMPLES)],
                                    timeout=t, env_extra={"TEMP": tmp, "TMP": tmp}, cwd=tmp)
         except subprocess.TimeoutExpired:
+            LAST["python_failed"] = True
             return f"[hết {t} giây, đã dừng]"
         except ToolsMissing as e:
+            LAST["python_failed"] = True
             return "Lỗi cấu hình harness: " + str(e)
+        if rc != 0:
+            LAST["python_failed"] = True
         se = se.replace(str(cf), "<code>")
         if "[rào chắn]" in se:
             LAST["blocked"] = "py_runner: " + (re.search(r"\[rào chắn\][^\n]*", se).group(0))[:200]
@@ -596,6 +600,8 @@ def run_python(code, timeout_s=30):
         out = host_run_python(code, t)
     else:
         rc, so, se = vm(f"{DOCKER} timeout {t} python -I -", stdin=code, timeout=t + 60)
+        if rc != 0:
+            LAST["python_failed"] = True
         out = so + (("\n[stderr]\n" + se[-3000:]) if se.strip() else "")
         if rc == 124:
             out += f"\n[hết {t} giây, đã dừng]"
@@ -779,6 +785,16 @@ def _log_call(name, args, text, sec, err):
     log(entry)
 
 
+def tool_description(name, default):
+    # Opt in only on the host. This changes tool metadata, never the prompt,
+    # permissions, Python implementation or data visible to a call.
+    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "compact":
+        return ("Python 3.14 trên máy thật, mỗi lần là tiến trình mới. Không có quyền đọc thư mục làm việc. "
+                "Đầu vào là dữ liệu trong code hoặc mẫu chỉ đọc ở /samples/<sha256>. "
+                "Chỉ ghi tệp tạm tương đối. Không mạng, tiến trình con, DLL hay thực thi mẫu. In kết quả bằng print().")
+    return default
+
+
 def handle(m):
     meth, mid = m.get("method"), m.get("id")
     if meth == "initialize":
@@ -788,7 +804,7 @@ def handle(m):
     if meth == "ping":
         return {}
     if meth == "tools/list":
-        return {"tools": [{"name": n, "description": d,
+        return {"tools": [{"name": n, "description": tool_description(n, d),
                            "inputSchema": {"type": "object", "properties": props, "required": req}}
                           for n, (_, d, props, req) in TOOLS.items()]}
     if meth == "tools/call":
@@ -804,6 +820,8 @@ def handle(m):
             text, err = "Quá thời gian chạy công cụ.", True
         except Exception as e:  # lỗi hiện rõ cho model, không giả thành công
             text, err = f"Lỗi {type(e).__name__}: {e}", True
+        if name == "run_python" and (LAST.get("blocked") or LAST.get("python_failed")):
+            err = True
         _log_call(name, args, text, round(time.time() - t0, 1), err)
         return {"content": [{"type": "text", "text": text}], "isError": err}
     if mid is None:   # thông báo (notifications/*): không trả lời
