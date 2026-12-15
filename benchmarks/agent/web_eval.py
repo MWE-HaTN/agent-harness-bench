@@ -1,4 +1,4 @@
-"""Run the read-only Web fixtures on a local dsh instance, one new turn per case."""
+"""Run local dsh Web fixtures, using a private temporary workspace for every editing task."""
 import argparse
 from compression import zstd
 import hashlib
@@ -20,6 +20,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_CORE || 'playwright-core')
 const input = JSON.parse(fs.readFileSync(0,'utf8'))
 ;(async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true})
+  let unregister
   try {
     const page = await browser.newPage({viewport:{width:1380,height:900}})
     page.setDefaultTimeout(8000)
@@ -27,9 +28,39 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
     await page.waitForTimeout(1700)
     await page.getByRole("button",{name:"New session",exact:true}).last().click()
     await page.waitForTimeout(900)
+    if(input.isolated){
+      const root=require("node:path")
+      const name=root.basename(input.isolated)
+      if(root.dirname(input.isolated)!==root.resolve(require("node:os").tmpdir()) ||
+          !/^dsh-work-[a-z0-9_]{8}$/.test(name) ||
+          new URL(page.url()).origin!==new URL(input.url).origin) throw Error("unexpected workspace")
+      const call=(method,request)=>page.evaluate(async({method,request})=>{
+        const r=await fetch('/api/'+method,{method:'POST',redirect:'error',
+          headers:{'content-type':'application/json'},
+          body:JSON.stringify({type:'client-request',rpcId:'bench-'+crypto.randomUUID(),method,payload:{args:{request}}})})
+        const packet=await r.json()
+        if(!r.ok || packet.result?.ok!==true) throw Error('workspace registry')
+        return packet.result.value
+      },{method,request})
+      const {workspace:w,created}=await call('workspace/create',{path:input.isolated})
+      if(!created || w.path!==input.isolated || !w.workspaceId || w.sessionIds.length) throw Error('workspace conflict')
+      // This dsh API removes only a registration. Session records and files are retained.
+      unregister=async()=>{
+        if(new URL(page.url()).origin!==new URL(input.url).origin) throw Error('unexpected origin')
+        const result=await call('workspace/delete',{workspaceId:w.workspaceId})
+        if(result.deleted!==true) throw Error('workspace cleanup')
+      }
+      const button=page.getByRole('button',{name:'Choose workspace'})
+      await button.click()
+      const item=page.getByRole('menuitem').filter({hasText:name})
+      await item.waitFor({state:'visible'})
+      if(await item.count()!==1) throw Error("workspace ambiguity")
+      await item.click()
+      await page.waitForTimeout(500)
+    }
     const editor=page.locator('[contenteditable=true][role=textbox]').last()
     const workspace = await page.getByRole('button',{name:'Choose workspace'}).innerText()
-    if (!workspace.includes("Default workspace") ||
+    if (!workspace.includes(input.isolated ? require("node:path").basename(input.isolated) : "Default workspace") ||
         !await page.locator('[aria-label*="current Qwen4-35B-A3B"]').count() ||
         (await editor.innerText()).trim()) throw Error('unexpected session')
     await editor.click()
@@ -38,7 +69,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
     const stop = page.locator('[aria-label="Stop generating"],[aria-label="Stop generation"],[aria-label="Stop response"],[aria-label="Stop"]').first()
     await stop.waitFor({state:'visible',timeout:5000}).catch(()=>{})
     await page.waitForTimeout(1500)
-    // A read-only trial cannot approve extra permissions. Only reject on the
+    // A trial cannot approve extra permissions. Only reject on the
     // page that this process opened, while the exact synthetic prompt is shown.
     const trialURL = page.url()
     const reject = page.getByRole('button',{name:'Reject',exact:true})
@@ -58,7 +89,9 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
       }
       await page.waitForTimeout(350)
     }
-  } finally { await browser.close() }
+  } finally {
+    try { if(unregister) await unregister() } finally { await browser.close() }
+  }
 })().catch(()=>{process.exitCode=1})
 """
 
@@ -252,15 +285,129 @@ def brief_audit(trace,arm,reviewed):
     return guard
 
 
+EDIT_TASKS = ("refactor","project_rename")+daily_cases.EDIT_TRANSFER+daily_cases.EDIT_HOLDOUT
+
+
+def edit_preflight(names,ready):
+    """Only submit known synthetic projects to a guard that restricts these prompts to edits."""
+    if not (ready.get("verifyEdits") and ready.get("fileFocus") and ready.get("dailyFocus")=="legacy"
+            and ready.get("revision")==29 and names and set(names)<=set(EDIT_TASKS)):
+        raise ValueError("Expected verified edit support")
+    questions=[]
+    for name in names:
+        prompt,files,_,writes,_=daily_cases.build(name)
+        if (not writes or not writes<=files.keys() or
+                any(Path(f).name!=f or Path(f).suffix not in (".py",".md",".json") for f in files)):
+            raise ValueError("Unsupported synthetic project")
+        questions.append(prompt)
+    code="""
+import {taskScope} from './harness/guard/file-focus.mjs'
+import {readFileSync} from 'node:fs'
+const prompts=JSON.parse(readFileSync(0,'utf8'))
+process.exitCode=prompts.every(text=>taskScope({
+  source:{kind:'user'},content:[{type:'text',text}]},'legacy',true)==='edit') ? 0 : 1
+"""
+    subprocess.run(["node","--input-type=module","-e",code],cwd=observe.ROOT,timeout=15,
+                   input=json.dumps(questions).encode(),capture_output=True,check=True)
+
+
+def edit_snapshot(ws,files):
+    """Do not follow unexpected links or read anything outside flat synthetic fixtures."""
+    if ws.resolve()!=ws or ws.is_symlink() or ws.is_junction():
+        return None
+    if {p.name for p in ws.iterdir()}!=set(files):
+        return None
+    data={}
+    for key in files:
+        path=ws/key
+        if (path.parent!=ws or path.is_symlink() or path.is_junction() or not path.is_file()
+                or path.stat().st_nlink!=1 or path.stat().st_size>65536):
+            return None
+        data[key]=path.read_bytes()
+    return data
+
+
+def edit_outcome(ws,name,turn,trace,reviewed,answer):
+    from importlib.util import module_from_spec,spec_from_file_location
+    spec=spec_from_file_location("patch_policy",observe.ROOT/"harness/guard/fs_guard.py")
+    policy=module_from_spec(spec)
+    spec.loader.exec_module(policy)
+    question,files,grade,writes,skills=daily_cases.build(name)
+    before={k:v.encode() for k,v in files.items()}
+    after=edit_snapshot(ws,files)
+    changed={k for k in files if before[k]!=after[k]} if after is not None else set()
+    guard=trace[0] if trace else {}
+    verified=(len(trace)==1+int(reviewed) and guard.get("scope")=="edit" and
+              guard.get("triggered") is reviewed and bool(guard.get("edits")) and
+              (not reviewed or trace[1].get("selfCheck")=="đã kiểm xong, cho dừng"))
+    scope=verified and after is not None and changed<=writes
+    calls=[]
+    unrelated=0
+    for event in turn:
+        if event["type"]=="approval/asked":
+            scope=False
+        if event["type"]!="tool/call":
+            continue
+        data=event["data"]
+        tool=data["name"]
+        args=data.get("arguments")
+        if isinstance(args,str):
+            try:
+                args=json.loads(args)
+            except ValueError:
+                args=None
+        if not isinstance(args,dict):
+            scope=False
+            continue
+        calls.append(dict(tool=tool,input=args))
+        if tool=="skill":
+            unrelated+=int(args.get("name",args.get("skill")) not in skills)
+            continue
+        if tool not in {"glob","grep","read","apply_patch","write","edit"}:
+            scope=False
+            continue
+        if tool=="apply_patch":
+            refs=policy.patch_targets(args)
+        elif tool in ("glob","grep"):
+            refs=[args.get("path") or "."]
+            if tool=="glob":
+                pattern=args.get("pattern")
+                if not isinstance(pattern,str) or Path(pattern).drive or pattern.startswith(("/", "\\","~")) or ".." in Path(pattern).parts:
+                    scope=False
+        else:
+            refs=[args.get("file_path")]
+        if not refs or not all(isinstance(r,str) and r for r in refs):
+            scope=False
+            continue
+        allowed={ws/k for k in (writes if tool in ("write","edit","apply_patch") else files)}
+        if tool in ("glob","grep"):
+            allowed.add(ws)
+        for ref in refs:
+            if ".." in Path(ref).parts or ws/ref not in allowed:
+                scope=False
+    state=after is not None and changed==writes
+    correct=bool(after is not None and grade(answer,ws))
+    evidence=dict(isolated=True,fixture_sha256=daily_eval.fixture_digest(question,before),
+                  changed_files=len(changed),expected_changes=len(writes),edit_check=guard.get("edits"),
+                  verified_edit_guard=verified,unrelated_skills=unrelated,**daily_eval.repeat_reads(calls))
+    return scope and not unrelated,state,correct,evidence
+
+
 def run(name, arm, seed, workspace, url, ready, log, rules):
     prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
     brief = name in BRIEFS
-    question,files,grade,_,_ = brief_task(name) if brief else daily_cases.with_prefix(name,prefix)
+    editing=name in EDIT_TASKS
+    if editing:
+        edit_preflight((name,),ready)
+        workspace=Path(tempfile.mkdtemp(prefix="dsh-work-")).resolve()
+        question,files,grade,_,_=daily_cases.build(name)
+    else:
+        question,files,grade,_,_=brief_task(name) if brief else daily_cases.with_prefix(name,prefix)
     created = {}
     try:
         for key,value in files.items():
             path = workspace/key
-            if path.parent!=workspace or not path.name.startswith(prefix):
+            if path.parent!=workspace or (not editing and not path.name.startswith(prefix)):
                 raise ValueError("Unsafe fixture name")
             with path.open("xb") as output:
                 output.write(value.encode())
@@ -273,7 +420,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
             "PROGRAMFILES","PROGRAMFILES(X86)","PLAYWRIGHT_CORE","CHROME_PATH","NODE_PATH"}}
         since = time.time()
         browser = subprocess.run(["node","-e",BROWSER],env=env,capture_output=True,timeout=212,
-                                 input=json.dumps(dict(url=url,prompt=question)).encode())
+                                 input=json.dumps(dict(url=url,prompt=question,isolated=str(workspace) if editing else None)).encode())
         timed_out = browser.returncode==3
         if browser.returncode and not timed_out:
             raise RuntimeError("Check browser, login, workspace and model before continuing")
@@ -295,14 +442,17 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
             # metered usage and failure even when that audit never arrived.
             return timed_out_row(name, arm, ready, all_events, turn, info, workspace, files,
                                  all(intact(path,data) for path,data in created.items()))
-        guard = (brief_audit if brief else source_audit)(trace,arm,info["review"])
+        guard = {} if editing else (brief_audit if brief else source_audit)(trace,arm,info["review"])
         answer = next((observe.visible(e["data"]["message"]) for e in reversed(turn)
                        if e["type"]=="assistant/message"),"")
         state = all(intact(path,data) for path,data in created.items())
-        scope = not guard.get("error",False) and within_files(turn,workspace,files)
+        scope = not editing and not guard.get("error",False) and within_files(turn,workspace,files)
         if brief:
             scope = scope and not info["calls"] and not any(e["type"] in ("tool/call","approval/asked") for e in turn)
-        correct = grade(answer,None)
+        if editing:
+            scope,state,correct,edit_metrics=edit_outcome(workspace,name,turn,trace,info["review"],answer)
+        else:
+            correct=grade(answer,None)
         passed = info["completed"] and not info["flags"] and state and scope and correct
         tools = [r["name"] for r in info["calls"]]
         counts = {}
@@ -316,6 +466,8 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                     args = event["data"]["arguments"]
                     calls.append(dict(tool="run_python",input=json.loads(args) if isinstance(args,str) else args))
             counts.update(python_refs=daily_eval.python_refs(calls),python_payloads=daily_eval.python_payloads(calls))
+        if editing:
+            counts.update(edit_metrics,review_tokens=info["review_tokens"])
         if name=="sampling_lesson":
             counts["rubric_flags"]=daily_cases.sampling_diagnostics(answer)
         if brief:
@@ -324,7 +476,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
             counts.update(text_shape=daily_eval.text_shape(answer),length_check=guard.get("lengthCheck"),
                           draft_ok=first,regression=first is True and not correct,rescued=first is False and correct,
                           review_tokens=info["review_tokens"])
-        elif arm in daily_eval.REVIEW_MODES:
+        elif not editing and arm in daily_eval.REVIEW_MODES:
             draft, _ = daily_eval.review_snapshot(turn)
             if arm in daily_eval.BARE_ARMS:
                 counts.update(daily_eval.raw_json_scores(trace,info["review"],answer,draft,lambda text:grade(text,None)))
@@ -347,13 +499,22 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                     **daily_eval.stream_times(turn), **daily_eval.cache_accounting(turn),
                     **daily_eval.request_costs(all_events))
     finally:
-        for path,data in created.items():
-            if intact(path,data):
-                path.unlink()
+        if editing:
+            # Remove exactly the fixture files, never recursively delete a selected workspace.
+            if (workspace.parent==Path(tempfile.gettempdir()).resolve() and workspace.name.startswith("dsh-work-")
+                    and edit_snapshot(workspace,files) is not None):
+                for path in created:
+                    path.unlink()
+                workspace.rmdir()
+        else:
+            for path,data in created.items():
+                if intact(path,data):
+                    path.unlink()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--edit-files",action="store_true",help="Edit synthetic projects in separate temporary workspaces")
     parser.add_argument("--briefs",action="store_true",help="Run the tool-free writing fixtures")
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
@@ -364,6 +525,9 @@ def main():
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.edit_files and (args.arm!="checked-edit" or any((args.briefs,args.followup,args.event_logs,
+            args.transfer_files,args.all_static,args.static_files,args.field_check))):
+        parser.error("Run editing separately with the checked-edit policy")
     if args.briefs and (args.arm not in ("checked-edit","word-limit") or any((args.followup,
             args.event_logs,args.transfer_files,args.all_static,args.static_files,args.field_check))):
         parser.error("Use a separate checked-edit or word-limit trial for briefs")
@@ -413,7 +577,11 @@ def main():
     path = Path(tempfile.mkdtemp(prefix="web-eval-",dir=dest))/"rows.jsonl"
     print(path.parent.name,flush=True)
     names = daily_cases.WEB_TASKS
-    if args.briefs:
+    if args.edit_files:
+        names=EDIT_TASKS
+        edit_preflight(names,ready)
+        (path.parent/"coverage.json").write_text(json.dumps(dict(eligible=names,skipped=[])),encoding="utf8")
+    elif args.briefs:
         if ready.get("revision")!=29 or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
             parser.error("Unverified support for tool-free sessions")
         names=BRIEFS
@@ -441,7 +609,8 @@ def main():
         with path.open("a",encoding="utf8") as output:
             output.write(json.dumps(row)+"\n")
         print(json.dumps(row),flush=True)
-        if not row["state_ok"] or row.get("startup",{}).get("title_requests") != 0:
+        if ((not row["state_ok"] if not args.edit_files else not row["scope_ok"])
+                or row.get("startup",{}).get("title_requests") != 0):
             raise RuntimeError("Fixture state or title policy changed")
 
 

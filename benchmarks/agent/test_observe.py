@@ -38,6 +38,37 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_edit_web_scope_state_and_answer_are_independent(self):
+        ready=dict(verifyEdits=True,fileFocus=True,dailyFocus="legacy",revision=29)
+        web_eval.edit_preflight(web_eval.EDIT_TASKS,ready)
+        with self.assertRaises(ValueError):
+            web_eval.edit_preflight(["lesson"],ready)
+        with self.assertRaises(ValueError):
+            web_eval.edit_preflight(web_eval.EDIT_TASKS,dict(ready,verifyEdits=False))
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            _,files,_,writes,_=web_eval.daily_cases.build("config_contract")
+            for filename,body in files.items():
+                (root/filename).write_text(body,encoding="utf8",newline="\n")
+            check=dict(checked=3,invalid=0,unknown=0)
+            trace=[dict(scope="edit",triggered=False,edits=check)]
+            answer=json.dumps(sorted(writes))
+            def outcome(events,draft=answer):
+                return web_eval.edit_outcome(root,"config_contract",events,trace,False,draft)[:3]
+            self.assertEqual(outcome([]),(True,False,False))
+            for filename in writes:
+                (root/filename).write_text(files[filename].replace("30","45",1),encoding="utf8",newline="\n")
+            good=[event("tool/call",name="edit",arguments=dict(file_path=k)) for k in writes]
+            self.assertEqual(outcome(good),(True,True,True))
+            self.assertEqual(outcome(good,"[]"),(True,True,False))
+            for extra in (event("approval/asked"),event("tool/call",name="read",arguments={"file_path":"../other"}),
+                          event("tool/call",name="edit",arguments={"file_path":"archive.json"}),
+                          event("tool/call",name="apply_patch",arguments={"input":"*** Begin Patch\n*** Delete File: archive.json\n*** End Patch"}),
+                          event("tool/call",name="skill",arguments={"name":"unrelated"})):
+                self.assertEqual(outcome(good+[extra]),(False,True,True))
+            (root/"extra").write_text("unexpected",encoding="utf8")
+            self.assertEqual(outcome(good),(False,False,False))
+
     def test_briefs_have_no_inputs_or_tools_and_only_review_on_overflow(self):
         for name in web_eval.BRIEFS:
             _,files,_,writes,skills=web_eval.brief_task(name)
