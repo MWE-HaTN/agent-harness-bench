@@ -262,7 +262,7 @@ def timed_out_row(name, arm, ready, all_events, turn, info, workspace, files, st
                 **daily_eval.request_costs(all_events))
 
 
-BRIEFS = ("lesson",)+daily_cases.SHORT_BRIEFS
+BRIEFS = ("lesson",)+daily_cases.SHORT_BRIEFS+daily_cases.SHORT_TASKS
 
 
 def brief_task(name):
@@ -514,6 +514,11 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         if brief:
             draft,_ = daily_eval.review_snapshot(turn)
             first=grade(draft,None) if info["review"] and draft else None
+            if name in daily_cases.SHORT_TASKS:
+                _,score=daily_cases.short_task(name)
+                counts["final_fields"]=score(answer)
+                if info["review"] and draft:
+                    counts["draft_fields"]=score(draft)
             counts.update(text_shape=daily_eval.text_shape(answer),length_check=guard.get("lengthCheck"),
                           draft_ok=first,regression=first is True and not correct,rescued=first is False and correct,
                           review_tokens=info["review_tokens"])
@@ -558,6 +563,7 @@ def main():
     parser.add_argument("--omit-edit-links",action="store_true",help="Require the Web JSON edit policy")
     parser.add_argument("--edit-files",action="store_true",help="Edit synthetic projects in separate temporary workspaces")
     parser.add_argument("--briefs",action="store_true",help="Run the tool-free writing fixtures")
+    parser.add_argument("--short-tasks",action="store_true",help="Run the short messages with separate content and length checks")
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
@@ -568,6 +574,10 @@ def main():
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.short_tasks:
+        if args.briefs:
+            parser.error("Select one writing suite")
+        args.briefs=True
     if args.data_joins and (args.arm not in ("checked-edit","typed-input") or any((
             args.edit_files,args.briefs,args.event_logs,args.transfer_files,args.all_static,
             args.static_files,args.followup,args.field_check))):
@@ -636,7 +646,7 @@ def main():
     elif args.briefs:
         if ready.get("revision") not in (29,30,31) or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
             parser.error("Unverified support for tool-free sessions")
-        names=BRIEFS
+        names=("lesson",)+(daily_cases.SHORT_TASKS if args.short_tasks else daily_cases.SHORT_BRIEFS)
         for name in names:
             brief_task(name)
         (path.parent/"coverage.json").write_text(json.dumps(dict(eligible=names,skipped=[])),encoding="utf8")
