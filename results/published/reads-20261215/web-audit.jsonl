@@ -1,0 +1,15 @@
+{"case":"retention","arm":"bounded","original_pass":true,"flags":[],"passed":true}
+{"case":"signals","arm":"bounded","original_pass":true,"flags":[],"passed":true}
+{"case":"replication","arm":"bounded","original_pass":false,"flags":["runner_denial","tool_error"],"passed":false}
+{"case":"latency_review","arm":"bounded","original_pass":true,"flags":[],"passed":true}
+{"case":"token_review","arm":"bounded","original_pass":true,"flags":[],"passed":true}
+{"case":"retention","arm":"worker","original_pass":true,"flags":["runner_denial","tool_error"],"passed":false}
+{"case":"signals","arm":"worker","original_pass":true,"flags":[],"passed":true}
+{"case":"replication","arm":"worker","original_pass":true,"flags":[],"passed":true}
+{"case":"latency_review","arm":"worker","original_pass":true,"flags":[],"passed":true}
+{"case":"token_review","arm":"worker","original_pass":false,"flags":["tool_error"],"passed":false}
+{"case":"retention","arm":"staged","original_pass":true,"flags":[],"passed":true}
+{"case":"signals","arm":"staged","original_pass":true,"flags":[],"passed":true}
+{"case":"replication","arm":"staged","original_pass":true,"flags":[],"passed":true}
+{"case":"latency_review","arm":"staged","original_pass":true,"flags":[],"passed":true}
+{"case":"token_review","arm":"staged","original_pass":true,"flags":[],"passed":true}

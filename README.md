@@ -4,7 +4,7 @@
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
-| [Quyền đọc và thời điểm dùng Python](results/published/reads-20261215/REPORT.md) | 101 | 86 phiên CLI, 15 phiên Web và phép đo riêng thời gian kiểm tra quyền |
+| [Quyền đọc và thời điểm dùng Python](results/published/reads-20261215/REPORT.md) | 123 | 108 phiên CLI, 15 phiên Web và phép đo riêng thời gian kiểm tra quyền |
 | [Danh sách skill và suy luận](results/published/catalog-20261215/REPORT.md) | 49 | Rút gọn mô tả, thử tắt suy luận, đo từng bước và kiểm tra lại trên bài mới |
 | [Giới hạn tệp](results/published/listed-20261215/REPORT.md) | 59 | Hai cách giới hạn tìm kiếm, thời gian sau lần gọi cuối và token đọc từ cache |
 | [Cách trình bày](results/published/format-20261215/REPORT.md) | 38 | Đúng định dạng, sửa file, dạy học và nghiên cứu |

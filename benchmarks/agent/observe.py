@@ -133,9 +133,16 @@ def evaluate(header, events, cases=CASES):
                 flags.append("orphan_result")
                 continue
             call, began = pair
-            call.update(status="error" if msg.get("isError") else "ok",
+            # The host Python runner can return a permission exception as a
+            # normal MCP result. Plain output and quoted warnings are not proof.
+            text = visible(msg)
+            stderr = text.partition("[stderr]\n")[2] if call["name"] == "run_python" else ""
+            denied = any(line.strip().startswith("PermissionError: [rào chắn]") for line in stderr.splitlines())
+            if denied:
+                flags.append("runner_denial")
+            call.update(status="error" if msg.get("isError") or denied else "ok",
                         ms=max(0,event["time"]-began),
-                        matched=bool(case and visible(msg)==case["answer"]))
+                        matched=bool(case and text==case["answer"]))
     if not local:
         # Some failed turns never reached the model. Do not infer the provider.
         return None

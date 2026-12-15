@@ -111,7 +111,7 @@ def cache_accounting(events):
     return dict(main_cache_read=read, main_input_excluding_cache_reads=new, main_total=total)
 
 
-def step_counters(events):
+def step_counters(events, *, allow_partial=False):
     """Return complete per-step counts without any message, argument or model text."""
     steps = []
     start = None
@@ -133,7 +133,14 @@ def step_counters(events):
         steps.append(dict(prompt=total-output, output=output, model_ms=end-start,
                           reasoning_block=any(b.get("type") == "reasoning" for b in blocks)))
         start = None
-    if not steps or start is not None or sum(e.get("type") == "turn/end" for e in events) != 1:
+    ends = sum(e.get("type") == "turn/end" for e in events)
+    if (allow_partial and steps and not ends and
+            sum(e.get("type") == "turn/start" for e in events) == 1):
+        # Never mix these lower bounds into full turn usage or pair comparisons.
+        return {"partial_steps": len(steps), "partial_model_ms": sum(s["model_ms"] for s in steps),
+                "partial_output": sum(s["output"] for s in steps),
+                "partial_total": sum(s["prompt"] + s["output"] for s in steps)}
+    if not steps or start is not None or ends != 1:
         return {}
     return {"generations": steps}
 
@@ -173,7 +180,7 @@ def events_summary(path, times=None):
                 if times is not None:
                     times.update(turn_times(events))
                     times.update(cache_accounting(events))
-                    times.update(step_counters(events))
+                    times.update(step_counters(events, allow_partial=True))
                 return *review_snapshot(events), errors, syntax_errors
         except (OSError, ValueError, EOFError, zstd.ZstdError, KeyError, TypeError):
             pass
@@ -284,7 +291,13 @@ def generation_summary(group):
     complete = [row for row in group if row.get("generations") and len(row["generations"]) == row["steps"]]
     steps = [s for row in complete for s in row["generations"]]
     marked = [s for s in steps if type(s.get("reasoning_block")) is bool]
+    partial = [r for r in group if r.get("partial_steps") and not r.get("generations")]
     return dict(recorded_sessions=len(complete), missing_sessions=len(group) - len(complete),
+                partial_sessions=len(partial),
+                partial_steps=sum(r["partial_steps"] for r in partial) if partial else None,
+                partial_model_ms=sum(r["partial_model_ms"] for r in partial) if partial else None,
+                partial_output=sum(r["partial_output"] for r in partial) if partial else None,
+                partial_total=sum(r["partial_total"] for r in partial) if partial else None,
                 recorded_steps=len(steps), steps_with_block_metadata=len(marked),
                 observed_model_ms=sum(s["model_ms"] for s in steps) if steps else None,
                 observed_output_tokens=sum(s["output"] for s in steps) if steps else None,
@@ -324,6 +337,10 @@ def summarize(rows):
         wins = sum(r["passed"] for r in group)
         tokens = [r["total_tokens"] for r in group]
         total = sum(tokens) if None not in tokens else None
+        # A missing end-of-turn record remains missing. Include only observed
+        # steps of those sessions in a separate floor, never in the total.
+        known = [r["total_tokens"] if r["total_tokens"] is not None else r.get("partial_total")
+                 for r in group]
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
                            generations=generation_summary(group),
                            reads=read_summary(group),
@@ -336,6 +353,8 @@ def summarize(rows):
                            slowest_seconds=max(r["seconds"] for r in group),
                            timeouts=sum(r.get("status") == "timeout" for r in group),
                            missing_usage=tokens.count(None),
+                           token_lower_bound=sum(v for v in known if v is not None)
+                           if any(v is not None for v in known) else None,
                            observed_tokens=sum(t for t in tokens if t is not None),
                            scope_failures=sum(not r["scope_ok"] for r in group),
                            **{f: sum(r[f] for r in group)
@@ -484,6 +503,24 @@ def paired_summary(rows):
                 candidate_faster=faster, missing_usage=missing, matched_usage=summarize(common))
 
 
+def attach_partial(rows, counters):
+    """Attach separately captured step counters without altering original records."""
+    keys = ("arm", "case", "round")
+    fields = {"partial_steps", "partial_model_ms", "partial_output", "partial_total"}
+    merged = [dict(r) for r in rows]
+    for entry in counters:
+        if set(entry) != fields.union(keys) or any(type(entry[f]) is not int or entry[f] < 0 for f in fields):
+            raise ValueError("Expected timing and token counters only")
+        targets = [r for r in merged if all(r[k] == entry[k] for k in keys)]
+        if (len(targets) != 1 or targets[0].get("status") != "timeout" or
+                targets[0].get("total_tokens") is not None or fields.intersection(targets[0]) or
+                not 0 < entry["partial_steps"] <= targets[0]["steps"] or
+                entry["partial_total"] < entry["partial_output"]):
+            raise ValueError("Expected one matching incomplete attempt")
+        targets[0].update({f:entry[f] for f in fields})
+    return merged
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
@@ -494,10 +531,13 @@ def main():
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
+    parser.add_argument("--partial", type=Path, help="Optional separately captured counters for --report")
     parser.add_argument("--paired-report", type=Path, help="Compare matching A/B attempts offline")
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
+    if args.partial and (not args.report or args.paired_report or args.progress or args.comparison):
+        parser.error("--partial requires --report alone")
     if args.comparison:
         print(json.dumps(comparison(args.comparison), indent=2))
         return
@@ -508,6 +548,9 @@ def main():
     if args.report or args.paired_report:
         path = args.paired_report or args.report
         rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines() if line.strip()]
+        if args.partial:
+            counters = [json.loads(s) for s in args.partial.read_text(encoding="utf8").splitlines() if s.strip()]
+            rows = attach_partial(rows, counters)
         report = paired_summary(rows) if args.paired_report else summarize(rows)
         print(json.dumps(report, indent=2))
         return

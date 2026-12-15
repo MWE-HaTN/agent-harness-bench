@@ -37,6 +37,21 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_python_runner_denial_in_successful_transport(self):
+        marker = "PermissionError: [rào chắn] chặn đọc private-path"
+        for tool, text, blocked in (
+                ("run_python","[stderr]\nTraceback\n" + marker, True),
+                ("read","[stderr]\n" + marker, False),
+                ("run_python",marker, False),
+                ("run_python","[stderr]\nwarning [rào chắn]", False)):
+            events = sample()
+            events[4]["data"]["name"] = tool
+            events[5]["data"]["message"].update(message(text))
+            row = observe.evaluate(HEADER,events,{})
+            self.assertEqual("runner_denial" in row["flags"],blocked)
+            self.assertEqual("tool_error" in row["flags"],blocked)
+            self.assertNotIn("private", json.dumps(row))
+
     def test_focus_is_not_a_review_or_a_user_claim(self):
         events = sample()
         self.assertFalse(observe.evaluate(HEADER, events)["focused"])

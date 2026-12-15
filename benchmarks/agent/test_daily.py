@@ -53,6 +53,11 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.step_counters(events), {"generations":[
             dict(prompt=15, output=5, model_ms=80, reasoning_block=True)]})
         self.assertEqual(runner.step_counters(events[:-1]), {})
+        partial = [{"type":"turn/start"}] + events[:-1] + [{"type":"step/start","time":110}]
+        self.assertEqual(runner.step_counters(partial), {})
+        self.assertEqual(runner.step_counters(partial, allow_partial=True), dict(
+            partial_steps=1, partial_model_ms=80, partial_output=5, partial_total=20))
+        self.assertEqual(runner.step_counters(partial + [{"type":"turn/start"}], allow_partial=True), {})
         self.assertEqual(runner.step_counters([events[0]] + events), {})
         self.assertEqual(runner.step_counters(events[1:]), {})
         info = runner.step_counters(events)
@@ -138,7 +143,32 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.paired_summary(records("reads","worker-pairs",6))["pairs"], 3)
         full = cohort | set(cases.EXTENDED)
         workflow = set(cases.UNSEEN + cases.TRACES)
+        confirmation = records("reads","confirmation",16)
+        self.assertEqual({r["case"] for r in confirmation},full)
+        self.assertEqual({r["arm"] for r in confirmation},{"staged"})
+        partial_path = root / "reads-20261215/partial.jsonl"
+        counters = [json.loads(line) for line in partial_path.read_text().splitlines()]
+        self.assertEqual(len(counters),1)
+        joined = runner.attach_partial(confirmation,counters)
+        self.assertIsNone(runner.summarize(joined)["staged"]["tokens"])
+        self.assertEqual(runner.summarize(joined)["staged"]["token_lower_bound"],
+                         sum(r["total_tokens"] or 0 for r in confirmation) + counters[0]["partial_total"])
+        fresh = records("reads","fresh",6)
+        self.assertEqual({r["case"] for r in fresh},set(cases.FRESH))
+        self.assertEqual(runner.paired_summary(fresh)["pairs"],3)
+        self.assertEqual({r["arm"] for r in fresh},{"bounded","staged"})
+        for r in fresh:
+            self.assertEqual(r["listed"],r["case"] != "build_history")
+            self.assertEqual(r["read_first"],r["arm"] == "staged" and r["listed"])
         web_trials = records("reads","web",15)
+        audit = [json.loads(line) for line in (root / "reads-20261215/web-audit.jsonl").read_text().splitlines()]
+        for row, check in zip(web_trials,audit,strict=True):
+            self.assertEqual(set(check),{"case","arm","original_pass","flags","passed"})
+            self.assertEqual((row["arm"],row["case"],row["passed"]),
+                             (check["arm"],check["case"],check["original_pass"]))
+            self.assertEqual(check["passed"],row["passed"] and not check["flags"])
+        self.assertEqual([(r["arm"],r["case"]) for r in audit if r["original_pass"] != r["passed"]],
+                         [("worker","retention")])
         self.assertEqual({(r["arm"],r["case"]) for r in web_trials},
                          {(a,c) for a in ("bounded","worker","staged") for c in workflow})
         for r in web_trials:
@@ -277,6 +307,22 @@ class DailyBenchTests(unittest.TestCase):
         report = runner.paired_summary(rows)
         self.assertEqual((report["gains"],report["losses"],report["candidate_faster"]), (1,1,1))
         self.assertEqual(report["all_attempts"]["previous"]["timeouts"], 1)
+        incomplete = dict(old,partial_steps=1,partial_total=20,partial_output=3,partial_model_ms=110)
+        extra = {k:v for k,v in incomplete.items() if k.startswith("partial_") or k in ("case","arm","round")}
+        self.assertEqual(runner.attach_partial([old],[extra]), [incomplete])
+        self.assertNotIn("partial_total",old)
+        for bad in ([extra,extra],[dict(extra,text="private")],[dict(extra,partial_steps=3)],
+                    [dict(extra,partial_total=2)],[dict(extra,round=2)],[dict(extra,arm="candidate")]):
+            with self.assertRaises(ValueError):
+                runner.attach_partial(rows,bad)
+        trial = runner.summarize([incomplete, rows[2]])["previous"]
+        self.assertIsNone(trial["tokens"])
+        self.assertEqual(trial["token_lower_bound"],71)
+        self.assertEqual(trial["observed_tokens"],51)
+        self.assertEqual(trial["generations"]["partial_model_ms"],110)
+        self.assertEqual(trial["generations"]["partial_sessions"],1)
+        self.assertIsNone(runner.summarize([old])["previous"]["token_lower_bound"])
+        self.assertEqual(runner.summarize([dict(incomplete,total_tokens=25)])["previous"]["token_lower_bound"],25)
         self.assertEqual(report["both_passed_pairs"], 0)
         self.assertEqual(report["both_passed"], {})
         mixed = runner.paired_summary(rows + [dict(r, round=3, passed=True, seconds=t, status=0)

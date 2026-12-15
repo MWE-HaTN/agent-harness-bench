@@ -1,6 +1,6 @@
 # Đo chi phí đọc tệp trên Windows
 
-**Cấu hình đang thử trên Web** là Guard 8 với `listedReads: direct`, `readWorker: true` và `readFirst: true`. [15 lượt trên Web](#15-phiên-dsh-web-trên-windows) đạt 4/5, 4/5 và 5/5 qua ba cấu hình. Kết quả trên CLI không đồng đều. [Cách đặt cấu hình và tắt riêng từng tính năng](../../../harness/README.md#dsh-web-trên-windows).
+**Cấu hình đang thử trên Web** là Guard 8 với `listedReads: direct`, `readWorker: true` và `readFirst: true`. [15 lượt trên Web](#15-phiên-dsh-web-trên-windows) đạt 4/5, 3/5 và 5/5 qua ba cấu hình. Kết quả trên CLI không đồng đều. [Cách đặt cấu hình và tắt riêng từng tính năng](../../../harness/README.md#dsh-web-trên-windows).
 
 Qwen4-35B-A3B chạy qua dsh và Strata. Mỗi bài dùng phiên mới, có thư mục tạm riêng, không chia sẻ lịch sử. Không đổi câu hỏi, luật hệ thống, điều kiện chấm hoặc mức suy luận. Các bài mới có cùng đầu vào giữa hai nhánh. Không cho model biết đáp án hay kết quả của lượt khác.
 
@@ -92,7 +92,7 @@ Trong bộ 16 bài, quy tắc ẩn Python chỉ tác động trực tiếp đế
 | Cấu hình Web | Đạt | Giây | Token | Bước | Lần gọi | Python trước khi đọc | Lượt chậm nhất |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Guard 6 | 4/5 | 87,197 | 123.119 | 22 | 36 | 2 | 38,450 s |
-| Guard 8, worker | 4/5 | 93,399 | 127.898 | 25 | 35 | 11 | 31,084 s |
+| Guard 8, worker | 3/5 | 93,399 | 127.898 | 25 | 35 | 11 | 31,084 s |
 | Guard 8, worker và đọc trước | 5/5 | 55,608 | 54.456 | 12 | 23 | 0 | 16,188 s |
 
 | Bài | Giây Guard 6 | Giây Guard 8 đọc trước | Token Guard 6 → 8 |
@@ -103,6 +103,72 @@ Trong bộ 16 bài, quy tắc ẩn Python chỉ tác động trực tiếp đế
 | latency_review | 7,704 | 9,678 | 8.463 → 8.557 |
 | token_review | 14,694 | 13,102 | 23.037 → 14.080 |
 
-Tất cả 15 đáp án đúng và tệp thử giữ nguyên. Kiểm tra đường dẫn của các lệnh đọc và tìm kiếm, lỗi công cụ, cờ cảnh báo, trạng thái kết thúc và nội dung trả lời. Hai lượt trượt có lỗi công cụ. Guard 6 trượt replication. Guard 8 chỉ dùng worker trượt token_review sau chín lần gọi Python trước khi đọc. Đây là các lần thử gọi, không có bằng chứng cho thấy một hành động trái phép đã thực thi. Kiểm tra tệp thử không chứng minh toàn bộ máy không thay đổi.
+**Hiệu chỉnh điểm sau khi đối chiếu log.** [Bảng chấm lại](web-audit.jsonl) giữ nguyên 15 bản ghi ban đầu. Đợt chỉ dùng worker ban đầu được tính 4/5. Python có thể trả lỗi quyền trong stderr của kết quả MCP dù cờ lỗi giao thức không bật. Kiểm tra lại nội dung lỗi và log công cụ tìm thấy một lượt retention bị bỏ sót, khiến điểm còn 3/5. Hai cấu hình kia giữ nguyên điểm. Chỉ tính các phiên này một lần. Bộ theo dõi hiện nhận diện dấu hiệu lỗi quyền trong stderr của Python. Dữ liệu văn bản có thể mô phỏng thông báo lỗi nên vẫn cần đối chiếu nhật ký thực thi.
 
-Khi bật đọc trước, cả năm phiên đều mở lại Python sau lần đọc đầu tiên. Kiểm tra 21 lượt đọc qua năm tiến trình mất 288 ms. Không gọi skill hoặc yêu cầu viết lại câu trả lời. Giữ cả năm phiên để đánh giá chi phí thực tế cho thấy tổng thời gian giảm 36,2%, token giảm 55,8% và bước giảm 45,5% so với Guard 6. **Trên bốn cặp cùng đạt của Guard 6 và Guard 8 đọc trước**, thời gian chỉ giảm 48,747 → 47,657 giây và token giảm 56.226 → 46.038. Trên ba bài cả ba cấu hình cùng đạt, thời gian tăng nhẹ 34,053 → 34,555 giây. Phần lớn lợi ích đến từ tránh một lượt dài có lỗi. Không có bằng chứng mọi bài đều nhanh hơn.
+Tất cả 15 đáp án đúng và tệp thử giữ nguyên. Kiểm tra đường dẫn của các lệnh đọc và tìm kiếm, lỗi công cụ, cờ cảnh báo, trạng thái kết thúc và nội dung trả lời. Ba lượt trượt có lỗi công cụ. Guard 6 trượt replication. Guard 8 chỉ dùng worker trượt retention và token_review. Riêng token_review có chín lần gọi Python trước khi đọc. Đây là các lần thử gọi, không có bằng chứng cho thấy một hành động trái phép đã thực thi. Kiểm tra tệp thử không chứng minh toàn bộ máy không thay đổi.
+
+Khi bật đọc trước, cả năm phiên đều mở lại Python sau lần đọc đầu tiên. Kiểm tra 21 lượt đọc qua năm tiến trình mất 288 ms. Không gọi skill hoặc yêu cầu viết lại câu trả lời. Giữ cả năm phiên để đánh giá chi phí thực tế cho thấy tổng thời gian giảm 36,2%, token giảm 55,8% và bước giảm 45,5% so với Guard 6. **Trên bốn cặp cùng đạt của Guard 6 và Guard 8 đọc trước**, thời gian chỉ giảm 48,747 → 47,657 giây và token giảm 56.226 → 46.038. Chỉ có hai bài cả ba cấu hình cùng đạt. Tổng thời gian hai bài này theo thứ tự là 20,188, 28,605 và 18,367 giây. Phần lớn lợi ích đến từ tránh một lượt dài có lỗi. Không có bằng chứng mọi bài đều nhanh hơn.
+
+## Xác nhận trên phiên bản đang dùng
+
+Trong mã [28d479e](https://github.com/MWE-HaTN/agent-harness-bench/commit/28d479e), bộ lọc chỉ ghi nhận lần đọc đã qua kiểm tra để mở Python. Nếu tiến trình kiểm tra đơn lẻ trả thông báo không hợp lệ, thao tác bị từ chối. [16 phiên xác nhận CLI](confirmation.jsonl) dùng chính sách staged giống Web, chấm cả đáp án lẫn quá trình. Dữ liệu không thay thế lượt 13/16 trước đó.
+
+| Nhóm | Guard 6 đợt trước | Guard 8 xác nhận |
+|---|---:|---:|
+| Đạt toàn bộ | 16/16 | 14/16 |
+| Giây, tính cả lỗi | 377,51 | 403,12 |
+| Bước ghi được | 55 | 53 |
+| Lần gọi | 65 | 68 |
+| Lượt gọi trùng | 1 | 2 |
+| Giây trên 14 cặp cùng đạt | 207,71 | 216,49 |
+| Token trên 14 cặp cùng đạt | 195.772 | 202.280 |
+| Đạt trong 5 bài có danh sách tệp | 5/5 | 5/5 |
+| Giây trong 5 bài đó | 80,61 | 90,08 |
+| Token trong 5 bài đó | 61.051 | 60.141 |
+| Bước trong 5 bài đó | 16 | 15 |
+
+Hai lần chạy tách thời điểm. Trong 14 cặp cùng đạt, Guard 8 tốt hơn đồng thời hoặc giữ nguyên từng chỉ số ở hai cặp, kém hơn ở bảy cặp và phải đánh đổi ở năm cặp. Hai lần gọi trùng là đọc lại sau khi sửa trong bài refactor. Không ghi nhận vi phạm phạm vi, skill thừa hay lượt tự kiểm viết lại. Bài workshop trả sai ngay ở lần trả lời duy nhất, không có công cụ. Bài phân tích tĩnh hết giờ. Cả hai nằm ngoài nhóm bật điều kiện đọc trước.
+
+**Chi phí lượt hết giờ.** 15 phiên đủ dữ liệu dùng 204.844 token. [Bộ đếm chụp trước lúc dọn phiên](partial.jsonl) cho thấy 9 bước đã hoàn tất của lượt hết giờ có ít nhất 225.911 token gồm 28.279 token đầu ra. Tổng khoảng thời gian chờ model ở các bước này là 173,942 trên 180,03 giây. Đợt xác nhận dùng **ít nhất 430.755 token**. Số đo không đủ để khẳng định tổng chi phí token giảm so với đợt cũ. Không chạy lại để thay thế lượt trượt.
+
+## Ba đề mới sau khi cố định chính sách
+
+[Sáu phiên xen kẽ](fresh.jsonl) chạy cùng câu hỏi và tệp bằng hai chính sách CLI. Các đề do bên phát triển soạn sau khi cố định guard. Chúng chưa qua đánh giá độc lập. Phiên chỉ thấy yêu cầu và các tệp đầu vào, không nhận đáp án, tiêu chí chấm, kết quả đối chứng hoặc hướng dẫn giải.
+
+| Đề | Guard 6 mô phỏng | Guard 8 | Diễn biến |
+|---|---:|---:|---|
+| Độ phủ dữ liệu SOC | Đạt, 13,43 s | Đạt, 11,35 s | Cùng 4 lần đọc. Bộ lọc khởi động 4 → 1 tiến trình |
+| Thống kê lớp học | Trượt, 8,35 s | Trượt, 17,00 s | Bản cũ sai đáp án. Bản mới trả đúng nhưng cố mở lại tệp từ Python, bị chặn |
+| Thời gian build | Đạt, 16,99 s | Đạt, 18,58 s | Hai nhánh dùng chính sách dự phòng, không kích hoạt đọc trước |
+| Tổng | 2/3, 38,77 s | 2/3, 46,93 s | 28.000 → 42.015 token, 7 → 10 bước, 11 → 14 lần gọi |
+
+Câu hỏi về build có cụm “ghi nhận” và ký hiệu phân cách bằng dấu gạch chéo trong định dạng đầu ra. Bộ lọc thận trọng khi câu có thể liên quan đến thao tác ghi hoặc đường dẫn. Trường hợp này không phải bằng chứng về hiệu quả của đọc trước. Trong hai cặp cùng đạt, thời gian giảm 30,42 → 29,93 giây và token tăng 21.629 → 21.894. Bài lớp học cho thấy trì hoãn Python chưa giải quyết việc dùng lại tệp không đúng cách sau lần đọc đầu.
+
+**Quyết định.** Giữ chế độ đọc trước trên dsh Web cho danh sách tệp rõ ràng để ngăn các lần gọi Python trước khi có dữ liệu. Không mở thêm quyền Python. Giữ nguyên ngưỡng hết giờ, chính sách skill và yêu cầu trả lời. Chưa có cơ sở kết luận tốt hơn trên mọi việc. Chưa đánh giá tác vụ tấn công chủ động, môi trường khách hàng hay kho mã lớn. Số liệu gồm 108 lượt CLI và 15 lượt Web, không tính lại bản chấm bổ sung, bộ đếm dở dang hoặc 36 phép đo không gọi model.
+
+## Tái lập
+
+Dùng Python 3.14, Node và dsh có cấu hình như [hướng dẫn chạy](../../../docs/TAI-LAP.md). Từ thư mục gốc sau khi đã có khóa trong môi trường. Các lệnh có `--arm` tạo phiên mới. Mỗi lần chạy có thể thu được số khác.
+
+```powershell
+node benchmarks/agent/read_bench.mjs
+python -B -X utf8 benchmarks/agent/daily_eval.py --arm worker-ab --suite unseen
+python -B -X utf8 benchmarks/agent/daily_eval.py --arm worker --suite full
+python -B -X utf8 benchmarks/agent/daily_eval.py --arm staged-ab --suite workflow
+python -B -X utf8 benchmarks/agent/daily_eval.py --arm staged --suite full
+python -B -X utf8 benchmarks/agent/daily_eval.py --arm data-ab --suite workflow
+python -B -X utf8 benchmarks/agent/daily_eval.py --arm data --suite full
+python -B -X utf8 benchmarks/agent/daily_eval.py --arm web-policy-ab --suite fresh
+```
+
+Đọc lại số liệu không cần chạy model. `--partial` chỉ dùng cho số đếm thu tách riêng từ phiên xác nhận bị ngắt. Các lần chạy mới ghi trực tiếp số đếm đã thấy nếu phiên còn đủ bản ghi bước. Lượt thiếu dữ liệu vẫn không có tổng token. Trường `token_lower_bound` chỉ cộng lượng đã ghi nhận. Không dùng giá trị này để công bố tỷ lệ tiết kiệm so với một tổng đầy đủ.
+
+```powershell
+$folder = 'results/published/reads-20261215'
+python -B -X utf8 benchmarks/agent/daily_eval.py --paired-report "$folder/staged-pairs.jsonl"
+python -B -X utf8 benchmarks/agent/daily_eval.py --paired-report "$folder/data-pairs.jsonl"
+python -B -X utf8 benchmarks/agent/daily_eval.py --paired-report "$folder/fresh.jsonl"
+python -B -X utf8 benchmarks/agent/daily_eval.py --report "$folder/confirmation.jsonl" --partial "$folder/partial.jsonl"
+```
+
+Để thử lại bằng Web, dùng [hướng dẫn mở phiên](../../../harness/README.md#dsh-web-trên-windows) và năm bộ đầu vào từ `listed_case` cùng `trace_case` trong [daily_cases.py](../../../benchmarks/agent/daily_cases.py). Mỗi phiên chỉ nhận câu hỏi và các tệp dữ liệu tương ứng. Tạo tên tệp có tiền tố riêng để tránh trùng tệp của người dùng, giữ tiền tố đó giống nhau giữa các nhánh. Kiểm tra luật đã nạp, câu trả lời, nhật ký gọi công cụ và nội dung tệp sau khi kết thúc. Cấu hình đối chứng chính xác là bản [Guard 6](../listed-20261215/REPORT.md). Cấu hình `bounded` của CLI mới mô phỏng chính sách cũ với bộ lọc hiện tại. Bộ đo Web của đợt này dùng trình duyệt tự động cục bộ, liên kết đăng nhập và lịch sử hội thoại không được công bố.
