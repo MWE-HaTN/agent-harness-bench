@@ -179,6 +179,48 @@ test('Python receives only current, complete, authenticated read results',()=>{
   assert.equal(b.tool,undefined)
 })
 
+test('Static text reuses just a complete read from the named source in the same turn',()=>{
+  const name='mcp__agent_tools__run_python', session={}, hooks={}
+  let tool
+  const ctx={on:(k,f)=>{hooks[k]=f}}
+  const agent={session,model:{current:()=>({provider:'strata-local'})},ctx:{tools:{
+    getAll:()=>['read',name].map(name=>({name})),restrict:()=>()=>{},
+    get:()=>({name,execute:args=>args}),register:def=>{tool=def;return ()=>{tool=undefined}},
+  }}}
+  const active=installFileFocus(ctx,'inline','legacy','direct',false,true,false,true,'paths',false,false,'records',true)
+  const claim=text=>hooks['agent/inbox/claimed']({agent,turn:1,message:request(text)})
+  const read=(file,changes={})=>{
+    const state=active.get(agent)
+    const exec={agent,name:'read',token:{},arguments:{file_path:file}}
+    state.snapshot.start(exec)
+    hooks['tools/result'](exec,{isError:false,value:{path:fileURLToPath(new URL('./'+file,import.meta.url)),
+      offset:1,totalLines:1,lines:[{number:1,text:'// inert'}],...changes}})
+  }
+  for (const file of ['numbers.ts','events.js','array.py','table.cpp']) {
+    claim('Static analysis of `'+file+'`. Do not run it.')
+    assert.equal(tool,undefined)
+    assert.equal(active.get(agent).files,undefined)
+    read(file)
+    const args={code:'print(len(FILES))'}
+    const current=tool
+    assert.deepEqual(current.execute(args,{agent})._turn_text.text,{[file]:'// inert'})
+    assert.throws(()=>current.execute(args,{agent:{}}))
+    hooks['session/event'](session,{type:'turn/end'})
+    assert.equal(tool,undefined)
+    assert.throws(()=>current.execute(args,{agent}))
+  }
+  for(const file of ['a.js and b.py','../a.js','sub/a.js','b.min.js','a.js:meta','a.js.exe']){
+    claim('Static analysis of '+file+'. Do not run it.')
+    assert.equal(active.get(agent)?.snapshot,undefined,file)
+  }
+  claim('Phân tích tĩnh a.js. Không chạy.')
+  read('other.js')
+  assert.equal(tool,undefined)
+  claim('Phân tích tĩnh a.js. Không chạy.')
+  read('a.js',{totalLines:2})
+  assert.equal(tool,undefined)
+})
+
 test('Only a complete read can supply an absolute path identifier',()=>{
   const path=fileURLToPath(new URL('./a.csv',import.meta.url))
   const key=createHash('sha256').update(path.replaceAll('\\','/')).digest('hex')

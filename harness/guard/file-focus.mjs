@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { jsonStream } from './json-stream.mjs?stream-v17'
-import { readText } from './read-text.mjs?mode=13'
+import { readText } from './read-text.mjs?mode=22'
 
 // Narrow inherited tools only for user-requested offline data-file work.
 const guidance = 'Trong lượt này, đọc trực tiếp các tệp đã nêu, có thể đọc song song. ' +
@@ -188,9 +188,23 @@ function jsonOutput(text) {
   return /(?:chỉ (?:trả(?: về| lời)?|xuất|in)|(?:return|output|respond with) only)\s+(?:(?:một|mảng|đối tượng|a|an|valid)\s+){0,3}json\b|\bjson only\b/u.test(s)
 }
 
+// Only a single literal basename in an explicit static, no-execution request.
+// A mention never grants a read or changes the user's filesystem boundary.
+function singleSource(text) {
+  const names = new Set()
+  for (const match of text.matchAll(/[\p{L}\p{N}_-]+\.[a-z][a-z0-9]{0,9}\b/giu)) {
+    const name = match[0]
+    if (!/^[\p{L}\p{Nd}_-]{1,230}\.(?:js|ps1|py|ts|txt|log|vbs|java|c|cpp|go|rs)$/iu.test(name) ||
+        (match.index && !/[\s\x60"'(]/u.test(text[match.index-1])) ||
+        !/^(?:$|[\s\x60"'),;]|\.(?=\s|$))/u.test(text.slice(match.index+name.length))) return
+    names.add(name)
+  }
+  if (names.size === 1) return [...names]
+}
+
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
                                  skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false,
-                                 outputKeys = false, sourceClause = false) {
+                                 outputKeys = false, sourceClause = false, staticText = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -241,6 +255,10 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
       state.jsonOnly = true
     }
     const compute = 'mcp__agent_tools__run_python'
+    if (staticText && scope === 'static' && textInput === 'paths' && allow.includes(compute)) {
+      const names = singleSource(message.content[0].text)
+      if (names) state.snapshot = readText(agent, state, () => active.get(agent) === state, 'paths', names)
+    }
     if (readFirst && files && allow.includes('read') && allow.includes(compute)) {
       state.readFirst = true
       state.reads = new Set()

@@ -50,6 +50,15 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.calculation_summary(rows),dict(tracked=3,missing=1,calls=2,
             during_review=1,outcomes=dict(matches=1,other_json=1,not_json=0,error=0,unknown=0)))
 
+    def test_python_payloads_are_counts_only(self):
+        calls = [{"tool":"read","input":{}},
+                 {"tool":"run_python","input":{"code":"x=[1, 2,0xff,4]"}},
+                 {"tool":"run_python","input":{"code":"print(42)"}},
+                 {"tool":"run_python","input":{}}]
+        self.assertEqual(runner.python_payloads(calls),[
+            {"chars":len(calls[1]["input"]["code"]),"integer_run":4},
+            {"chars":9,"integer_run":0},None])
+
     def test_unseen_line_streams(self):
         import csv
         for name in cases.LINE_LOGS[1:]:

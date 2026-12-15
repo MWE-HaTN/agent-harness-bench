@@ -100,11 +100,12 @@ class ToolTransport(unittest.TestCase):
                 args=dict(code=f"import json\nprint(sum(json.loads(r)['n'] for r in open({key!r})))",
                           _turn_text={"text":{key:blob},"aliases":{digest:key}})
                 return m.handle(dict(method="tools/call",params=dict(name="run_python",arguments=args)))
-            for key in ("batch-01.jsonl","notes.NDJSON"):
+            for key in ("batch-01.jsonl","notes.NDJSON","data.ts","data.js","data.ps1","data.cpp"):
                 result=run(key)
                 self.assertFalse(result["isError"],result)
                 self.assertEqual(result["content"][0]["text"].strip(),"7")
-            for key in ("../other.jsonl","sub/path.ndjson","notes.ndjson.exe","notes.jsonl:stream"):
+            for key in ("../other.jsonl","sub/path.ndjson","notes.ndjson.exe","notes.jsonl:stream",
+                        "../data.ts","a.js:meta","source.js.exe"):
                 self.assertTrue(run(key)["isError"],key)
             self.assertEqual(list(Path(tmp).iterdir()),[])
 

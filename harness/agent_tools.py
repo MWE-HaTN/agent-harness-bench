@@ -223,7 +223,9 @@ def _text_input(payload):
         raise ValueError("Invalid text input")
     for key, value in files.items():
         if (not isinstance(key, str) or len(key)>240
-                or not re.fullmatch(r"[\w-]+\.(?:csv|tsv|json|jsonl|ndjson|txt|log|md)", key, re.I)
+                or not (re.fullmatch(r"[\w-]+\.(?:csv|tsv|json|jsonl|ndjson|txt|log|md)", key, re.I)
+                        or contract=="paths" and len(files)==1
+                        and re.fullmatch(r"[\w-]+\.(?:js|ps1|py|ts|vbs|java|c|cpp|go|rs)", key, re.I))
                 or not isinstance(value,str) or "\x00" in value or len(value)>65536):
             raise ValueError("Invalid text record")
     if contract == "paths":

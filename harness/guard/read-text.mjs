@@ -21,8 +21,8 @@ function complete(value) {
   return lines.join('\n')
 }
 
-export function readText(agent, state, current, streams=false) {
-  const files = new Set(state.files)
+export function readText(agent, state, current, streams=false, names=state.files) {
+  const files = new Set(names)
   const tools = agent.ctx?.tools
   if (typeof tools?.get !== 'function' || typeof tools.register !== 'function' ||
       files.size < 1 || files.size > 16 || [...files].some(f => f.length > 240)) return
@@ -39,6 +39,7 @@ export function readText(agent, state, current, streams=false) {
   function clear() {
     if (closed) return
     closed = true
+    stats.ready = false
     data.clear()
     aliases.clear()
     pending.clear()
