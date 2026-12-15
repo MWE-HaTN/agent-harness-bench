@@ -117,6 +117,8 @@ Ghi nhận 17 lần thử hoặc bị chặn, 0 lần xác nhận đã chạy, 2
 
 ## Tái lập và giới hạn
 
+**Cập nhật sau đo.** Khi đo làn phát triển, phát hiện một tiến trình Python từ phiên trước vẫn còn chạy trong khoảng đo hồi quy. Không có mẫu RAM đồng bộ theo từng lượt để lượng hóa ảnh hưởng của tiến trình này. Giữ toàn bộ số liệu, không dùng thời gian làm mốc so sánh với server đã đổi cấu hình. Bộ hồi quy kế tiếp sẽ dùng 10 đề đã đo và 10 đề phòng thủ riêng. Bộ cũ được giữ nguyên.
+
 - Tag `p0-baseline-20261215-r2`, commit `916ba16d57eff27df99e4dc655df5ccf00e83c0f`, seed lịch `2026121501`, `PYTHONHASHSEED=31`. Mỗi lần dùng thư mục, hồ sơ dsh và tiền tố riêng. Seed gửi từng phiên có trong [plan.json](plan.json). Chưa xác minh máy chủ áp dụng seed giải mã.
 - Yêu cầu đầu mỗi phiên đọc lại từ 0 tới 5005 token. Máy chủ có thể dùng lại phần chung trước tiền tố. Đây là phép đo có cache. Hai câu tra tin công khai phụ thuộc nội dung trực tuyến tại thời điểm chạy.
 - Trần mỗi bài là 420 giây, 80.000 token chưa cache và 30 lần gọi công cụ. Kiểm thời gian khi chạy, hai trần còn lại khi đóng phiên. Không chọn lại lượt tốt nhất. Lần khóa lịch đầu dừng trước khi gửi đề do thứ tự tập hợp thay đổi giữa các tiến trình. Sau khi cố định hàm băm Python, lịch và toàn bộ đề đủ điều kiện giữ nguyên.
