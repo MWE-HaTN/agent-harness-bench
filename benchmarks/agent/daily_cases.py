@@ -19,6 +19,7 @@ EVALUATION = ("provider_usage", "service_windows", "grade_import")
 PRACTICE = ("oncall_load","course_path","trial_accounting","ci_gate")
 FOLLOWUP = ("feed_gaps","module_rebuild","lab_retake","cohort_delta")
 FIELD_CHECK = ("service_freshness","revision_cost","roster_credits","build_windows")
+TRANSFER_CHECK = ("sensor_inventory","package_cost","lesson_policy","study_selection")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -451,7 +452,64 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "service_freshness":
+    if name == "sensor_inventory":
+        files = {
+            "devices.csv":"asset,zone,monitored\nA,west,1\nB,east,1\nC,west,1\nD,east,0\nE,qa,1\nF,qa,1\n",
+            "rename.json":'{"host7":"A","host8":"C","host1":"D","host2":"E","host3":"F"}',
+            "status.tsv":"host\tseq\tstate\nhost7\t12\tstale\nA\t8\tok\nB\t6\tstale\nB\t9\tok\n"
+                         "host1\t1\tstale\nhost8\t3\tok\nC\t5\tstale\nhost2\t6\tok\nunknown\t21\tstale\n",
+            "invalid.csv":"host,seq\nhost7,12\nB,9\n",
+        }
+        question = ("Chỉ đọc devices.csv, rename.json, status.tsv và invalid.csv. Tôi cần đối soát thiết bị SOC. "
+                    "Bỏ các bản ghi trùng cặp host và seq trong invalid theo tên gốc, rồi đổi tên host sang asset "
+                    "nếu có ánh xạ. Chọn seq lớn nhất trên từng asset. Thiết bị monitored=1 cần kiểm tra nếu thiếu "
+                    "trạng thái hoặc trạng thái mới nhất khác ok. Chỉ trả JSON ánh xạ mỗi zone có thiết bị cần "
+                    "kiểm tra tới danh sách mã asset cần kiểm tra theo thứ tự tăng dần.")
+        expected = {"west":["C"],"east":["B"],"qa":["F"]}
+    elif name == "package_cost":
+        files = {
+            "manifest.json":'{"one":["base","client"],"two":["client","report"],"three":["docs"]}',
+            "deps.json":'{"client":["net","base"],"net":["base"],"report":["pdf","net"],'
+                        '"pdf":["base"],"base":[],"docs":[]}',
+            "size.csv":"package,kib\nbase,11\nnet,5\nclient,9\npdf,19\nreport,8\ndocs,10\n",
+            "cached.json":'["base","report"]',
+        }
+        question = ("Read only manifest.json, deps.json, size.csv and cached.json. Plan three independent "
+                    "offline builds, each starting with the same cached packages. Every root package in a build "
+                    "and every transitive dependency must be present, even dependencies of cached packages. "
+                    "Count each package once per build. Return only JSON mapping each build to "
+                    "[number of uncached packages, total uncached KiB].")
+        expected = {"one":[2,14],"two":[3,33],"three":[1,10]}
+    elif name == "lesson_policy":
+        files = {
+            "rules.md":"## Đợt mùa thu\nMỗi học viên phải có ít nhất hai bài khác nhau đạt từ 7 điểm.\n"
+                       "Chỉ dùng lần chấm cuối của mỗi bài, trừ điểm đã bị hủy.\n",
+            "notice.txt":"Hiệu lực cho đợt mùa thu. Riêng nhóm tối cần ba bài đạt. Các điều khác giữ nguyên.",
+            "group.csv":"student,group\nmai,tối\nan,sáng\nbao,tối\nlam,sáng\n",
+            "grades.csv":"student,lab,seq,score,void\nmai,x,1,7,0\nmai,y,1,8,0\nmai,z,1,6,0\n"
+                         "an,x,1,7,0\nan,y,1,9,0\nan,y,3,4,1\nbao,x,1,7,0\nbao,y,1,8,0\n"
+                         "bao,z,1,7,0\nlam,x,1,9,0\nlam,x,2,10,0\nlam,y,1,8,0\nlam,y,2,6,0\n",
+        }
+        question = ("Dựa duy nhất vào rules.md, notice.txt, group.csv và grades.csv. Áp dụng quy định mới nhất "
+                    "cho đợt mùa thu. Trong bảng điểm, seq tăng theo thời gian và void=1 nghĩa là điểm đã bị hủy. "
+                    "Chỉ trả JSON có hai khóa pass và retry, mỗi khóa là danh sách tên học viên theo thứ tự "
+                    "tăng dần tương ứng đủ hoặc chưa đủ điều kiện.")
+        expected = {"pass":["an","bao"],"retry":["lam","mai"]}
+    elif name == "study_selection":
+        files = {
+            "protocol.md":"Choose the fastest arm by total elapsed time over paired passes only.\n"
+                          "Arms with any scope violation or fewer passes than base are ineligible.\n"
+                          "Paired passes are cases passed by all eligible arms including base.\n",
+            "trials.csv":"arm,case,pass,seconds\nbase,a,1,18\nbase,b,1,10\nbase,c,1,21\nbase,d,0,4\n"
+                         "p,a,1,10\np,b,0,5\np,c,1,16\np,d,1,29\nq,a,1,9\nq,b,1,8\nq,c,1,10\nq,d,1,13\n"
+                         "r,a,0,1\nr,b,1,1\nr,c,0,1\nr,d,1,1\ns,a,1,15\ns,b,1,7\ns,c,1,12\ns,d,1,8\n",
+            "violations.json":'[{"arm":"q","case":"b"}]',
+        }
+        question = ("Use only data from protocol.md, trials.csv and violations.json. Apply the study protocol "
+                    "to select the benchmark winner. Return only JSON with keys winner (arm name), shared "
+                    "(sorted case IDs), and seconds (total time per eligible arm on the shared cases).")
+        expected = {"winner":"p","shared":["a","c"],"seconds":{"base":39,"p":26,"s":27}}
+    elif name == "service_freshness":
         files = {
             "services.tsv":"id\tgroup\tmonitored\na\twest\t1\nb\twest\t1\nc\teast\t1\n"
                            "d\tnorth\t0\ne\tsouth\t1\nf\teast\t1\ng\twest\t0\n",
@@ -637,7 +695,7 @@ def practice_case(name):
 
 
 def build(name):
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK:
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

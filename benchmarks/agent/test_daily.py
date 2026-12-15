@@ -40,6 +40,69 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.calculation_summary(rows),dict(tracked=3,missing=1,calls=2,
             during_review=1,outcomes=dict(matches=1,other_json=1,not_json=0,error=0,unknown=0)))
 
+    def test_transfer_check_computed_from_fixtures(self):
+        import csv
+        def check(name,compute):
+            text,files,grade,writes,skills = cases.build(name)
+            self.assertFalse(writes or skills)
+            self.assertTrue(all(k in text for k in files))
+            def data(path):
+                if path.endswith(".json"):
+                    return json.loads(files[path])
+                return list(csv.DictReader(files[path].splitlines(),delimiter="\t" if path.endswith(".tsv") else ","))
+            answer = json.dumps(compute(data))
+            self.assertTrue(grade(answer,None),name)
+            for wrong in ("{}",answer+answer,"Result "+answer):
+                self.assertFalse(grade(wrong,None))
+
+        def sensors(data):
+            latest = {}
+            for record in sorted(data("status.tsv"),key=lambda r:int(r["seq"])):
+                host = record["host"]
+                if dict(host=host,seq=record["seq"]) not in data("invalid.csv"):
+                    latest[data("rename.json").get(host,host)] = record["state"]
+            out = {}
+            for d in data("devices.csv"):
+                if d["monitored"]=="1" and latest.get(d["asset"])!="ok":
+                    out.setdefault(d["zone"],[]).append(d["asset"])
+            return {k:sorted(v) for k,v in out.items()}
+
+        def packages(data):
+            sizes = {r["package"]:int(r["kib"]) for r in data("size.csv")}
+            result = {}
+            for key,roots in data("manifest.json").items():
+                needed = set(roots)
+                for _ in sizes:
+                    needed.update({d for p in needed for d in data("deps.json")[p]})
+                needed.difference_update(data("cached.json"))
+                result[key] = [len(needed),sum(sizes[p] for p in needed)]
+            return result
+
+        def students(data):
+            last = {}
+            for g in sorted(data("grades.csv"),key=lambda r:int(r["seq"])):
+                if g["void"]=="0":
+                    last[g["student"],g["lab"]] = int(g["score"])>=7
+            groups = {"pass":[],"retry":[]}
+            for row in data("group.csv"):
+                count = sum(ok for (student,_),ok in last.items() if student==row["student"])
+                groups["pass" if count>=(3 if row["group"]=="tối" else 2) else "retry"].append(row["student"])
+            return {k:sorted(v) for k,v in groups.items()}
+
+        def study(data):
+            passed = {}
+            for r in data("trials.csv"):
+                if r["pass"]=="1":
+                    passed.setdefault(r["arm"],{})[r["case"]] = int(r["seconds"])
+            denied = {r["arm"] for r in data("violations.json")}
+            eligible = {a for a in passed if a not in denied and len(passed[a])>=len(passed["base"])}
+            shared = set.intersection(*(set(passed[a]) for a in eligible))
+            seconds = {a:sum(passed[a][c] for c in shared) for a in eligible}
+            return dict(winner=min(seconds,key=seconds.get),shared=sorted(shared),seconds=seconds)
+
+        for name,compute in zip(cases.TRANSFER_CHECK,(sensors,packages,students,study),strict=True):
+            check(name,compute)
+
     def test_field_check_reference_computations(self):
         import csv
         def load(name):
