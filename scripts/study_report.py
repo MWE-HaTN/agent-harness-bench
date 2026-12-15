@@ -93,6 +93,56 @@ def cache(rows):
     return ratio(sum(r["cached_tokens"] for r in known),sum(r["input_tokens"] for r in known))
 
 
+def cache_groups(records):
+    """Split individual requests without pooling runs or implying a causal effect."""
+    first=True
+    after_reader=False
+    for req in records:
+        reader=bool(req.get("reader"))
+        kind="reader" if reader else "first" if first else "after" if after_reader else "next"
+        if not reader:
+            first=False
+        after_reader=reader
+        prompt,cached=req.get("prompt"),req.get("cached")
+        if req.get("status")==200 and type(prompt) is int and type(cached) is int and 0<=cached<=prompt:
+            yield kind,prompt,cached
+
+
+def reader_analysis(root,plan,rows):
+    from study_plan import trace
+    records=defaultdict(list)
+    for line in (root/"usage.jsonl").read_bytes().splitlines():
+        req=json.loads(line)
+        records[req.get("eval_id")].append(req)
+    stats=[]
+    for row in rows:
+        if row["uncached_tokens"] is None:
+            continue
+        item=plan["order"][row["index"]-1]
+        calls=records[trace(plan["nonce"],item)]
+        buckets=defaultdict(list)
+        for kind,prompt,cached in cache_groups(sorted(calls,key=lambda r:r["started"])):
+            buckets[kind].append((prompt,cached))
+        if (sum(len(values) for values in buckets.values())!=row["requests"]
+                or sum(a-b for values in buckets.values() for a,b in values)!=row["uncached_tokens"]):
+            raise ValueError("Cache group totals disagree")
+        for group,values in buckets.items():
+            stats.append(dict(index=row["index"],group=group,requests=len(values),
+                              zero=sum(b==0 for _,b in values),prompt=sum(a for a,_ in values),
+                              cached=sum(b for _,b in values)))
+    return stats
+
+
+def breakdown(stats):
+    groups=[]
+    for key,name in [("first","Yêu cầu chính đầu phiên"),("next","Chính sau yêu cầu chính"),
+                     ("reader","Yêu cầu đọc hộ"),("after","Chính ngay sau đọc hộ")]:
+        subset=[s for s in stats if s["group"]==key]
+        count,zero,prompt,cached=[sum(s[k] for s in subset) for k in ("requests","zero","prompt","cached")]
+        groups.append([name,len(subset),count,ratio(zero,count),prompt-cached,ratio(cached,prompt)])
+    return table(["Loại","Phiên","Yêu cầu","Không đọc cache","Chưa cache","Tỉ lệ cache"],groups)
+
+
 def partial_usage(root,plan,rows):
     """Separate lower bounds for interrupted requests, never backfill the trial ledger."""
     from study_plan import trace
@@ -160,7 +210,7 @@ def table(headers,rows):
     return "\n".join([line(headers),line(["---"]*len(headers)),*map(line,rows)])
 
 
-def report(plan, rows, proof, durations=(), bounds=(), evidence=()):
+def report(plan, rows, proof, durations=(), bounds=(), evidence=(), cache_stats=()):
     count=len(rows)
     k=plan["rounds"]
     labels=Counter(label for r in rows for label in r["errors"])
@@ -258,6 +308,12 @@ Token suy luận nằm trong token ra. Tỉ lệ cache tính bằng tổng token
 
 TTFT ghi trung vị / p90 (số quan sát), dùng hạng gần nhất cho p90. Cột đầu phiên lấy yêu cầu chính đầu tiên, cột kế lấy từng yêu cầu chính có dữ liệu. Tổng giây là thời gian tiến trình dsh. Lần gọi lặp có cùng tên và tham số JSON trong một phiên, kể cả khi xen lệnh khác. Có {total(rows,"timeout")} lượt hết giờ và {sum(bool(r["exceeded"]) for r in rows)} lượt vượt ít nhất một trần.
 
+### Cache khi đọc trang
+
+{breakdown(cache_stats)}
+
+Phân nhóm theo thứ tự bắt đầu yêu cầu trong từng phiên có đủ bộ đếm. Mỗi yêu cầu thuộc đúng một nhóm. Xem [bộ đếm theo phiên](cache-groups.jsonl). Nhóm ngay sau đọc hộ có thể khác cả về độ dài tài liệu lẫn loại bài. Chưa có đối chứng để kết luận việc đọc hộ làm mất cache.
+
 ### Phân bổ thời gian
 
 {study_latency.summary(durations,rows)}
@@ -307,7 +363,10 @@ def publish(out):
         raise ValueError("Measurement digest mismatch")
     rows=validate(plan,[json.loads(line) for line in source.read_bytes().splitlines()])
     durations=study_latency.extract(root,rows)
-    texts=report(plan,rows,proof,durations,partial_usage(root,plan,rows),failure_evidence(root,rows))
+    cache_stats=reader_analysis(root,plan,rows)
+    texts=report(plan,rows,proof,durations,partial_usage(root,plan,rows),failure_evidence(root,rows),cache_stats)
+    (out/"cache-groups.jsonl").write_text("".join(json.dumps(d)+"\n" for d in cache_stats),
+                                          encoding="utf8",newline="\n")
     (out/"duration-ms.jsonl").write_text("".join(json.dumps(d)+"\n" for d in durations),
                                          encoding="utf8",newline="\n")
     for name,text in texts.items():

@@ -8,6 +8,14 @@ import tempfile
 
 
 class SummaryTests(unittest.TestCase):
+    def test_consecutive_readers_do_not_double_count_next_request(self):
+        primary=dict(status=200,prompt=100,cached=20)
+        reader=dict(primary,reader=True,cached=0)
+        records=[primary,primary,reader,reader,primary,primary]
+        groups=list(report.cache_groups(records))
+        self.assertEqual([g[0] for g in groups],["first","next","reader","reader","after","next"])
+        self.assertEqual(sum(a-b for _,a,b in groups),520)
+
     def test_failure_evidence_only_exports_known_tool_names(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"private"/"2"/"events.jsonl"
