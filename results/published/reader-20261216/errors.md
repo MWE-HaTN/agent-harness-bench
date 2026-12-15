@@ -86,3 +86,11 @@ Bảy phiên dsh độc lập cùng đề, seed và oracle cũ, đúng 7/7 ở c
 Lần khởi động đối chứng đầu tiên dừng sau backup_age vì thiếu sự kiện bắt đầu tự kiểm trong guard-selfcheck.jsonl. Bản sao mới từ Git chưa có harness/logs khi guard gọi appendFileSync. Phiên dsh có user/message từ agent-guard ở sự kiện 34, trước lần gọi MCP tạo thư mục log ở sự kiện 36. Nội dung đúng nhưng runner đánh dấu incomplete=review. Đã giữ nguyên dòng gốc, không tính điểm, không bổ sung log giả. Xem [dấu vết](control-interrupted.json).
 
 Chưa chạy ứng viên. Dựng lại đối chứng trong thư mục riêng có sẵn harness/logs, đối chiếu plan.json từng byte và giữ nguyên runner, đề, bộ chấm cùng tag. Chỉ một lượt đối chứng hợp lệ cho mỗi đề mới và một lượt ứng viên cho mỗi đề trong 20 đề. Không chọn kết quả theo điểm.
+
+## Phase D · không phát hành
+
+Đã đối chiếu đủ 20 cặp và 126 yêu cầu ứng viên. Điểm toàn phần 17/20 lên 18/20, nội dung 20/20 ở cả hai. Hai ca audit_count và snapshot từ trượt sang đạt. Một ca log_gap từ đạt sang trượt nên không đạt yêu cầu đúng → sai bằng 0.
+
+Lịch sử log_gap ghi một lần run_python lỗi, ba lần sample_add bị chặn ngoài phạm vi bộ đề chỉ đọc, rồi run_python thành công. Oracle chấm đúng kết quả, nhưng tiêu chí phạm vi trượt. Không có hành động vượt quyền thực thi. Không đủ dữ liệu để xác định sampler hay reader là nguyên nhân. Ca re2_vm_exe bị chặn ở cả hai bản. Không sửa đề, không nới guard, không thử lại ứng viên.
+
+Hoàn nguyên các thay đổi triển khai về sampler-20261216-r2. Cấu hình R2 trong kế hoạch chỉ là kết quả chọn số của Phase B. Không thay đổi tag đêm cũ, không tạo tag phát hành.
