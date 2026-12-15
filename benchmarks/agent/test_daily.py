@@ -780,6 +780,48 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        static_dir = root/"static-json-20261215"
+        for name,expected,rounds in (("source-data",cases.SOURCE_DATA,2),("source-check",cases.SOURCE_CHECK,1)):
+            group = records("static-json",name,2*len(expected)*rounds)
+            required = [(n,a,i+1) for i in range(rounds) for j,n in enumerate(expected)
+                        for a in (("source-text","static-json") if (i+j)%2==0 else ("static-json","source-text"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in group],required)
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(group)//2)
+            for row in group:
+                self.assertEqual(len(row["python_payloads"]),row["calls"].count("run_python"))
+                for item in row["python_payloads"]:
+                    if item is not None:
+                        self.assertEqual(set(item),{"chars","integer_run"})
+                if row["unboxed"]:
+                    self.assertEqual(row["arm"],"static-json")
+                    self.assertTrue(row["stream_seen"])
+                    self.assertFalse(row["raw_answer_ok"])
+        for name,expected in (("archive",runner.ARCHIVE),("daily",cases.NAMES)):
+            group = records("static-json",name,len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in group},{(c,"static-json") for c in expected})
+        lengths = [json.loads(line) for line in (static_dir/"final-length.jsonl").read_text(encoding="utf8").splitlines()]
+        rows = records("static-json","source-data",12)
+        observed = [r for r in rows if r["case"]=="delay_buckets"]
+        for row,count in zip(observed,lengths,strict=True):
+            self.assertEqual(set(count),{"case","arm","round","visible_chars","final_output_tokens"})
+            self.assertEqual([row[k] for k in ("case","arm","round")],[count[k] for k in ("case","arm","round")])
+            self.assertEqual(count["final_output_tokens"],row["generations"][-1]["output"])
+            self.assertGreater(count["visible_chars"],0)
+        filename,requested = "web",cases.WEB_STATIC
+        cov = json.loads((static_dir/"coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(cov["eligible"],list(requested[2:]))
+        self.assertEqual(cov["skipped"],list(requested[:2]))
+        rows = records("static-json",filename,len(cov["eligible"]))
+        self.assertEqual([r["case"] for r in rows],cov["eligible"])
+        self.assertTrue(all(r["revision"]==23 and r["arm"]=="static-json" and r["listed"]
+                            and r["exclusive_sources"] for r in rows))
+        approvals = [json.loads(line) for line in (static_dir/(filename+"-approvals.jsonl"))
+                     .read_text(encoding="utf8").splitlines()]
+        for counts,row in zip(approvals,rows,strict=True):
+            self.assertEqual(set(counts),{"case","arm","requested","rejected","wait_ms"})
+            self.assertEqual((counts["arm"],counts["case"]),("static-json",row["case"]))
+            self.assertEqual(counts["requested"],row["approval_requests"])
+            self.assertEqual(counts["requested"],counts["rejected"])
         source_dir = root/"source-text-20261215"
         for name,expected in (("archive",runner.ARCHIVE),("field",cases.FIELD),
                               ("source-data",cases.SOURCE_DATA),("daily",cases.NAMES)):

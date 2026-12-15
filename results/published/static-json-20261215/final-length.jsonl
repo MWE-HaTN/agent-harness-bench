@@ -1,0 +1,4 @@
+{"case":"delay_buckets","arm":"static-json","round":1,"visible_chars":33,"final_output_tokens":1758}
+{"case":"delay_buckets","arm":"source-text","round":1,"visible_chars":38,"final_output_tokens":378}
+{"case":"delay_buckets","arm":"source-text","round":2,"visible_chars":38,"final_output_tokens":82}
+{"case":"delay_buckets","arm":"static-json","round":2,"visible_chars":38,"final_output_tokens":18253}

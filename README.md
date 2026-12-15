@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Qwen 4 trên dsh Web và CLI](results/published/source-text-20261215/REPORT.md)** · Guard 22 đạt đề JavaScript cũ trong 50,17 giây, đối chứng hết 180 giây. Trên ba bài mã nguồn mới, cả hai đạt 2/3 và bản thử chậm hơn 11,46 giây.
+**[Guard 23 trên Qwen 4, dsh Web và CLI](results/published/static-json-20261215/REPORT.md)** · Đã bật trên Web. Trên tám cặp CLI, đạt 8/8 so với 7/8, giảm 21,9% token và 3,8% thời gian. Lượt chậm nhất tăng từ 76,33 lên 105,69 giây. Web trả đúng 3/3, đạt toàn quá trình 2/3.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [JSON khi phân tích tĩnh](results/published/static-json-20261215/REPORT.md) | 26 | 8 cặp CLI, 7 phiên hồi quy, 3 phiên Web và hai đề mới |
 | [Văn bản nguồn đã đọc](results/published/source-text-20261215/REPORT.md) | 24 | 19 phiên CLI, 5 phiên Web, ba bài phân tích mã nguồn mới và phép đo độ dài lệnh |
 | [JSON Lines và NDJSON](results/published/records-20261215/REPORT.md) | 30 | 6 lượt thăm dò, 12 lượt đối chiếu, 7 lượt hồi quy và 5 phiên Web |
 | [Tự kiểm sau lỗi tính toán](results/published/retry-20261215/REPORT.md) | 49 | 30 phiên CLI, 19 phiên Web, ba bài mới và phân tích 66 lần tự kiểm qua bốn đợt |
