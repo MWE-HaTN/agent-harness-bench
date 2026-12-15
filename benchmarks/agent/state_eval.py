@@ -184,7 +184,9 @@ def python_contract_overlay(text, compact):
     line = "          AGENT_TOOLS_MODE: "
     if text.count(line) != 1 or "AGENT_TOOLS_PYTHON_CONTRACT:" in text:
         raise ValueError("Expected one agent tools environment")
-    mode = "compact" if compact else "standard"
+    if type(compact) is not bool and compact != "values":
+        raise ValueError("Unknown Python contract")
+    mode = "values" if compact == "values" else "compact" if compact else "standard"
     return text.replace(line, f"          AGENT_TOOLS_PYTHON_CONTRACT: {mode}\n" + line)
 
 

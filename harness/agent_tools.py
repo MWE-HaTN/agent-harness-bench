@@ -788,11 +788,23 @@ def _log_call(name, args, text, sec, err):
 def tool_description(name, default):
     # Opt in only on the host. This changes tool metadata, never the prompt,
     # permissions, Python implementation or data visible to a call.
+    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "values":
+        return ("Python 3.14 trên máy thật, tiến trình mới mỗi lần. Chỉ ghi tệp tạm tương đối. "
+                "Không mạng, tiến trình con, DLL hay thực thi mẫu.")
     if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "compact":
         return ("Python 3.14 trên máy thật, mỗi lần là tiến trình mới. Không có quyền đọc thư mục làm việc. "
                 "Đầu vào là dữ liệu trong code hoặc mẫu chỉ đọc ở /samples/<sha256>. "
                 "Chỉ ghi tệp tạm tương đối. Không mạng, tiến trình con, DLL hay thực thi mẫu. In kết quả bằng print().")
     return default
+
+
+def tool_properties(name, props):
+    # Never mutate TOOLS. The schema describes the existing isolated runner.
+    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "values":
+        description = ("Mã tự chứa dữ liệu đầu vào, dùng print() để xuất. Không mở tệp workspace. "
+                       "Chỉ đọc được mẫu đã nhập ở /samples/<sha256>.")
+        return {**props, "code": {**props["code"], "description": description}}
+    return props
 
 
 def handle(m):
@@ -805,7 +817,7 @@ def handle(m):
         return {}
     if meth == "tools/list":
         return {"tools": [{"name": n, "description": tool_description(n, d),
-                           "inputSchema": {"type": "object", "properties": props, "required": req}}
+                           "inputSchema": {"type": "object", "properties": tool_properties(n, props), "required": req}}
                           for n, (_, d, props, req) in TOOLS.items()]}
     if meth == "tools/call":
         p = m.get("params") or {}

@@ -37,8 +37,15 @@ class ToolTransport(unittest.TestCase):
         description = compact["run_python"].pop("description")
         self.assertLess(len(description),len(normal["run_python"].pop("description")))
         self.assertEqual(compact,normal)
+        values = catalog("values")
+        values["run_python"].pop("description")
+        code = values["run_python"]["inputSchema"]["properties"]["code"]
+        self.assertIn("workspace",code.pop("description"))
+        self.assertEqual(values,normal)
+        self.assertNotIn("description",catalog("compact")["run_python"]["inputSchema"]["properties"]["code"])
         with patch.object(self.tools, "MODE","vm"):
             self.assertEqual(catalog("compact"),catalog("standard"))
+            self.assertEqual(catalog("values"),catalog("standard"))
 
     def test_permission_and_exit_code_reach_mcp_and_log_without_poisoning_next_call(self):
         m = self.tools

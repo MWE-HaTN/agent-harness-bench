@@ -24,13 +24,14 @@ SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
-                 "contract": "legacy", "longfiles":"legacy", "fallback":"legacy"}
+                 "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
                "staged-ab": ["worker", "staged"], "data-ab": ["bounded", "data"],
                "web-policy-ab": ["bounded", "staged"], "contract-ab": ["staged", "contract"],
-               "filename-ab": ["contract","longfiles"], "title-ab":["contract","fallback"]}
+               "filename-ab": ["contract","longfiles"], "title-ab":["contract","fallback"],
+               "values-ab": ["fallback","values"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -328,7 +329,7 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
-    policy = "contract" if title_baseline or arm in ("longfiles","fallback") else arm
+    policy = "contract" if title_baseline or arm in ("longfiles","fallback","values") else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
              "listedReads": ("data" if arm == "data" else "direct" if policy in (
@@ -341,8 +342,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
-        compact_python=policy == "contract" if policy in ("staged", "contract") else None,
-        local_title=title_baseline or arm=="fallback")
+        compact_python="values" if arm=="values" else policy == "contract" if policy in ("staged", "contract") else None,
+        local_title=title_baseline or arm in ("fallback","values"))
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
     m = e.metrics.measure(ev, trace, None, status_text)
@@ -543,7 +544,8 @@ def progress(run_id):
         if not path.resolve().is_relative_to(workspace):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
-        valid = ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED + daily_cases.VALIDATION
+        valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
+                 + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.REQUESTS)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
@@ -742,7 +744,8 @@ def main():
     parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab", "scope-ab", "scope-trial"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
-                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation"], default="all",
+                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
+                        "requests", "requests-test"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -809,6 +812,8 @@ def main():
                  "workflow": daily_cases.UNSEEN + daily_cases.TRACES,
                  "fresh": daily_cases.FRESH,
                  "validation": daily_cases.VALIDATION,
+                 "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
+                 "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,
                  "catalog": ("refactor", "codec", "migration") + ARCHIVE,
                  "projects": daily_cases.PROJECTS,

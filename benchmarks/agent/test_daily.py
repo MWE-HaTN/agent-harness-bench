@@ -10,6 +10,19 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_request_variants_only_change_source_phrase(self):
+        self.assertEqual(len(set(cases.REQUESTS)),11)
+        self.assertTrue(set(cases.REQUESTS).isdisjoint(cases.WEB_TASKS + cases.VALIDATION))
+        for name in cases.REQUESTS:
+            q, files, grade, writes, skills = cases.build(name)
+            old, fixtures, _, _, _ = cases.build(name.removeprefix("request_"))
+            self.assertTrue(q.endswith(old.split(". ", 2)[2]))
+            self.assertNotIn("offline",q.lower())
+            self.assertEqual(files,fixtures)
+            self.assertFalse(writes or skills)
+            self.assertTrue(all(key in q for key in files))
+            self.assertFalse(grade("{}",None))
+
     def test_validation_tasks_grade_independent_results_and_reject_partial_answers(self):
         expected = {"release_review": {"regressions":["R07"], "tokens":3668, "steps":0},
                     "collector_health":{"E":["e3"],"W":["w1","w3"]},

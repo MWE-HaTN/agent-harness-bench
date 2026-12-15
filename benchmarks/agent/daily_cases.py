@@ -15,6 +15,20 @@ VALIDATION = ("release_review", "collector_health", "quiz_feedback", "queue_trac
 TRACES = ("latency_review", "token_review")
 FRESH = ("coverage_report", "lab_attendance", "build_history")
 WEB_TASKS = UNSEEN + TRACES + FRESH
+REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
+
+
+def request_case(name):
+    """Rephrase the source constraint only. Keep distinct IDs and the original grading function."""
+    index = REQUESTS.index(name)
+    original = name.removeprefix("request_")
+    question, files, grade, writes, skills = build(original)
+    prefix = "Offline. Chỉ đọc " + ", ".join(files) + ". "
+    if writes or skills or not question.startswith(prefix):
+        raise ValueError("Source variants require a read-only data task")
+    sources = ", ".join(list(files)[:-1]) + " và " + list(files)[-1]
+    lead = ("Chỉ đọc ", "Chỉ dùng dữ liệu trong ", "Dựa duy nhất vào ")[index % 3]
+    return lead + sources + ". " + question[len(prefix):], files, grade, writes, skills
 
 
 def with_prefix(case, prefix):
@@ -363,6 +377,8 @@ def validation_case(name):
 
 
 def build(name):
+    if name in REQUESTS:
+        return request_case(name)
     if name in VALIDATION:
         return validation_case(name)
     if name in FRESH:
