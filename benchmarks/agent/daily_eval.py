@@ -16,7 +16,8 @@ import daily_cases
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
 JSON_CASES = (daily_cases.REQUESTS + daily_cases.PRACTICE + daily_cases.FOLLOWUP
               + daily_cases.FIELD_CHECK + daily_cases.TRANSFER_CHECK + daily_cases.EVENT_LOGS
-              + daily_cases.LINE_LOGS[1:] + daily_cases.WEB_STATIC + daily_cases.SOURCE_TRANSFER)
+              + daily_cases.LINE_LOGS[1:] + daily_cases.WEB_STATIC + daily_cases.SOURCE_TRANSFER
+              + daily_cases.RECONCILIATION)
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
             "brief": "brief", "local": "local", "strict": "strict"}
@@ -1158,7 +1159,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs","line-logs","source-data","source-check","source-transfer"], default="all",
+                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1249,6 +1250,7 @@ def main():
                  "source-data": daily_cases.SOURCE_DATA,
                  "source-check": daily_cases.SOURCE_CHECK,
                  "source-transfer": daily_cases.SOURCE_TRANSFER,
+                 "reconciliation": daily_cases.RECONCILIATION,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,

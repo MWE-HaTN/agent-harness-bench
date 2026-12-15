@@ -26,6 +26,7 @@ SOURCE_DATA = ("display_table","delay_buckets","grading_window")
 SOURCE_CHECK = ("capacity_plan","latency_rollup")
 WEB_STATIC = SOURCE_DATA + SOURCE_CHECK
 SOURCE_TRANSFER = ("uptime_dashboard","exam_appeals","research_trials")
+RECONCILIATION = ("collector_coverage","study_merge")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -458,7 +459,49 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "uptime_dashboard":
+    if name == "collector_coverage":
+        spans = [(k, (i*19+7*j)%100-6, 5+(i*7+j*2)%18)
+                 for j,k in enumerate("ABCD") for i in range(9)]
+        disabled = [("A",10,25),("B",24,53),("B",48,60),("C",72,115),("D",0,12)]
+        spans += spans[1:4]
+        files = {
+            "reports.csv": "sensor,start,length\n"+"".join(f"{k},{a},{n}\n" for k,a,n in spans[::-1]),
+            "service.json":json.dumps([{"sensor":k,"from":a,"until":b}for k,a,b in disabled]),
+            "sites.csv":"sensor,live\nA,1\nB,1\nC,1\nD,0\nE,1\n",
+        }
+        question = ("Chỉ đọc sites.csv, reports.csv và service.json. Báo cáo độ phủ giám sát SOC "
+                    "cho từng sensor live=1 trong 90 phút đầu ca, phút đánh từ 0. Một báo cáo phủ "
+                    "length phút kể từ start. Lịch bảo trì tính từ from đến trước until. "
+                    "Chỉ trả JSON có khóa là mã sensor, giá trị là số phút ngoài bảo trì mà sensor "
+                    "không gửi báo cáo phủ tới. Mỗi phút chỉ tính một lần.")
+        expected = {}
+        for k in "ABCE":
+            covered = {t for key,a,n in spans if key==k for t in range(a,a+n)}
+            service = {t for key,a,b in disabled if key==k for t in range(a,b)}
+            expected[k] = len(set(range(90))-covered-service)
+    elif name == "study_merge":
+        surveys = [(f"s{i:02}",f"g{i%4}",3+(11*i)%25,(i*3)%9-4) for i in range(28)]
+        edits = [(s,rev,w+rev,delta+rev-2) for i,(s,g,w,delta) in enumerate(surveys)
+                 if i%3==0 for rev in (2,11,1)]
+        removed = ["s00","s14","s23","s27"]
+        files = {
+            "survey.csv":"study,group,n,delta\n"+"".join(f"{s},{g},{n},{d}\n" for s,g,n,d in surveys),
+            "revisions.csv":"study,rev,n,delta\n"+"".join(f"{s},{v},{n},{d}\n" for s,v,n,d in edits),
+            "withdrawn.json":json.dumps(removed),
+        }
+        question = ("Dựa duy nhất vào survey.csv, revisions.csv và withdrawn.json. Lập báo cáo "
+                    "tổng hợp nghiên cứu, bỏ nghiên cứu đã rút. Với nghiên cứu có đính chính, "
+                    "dùng n và delta ở phiên bản rev lớn nhất theo số. Mỗi nhóm dùng trung bình "
+                    "delta có trọng số n. Chỉ trả JSON có khóa là mã nhóm và giá trị là trung bình "
+                    "đó nhân 100, làm tròn tới số nguyên gần nhất.")
+        expected = {}
+        for group in {g for _,g,_,_ in surveys}:
+            values = [max([(0,n,d)]+[(v,m,y) for k,v,m,y in edits if k==s])[1:]
+                      for s,g,n,d in surveys if g==group and s not in removed]
+            num,den = sum(n*d*100 for n,d in values),sum(n for n,d in values)
+            assert 2*(num%den)!=den
+            expected[group] = round(num/den)
+    elif name == "uptime_dashboard":
         rows = [(i*3, i%4, (i*7+i//8+1)%11, (i*13+i//3)%31) for i in range(144)]
         data = ",\n".join("  "+json.dumps(list(row)) for row in rows)
         files = {"uptime.js":"""const feed = [
@@ -1012,7 +1055,7 @@ function summary() {
 
 
 def build(name):
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER:
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER + RECONCILIATION:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

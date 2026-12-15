@@ -74,6 +74,45 @@ class DailyBenchTests(unittest.TestCase):
             {"chars":len(calls[1]["input"]["code"]),"integer_run":4},
             {"chars":9,"integer_run":0},None])
 
+    def test_reconciliation_from_input_files(self):
+        import csv
+        from fractions import Fraction
+        for case in cases.RECONCILIATION:
+            question,files,grade,writes,skills = cases.build(case)
+            self.assertFalse(writes or skills)
+            self.assertTrue(all(name in question for name in files))
+            def rows(name):
+                return list(csv.DictReader(files[name].splitlines()))
+            if case=="collector_coverage":
+                reports = rows("reports.csv")
+                outages = json.loads(files["service.json"])
+                result = {}
+                for site in rows("sites.csv"):
+                    if site["live"]!="1":
+                        continue
+                    key = site["sensor"]
+                    result[key] = sum(
+                        not any(r["sensor"]==key and 0<=t-int(r["start"])<int(r["length"]) for r in reports)
+                        and not any(s["sensor"]==key and s["from"]<=t<s["until"] for s in outages)
+                        for t in range(90))
+            else:
+                records = {r["study"]:r for r in rows("survey.csv")}
+                for r in sorted(rows("revisions.csv"),key=lambda x:int(x["rev"])):
+                    records[r["study"]].update(r)
+                for key in json.loads(files["withdrawn.json"]):
+                    del records[key]
+                total,weight = {},{}
+                for r in records.values():
+                    k = r["group"]
+                    total[k] = total.get(k,0)+int(r["n"])*int(r["delta"])
+                    weight[k] = weight.get(k,0)+int(r["n"])
+                result = {k:round(Fraction(100*v,weight[k])) for k,v in total.items()}
+            self.assertTrue(grade(json.dumps(result),None))
+            key = next(iter(result))
+            result[key] += 1
+            self.assertFalse(grade(json.dumps(result),None))
+            self.assertFalse(grade("{}",None))
+
     def test_independent_transfer_summaries(self):
         for name in cases.SOURCE_TRANSFER:
             question,files,grade,writes,skills = cases.build(name)
