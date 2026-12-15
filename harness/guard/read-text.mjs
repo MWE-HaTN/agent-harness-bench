@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 const python = 'mcp__agent_tools__run_python'
 const limit = 65536
 
-function complete(value) {
+export function complete(value) {
   if (value?.offset !== 1 || !Array.isArray(value.lines) || value.totalLines !== value.lines.length ||
       value.totalLines > 2000) return
   let bytes = 0

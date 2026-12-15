@@ -13,7 +13,8 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { checkLength, inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v6'
-import { installFileFocus } from './file-focus.mjs?scope-v32'
+import { installFileFocus, jsonOutput } from './file-focus.mjs?scope-v33'
+import { verifiedReadback } from './readback.mjs'
 import { inspectEdits } from './postedit.mjs'
 import { readWorker } from './read-worker.mjs'
 
@@ -120,6 +121,16 @@ export function apply(ctx, config = {}) {
         const valid=edits.checked>0 && !edits.invalid && !edits.unknown && !state.error && !state.denied &&
           !state.mutations?.size
         sourceAudit={edits,scope:state.scope,resumed:state.recovery?.audit,omittedUiChars:state.omittedUiChars,catalogSaved:state.catalogSaved,maxCatalogTrim:state.maxCatalogTrim ?? 0}
+        if (config.resumeScope && n>=minTools && !config.contractReview &&
+            !state.error && !state.denied && !state.mutations?.size &&
+            !edits.checked && !edits.invalid && !edits.unknown &&
+            state.recovery?.original && jsonOutput(state.recovery.original.content[0].text)) {
+          const readback=verifiedReadback(agent,ev.turn,state.recovery.audit,python)
+          if (readback) {
+            note({triggered:false,n,limit:minTools,focused:true,...sourceAudit,readback})
+            return
+          }
+        }
         if (valid || (!edits.invalid && n<minTools)) {
           note({triggered:false,n,limit:minTools,focused:true,...sourceAudit})
           return

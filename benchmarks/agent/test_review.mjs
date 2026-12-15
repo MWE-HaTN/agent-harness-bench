@@ -8,6 +8,29 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../harness/guard/agent-guard.mjs'
 import {interrupted} from '../../harness/guard/resume.mjs'
+import {verifiedReadback} from '../../harness/guard/readback.mjs'
+
+test('Resume review requires a complete fresh read of every changed file and structured output',()=>{
+  const text='{"ready":true}'
+  function check({audit={},before=text,after=text,path='a.json',draft='["a.json"]',extra=[],total=1,failed=false}={}){
+    const history=history32('Edit a.json. Return only JSON.',[
+      {type:'tool/call',data:{turn:1,name:'edit',callId:'a'}},
+      {type:'tool/result',data:{turn:1,message:{toolCallId:'a',isError:false},
+        meta:{diffs:[{path:'a.json',newText:before},...extra]}}}
+    ])
+    history.push({type:'tool/call',data:{turn:2,name:'read',callId:'b'}},
+      {type:'tool/result',data:{turn:2,message:{toolCallId:'b',isError:failed},
+        meta:{path,offset:1,lines:[{number:1,text:after}],totalLines:total}}},
+      {type:'assistant/message',data:{turn:2,message:{content:[{type:'text',text:draft}]}}})
+    return verifiedReadback({session:{snapshotEvents:()=>history}},2,{turns:1,writes:1,...audit},'python')
+  }
+  assert.deepEqual(check(),{files:1})
+  for(const trial of [{before:'{}'},{after:'{}'},{path:'b.json'},{total:2},{failed:true},
+    {before:'{',after:'{'},{draft:'not json'},{draft:'null'},{audit:{turns:2}},
+    {audit:{denials:1}},{audit:{uncertain:true}},{extra:[{path:'b.json',newText:text}]}]){
+    assert.equal(check(trial),undefined)
+  }
+})
 
 function history32(text, middle=[], stop='aborted'){
   return [

@@ -188,7 +188,7 @@ function compactCatalog(messages, state) {
 
 // A JSON-only answer has no Markdown links or file cards. The UI section is
 // optional for that request, while every tool permission and other section stays.
-function jsonOutput(text) {
+export function jsonOutput(text) {
   const s = text.normalize('NFC').toLowerCase()
   if (/markdown|liên kết|đính kèm|thẻ tệp|file card|hyperlink|download|link\b|tải xuống/.test(s)) return false
   return /(?:chỉ (?:trả(?: về| lời)?|xuất|in)|(?:return|output|respond with) only)\s+(?:(?:một|mảng|đối tượng|a|an|valid)\s+){0,3}json\b|\bjson only\b/u.test(s)

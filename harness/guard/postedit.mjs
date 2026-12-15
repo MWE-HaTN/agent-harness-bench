@@ -33,6 +33,12 @@ export function inspectEdits(python, name, result) {
          op.changes.length!==1||!['update','add'].includes(op.kind))) return unknown
     changes=ops.map(op=>op.changes[0])
   } else changes=[value]
+  return inspectChanges(python,changes)
+}
+
+export function inspectChanges(python,changes) {
+  const unknown={checked:0,invalid:0,unknown:1}
+  if (!Array.isArray(changes) || !changes.length || changes.length>64) return unknown
   const inputs=[]
   let bytes=0
   for(const item of changes){

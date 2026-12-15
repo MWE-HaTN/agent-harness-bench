@@ -83,11 +83,11 @@ def checkpoint(turn,editing):
 
 def run(browser,env,url,workspace,name,question,files,grade,editing,ready,rules,log,position,since,*,pending_edits=False):
     import web_eval as web
-    if not (ready.get("resumeScope") and ready.get("revision")==32 and
+    if not (ready.get("resumeScope") and ready.get("revision") in (32,33) and
             workspace.parent==Path(tempfile.gettempdir()).resolve() and workspace.name.startswith("dsh-work-")):
         raise ValueError("Expected isolated resume trial")
     before={k:v.encode() for k,v in files.items()}
-    result=dict(case=name,revision=32,arm="resume",editing=editing,
+    result=dict(case=name,revision=ready["revision"],arm="resume",editing=editing,
                 fixture_sha256=daily_eval.fixture_digest(question,before),passed=False,scope_ok=False)
     if pending_edits:
         if not editing:
@@ -146,6 +146,8 @@ def run(browser,env,url,workspace,name,question,files,grade,editing,ready,rules,
         return dict(result,failure="unverified_recovery")
     audit=trace[0]["resumed"]
     result["recovery"]=audit
+    if trace[0].get("readback"):
+        result["readback_files"]=trace[0]["readback"]["files"]
     answer=next((observe.visible(e["data"]["message"]) for e in reversed(pair[-1]) if e["type"]=="assistant/message"),"")
     merged=pair[0]+pair[1]
     approvals=sum(e["type"]=="approval/asked" for e in merged)

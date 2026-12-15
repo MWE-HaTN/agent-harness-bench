@@ -327,7 +327,7 @@ EDIT_TASKS = ("refactor","project_rename")+daily_cases.EDIT_TRANSFER+daily_cases
 def edit_preflight(names,ready):
     """Only submit known synthetic projects to a guard that restricts these prompts to edits."""
     if not (ready.get("verifyEdits") and ready.get("fileFocus") and ready.get("dailyFocus")=="legacy"
-            and ready.get("revision") in (29,30,31,32) and names and set(names)<=set(EDIT_TASKS)):
+            and ready.get("revision") in (29,30,31,32,33) and names and set(names)<=set(EDIT_TASKS)):
         raise ValueError("Expected verified edit support")
     questions=[]
     for name in names:
@@ -651,25 +651,25 @@ def main():
     ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
                  if r.get("event")=="web-guard-ready")
     expected = {"snapshot":True,"streams":"streams","paths":"paths",**dict.fromkeys(daily_eval.REVIEW_MODES,"paths")}.get(args.arm, False)
-    if args.interrupt and (ready.get("revision")!=32 or ready.get("resumeScope") is not True):
+    if args.interrupt and (ready.get("revision") not in (32,33) or ready.get("resumeScope") is not True):
         parser.error("Expected a verified recovery guard")
     review_mode = daily_eval.REVIEW_MODES.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
             and ready.get("staticText",False) == daily_eval.STATIC_MODES.get(args.arm,False)
-            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26,27,28,29,30,31,32))
-            and (args.arm!="recovered" or ready.get("revision") in (25,26,27,28,29,30,31,32))
-            and (args.arm!="one-source" or ready.get("revision") in (26,27,28,29,30,31,32))
+            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26,27,28,29,30,31,32,33))
+            and (args.arm!="recovered" or ready.get("revision") in (25,26,27,28,29,30,31,32,33))
+            and (args.arm!="one-source" or ready.get("revision") in (26,27,28,29,30,31,32,33))
             and bool(ready.get("typedInput"))==(args.arm=="typed-input")
-            and (args.arm!="typed-input" or ready.get("revision") in (31,32))
+            and (args.arm!="typed-input" or ready.get("revision") in (31,32,33))
             and bool(ready.get("wordLimit")) == (args.arm=="word-limit")
-            and (args.arm!="word-limit" or ready.get("revision") in (29,30,31,32))
+            and (args.arm!="word-limit" or ready.get("revision") in (29,30,31,32,33))
             and bool(ready.get("verifyEdits")) == (args.arm in ("checked-edit","lean-edit","word-limit","typed-input"))
-            and (args.arm not in ("checked-edit","lean-edit","word-limit","typed-input") or ready.get("revision") in (27,28,29,30,31,32))
-            and (args.arm!="lean-edit" or ready.get("revision") in (28,29,30,31,32))
+            and (args.arm not in ("checked-edit","lean-edit","word-limit","typed-input") or ready.get("revision") in (27,28,29,30,31,32,33))
+            and (args.arm!="lean-edit" or ready.get("revision") in (28,29,30,31,32,33))
             and (ready.get("compactCatalog") or False)==("edit" if args.arm=="lean-edit" else False)
             and ready.get("textInput",False) == expected
             and ready.get("skipFileLinks",False)==("edit" if args.omit_edit_links else args.arm=="json-ui")
-            and (not args.omit_edit_links or ready.get("revision") in (30,31,32))
+            and (not args.omit_edit_links or ready.get("revision") in (30,31,32,33))
             and ready.get("reviewSources",False) == review_mode
             and bool(ready.get("bareJson")) == (args.arm in daily_eval.BARE_ARMS)
             and bool(ready.get("outputKeys")) == (args.arm=="combined")
@@ -689,7 +689,7 @@ def main():
         edit_preflight(names,ready)
         (path.parent/"coverage.json").write_text(json.dumps(dict(eligible=names,skipped=[])),encoding="utf8")
     elif args.briefs:
-        if ready.get("revision") not in (29,30,31,32) or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
+        if ready.get("revision") not in (29,30,31,32,33) or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
             parser.error("Unverified support for tool-free sessions")
         names=("lesson",)+(daily_cases.SHORT_TASKS if args.short_tasks else daily_cases.SHORT_BRIEFS)
         for name in names:
