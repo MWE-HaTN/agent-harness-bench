@@ -15,6 +15,7 @@ VALIDATION = ("release_review", "collector_health", "quiz_feedback", "queue_trac
 TRACES = ("latency_review", "token_review")
 FRESH = ("coverage_report", "lab_attendance", "build_history")
 WEB_TASKS = UNSEEN + TRACES + FRESH
+EVALUATION = ("provider_usage", "service_windows", "grade_import")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -376,7 +377,78 @@ def validation_case(name):
     return "Offline. Chỉ đọc " + ", ".join(files) + ". " + task, files, grade, set(), skills
 
 
+def evaluation_case(name):
+    """Post-freeze offline checks. Keep policy and input data separate from the reference."""
+    if name == "provider_usage":
+        path = Path(__file__).resolve().parents[2]/"results/published/sources-20261215"
+        rows = [json.loads(line) for file in ("requests","requests-test")
+                for line in (path/(file+".jsonl")).read_text(encoding="utf8").splitlines()]
+        ids = {n:f"T{i:02}" for i,n in enumerate(sorted({r["case"] for r in rows}),1)}
+        usage, gates, groups = [], [], {}
+        for r in rows:
+            key = ids[r["case"]]
+            label = {"fallback":"left","sources":"right"}[r["arm"]]
+            if label in groups.setdefault(key,{}):
+                raise ValueError("Non-unique job")
+            groups[key][label] = r
+            usage.append(f"{label},{key},{r['main_total']},{r['main_cache_read']}\n")
+            gates.append(f"{key}\t{label}\t{int(r['passed'])}\t{int(r['answer_ok'])}\n")
+        if len(groups)!=11 or not all(set(p)=={"left","right"} for p in groups.values()):
+            raise ValueError("Expected paired usage observations")
+        files = {"meter.csv":"side,job,total,cache_read\n"+"".join(usage),
+                 "checks.tsv":"job\tside\tpassed\tanswer\n"+"".join(reversed(gates)),
+                 "contract.md":"Chỉ so job đạt toàn bộ (passed=1) ở cả hai bên. Chi phí là token ngoài cache đọc.\n"}
+        delta = {key:sum(sign*(r["main_input_excluding_cache_reads"]+r["all_output_tokens"])
+                         for side,sign in (("left",-1),("right",1)) for r in [pair[side]])
+                 for key,pair in groups.items() if all(r["passed"] for r in pair.values())}
+        expected = dict(increased=sorted(k for k,v in delta.items() if v>0),delta=sum(delta.values()))
+        task = ("Kiểm tra chi phí harness theo contract.md. Chỉ trả JSON gồm increased là danh sách job "
+                "tăng chi phí theo mã tăng dần và delta là chênh lệch tổng chi phí right trừ left của nhóm so sánh.")
+    elif name == "service_windows":
+        files = {
+            "alerts.csv":"ticket,site,start_utc,minutes\nA,oak,2026-12-14T16:40,35\nB,ash,2026-12-14T17:30,30\n"
+                         "C,oak,2026-12-14T18:00,70\nD,ash,2026-12-14T16:50,70\nE,elm,2026-12-14T16:50,15\n"
+                         "F,ash,2026-12-14T19:00,50\nG,elm,2026-12-14T18:00,60\n",
+            "windows.json":'{"oak":["00:05","01:20"],"ash":["00:30","01:00"]}',
+            "closed.tsv":"ticket\tseq\tstate\nB\t8\tclosed\nC\t2\tclosed\nB\t9\topen\n"
+                         "D\t5\tclosed\nC\t4\topen\nC\t1\tclosed\n",
+            "shift.md":("Ca trực 15/12/2026 theo UTC+7 từ 00:00 đến 02:00. Tất cả khoảng thời gian "
+                        "tính từ lúc bắt đầu đến trước lúc kết thúc. windows.json là khoảng bảo trì giờ địa phương, "
+                        "không tính phút nằm trong bảo trì. Chỉ xét phiếu mở theo seq cao nhất, mặc định mở.\n")}
+        task = ("Bàn giao SOC theo shift.md. Chỉ trả JSON ánh xạ mã phiếu tới số phút cảnh báo "
+                "cần tính trong ca. Bỏ phiếu có 0 phút.")
+        expected = {"A":5,"C":40,"E":5,"G":60}
+    elif name == "grade_import":
+        files = {
+            "class.csv":"id,team\ns01,X\ns02,X\ns03,Y\ns04,Z\ns05,Y\ns06,Z\n",
+            "attempts.tsv":"id\tpart\tseq\tpoints\ns01\ta\t4\t8\ns01\tb\t5\t9\ns02\ta\t7\t9\n"
+                         "s02\tb\t8\t7\ns03\ta\t9\t10\ns03\tb\t10\t4\ns04\ta\t11\t6\n"
+                         "s05\ta\t12\t8\ns05\tb\t13\t8\ns06\ta\t14\t6\ns06\tb\t15\t6\n"
+                         "s01\ta\t2\t10\ns03\tb\t16\t10\ns06\tb\t17\t3\ns02\ta\t18\t1\n",
+            "void.csv":"seq\n16\n18\n",
+            "grading.md":("Loại bản ghi có seq trong void.csv. Mỗi phần lấy lượt còn lại có seq lớn nhất. "
+                          "Thiếu phần tính 0. Điểm cuối bằng a nhân 3 cộng b nhân 2. Từ 40 điểm trở lên là đạt.\n")}
+        task = ("Tổng kết lớp theo grading.md. Chỉ trả JSON ánh xạ mỗi team đến mảng gồm tổng điểm cuối "
+                "của team và số học viên đạt, theo thứ tự đó.")
+        expected = {"X":[83,2],"Y":[78,1],"Z":[42,0]}
+    else:
+        raise KeyError(name)
+    def grade(text, ws):
+        def unique(pairs):
+            if len(pairs)!=len(dict(pairs)):
+                raise ValueError("Duplicate field")
+            return dict(pairs)
+        try:
+            value = json.loads(text,object_pairs_hook=unique)
+            return json.dumps(value,sort_keys=True)==json.dumps(expected,sort_keys=True)
+        except (ValueError,TypeError,RecursionError):
+            return False
+    return "Offline. Chỉ đọc " + ", ".join(files) + ". " + task,files,grade,set(),set()
+
+
 def build(name):
+    if name in EVALUATION:
+        return evaluation_case(name)
     if name in REQUESTS:
         return request_case(name)
     if name in VALIDATION:

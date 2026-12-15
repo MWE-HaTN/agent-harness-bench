@@ -10,6 +10,20 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_post_freeze_numeric_grades_and_input_boundaries(self):
+        answers = {"provider_usage":{"increased":["T02","T05","T07","T08","T10","T11"],"delta":426},
+                   "service_windows":{"A":5,"C":40,"E":5,"G":60},
+                   "grade_import":{"X":[83,2],"Y":[78,1],"Z":[42,0]}}
+        self.assertEqual(set(answers),set(cases.EVALUATION))
+        for name, answer in answers.items():
+            question, files, grade, writes, skills = cases.build(name)
+            self.assertTrue(all(k in question for k in files))
+            self.assertFalse(writes or skills)
+            self.assertTrue(grade(json.dumps(answer),None))
+            for wrong in ("{}",json.dumps(answer)+" extra",json.dumps({**answer,"extra":0}),
+                          '{"A":5,"C":50,"E":5,"G":60}', '{"X":[83,2],"Y":[78,1],"Z":[42,false]}'):
+                self.assertFalse(grade(wrong,None))
+
     def test_request_variants_only_change_source_phrase(self):
         self.assertEqual(len(set(cases.REQUESTS)),11)
         self.assertTrue(set(cases.REQUESTS).isdisjoint(cases.WEB_TASKS + cases.VALIDATION))

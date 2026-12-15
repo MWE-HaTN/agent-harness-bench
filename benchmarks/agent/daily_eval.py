@@ -634,7 +634,7 @@ def progress(run_id):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
-                 + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.REQUESTS)
+                 + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.REQUESTS + daily_cases.EVALUATION)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
@@ -834,7 +834,7 @@ def main():
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
-                        "requests", "requests-test"], default="all",
+                        "requests", "requests-test","evaluation"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -901,6 +901,7 @@ def main():
                  "workflow": daily_cases.UNSEEN + daily_cases.TRACES,
                  "fresh": daily_cases.FRESH,
                  "validation": daily_cases.VALIDATION,
+                 "evaluation": daily_cases.EVALUATION,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,
