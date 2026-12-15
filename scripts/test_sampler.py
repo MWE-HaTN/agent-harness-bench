@@ -21,6 +21,11 @@ class SamplerChecks(unittest.TestCase):
         self.assertNotIn("123,456",log.getvalue())
         row=json.loads(log.getvalue())
         grid.verify_delivery(row,"A0")
+        with self.assertRaisesRegex(ValueError,"secondary"):
+            grid.verify_delivery(dict(row,penalty_present=1.5),"A0")
+        for cell in s.CELLS:
+            self.assertEqual(s.sampling(cell)["presence_penalty"],0)
+            self.assertEqual(s.sampling(cell)["frequency_penalty"],0)
         self.assertEqual(row["repetition_penalty"],1.08)
         grid.verify_delivery(audit.fields(request+" 123,456\n"),"R1")
         with self.assertRaises(ValueError):

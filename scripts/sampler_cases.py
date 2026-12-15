@@ -166,6 +166,7 @@ def validate(task):
 def sampling(cell):
     penalty,window=CELLS[cell]
     return dict(temperature=.6,top_p=.95,top_k=20,min_p=0,seed=SEED,
+                presence_penalty=0,frequency_penalty=0,
                 repetition_penalty=penalty,penalty_last_n=window)
 
 
