@@ -109,6 +109,22 @@ class ToolTransport(unittest.TestCase):
                 self.assertTrue(call(bad)["isError"])
             self.assertTrue(call(p,"w")["isError"])
             self.assertTrue(call(p,key="invalid")["isError"])
+            code="""for enc in (None,'utf-8','UTF-8-SIG','utf_8_sig'):
+ for name in FILES:
+  with open(name,encoding=enc) as f: print(ascii(f.read()))
+for enc in ['utf16','latin1','',True]:
+ try: open('0.csv',encoding=enc)
+ except PermissionError: print('denied')
+"""
+            contents=("text","\ufefftext","\ufeff\ufefftext","a\ufeffb")
+            files={f"{i}.csv":v for i,v in enumerate(contents)}
+            aliases={hashlib.sha256(name.encode()).hexdigest():name for name in files}
+            args=dict(code=code,_turn_text={"text":files,"aliases":aliases})
+            result=m.handle(dict(method="tools/call",params=dict(name="run_python",arguments=args)))
+            self.assertFalse(result["isError"],result)
+            expected=[ascii(v.encode("utf8").decode(enc)) for enc in ("utf8","utf-8","UTF-8-SIG","utf_8_sig")
+                      for v in contents]
+            self.assertIn("\n".join(expected+["denied"]*4),result["content"][0]["text"])
             self.assertEqual(p.read_text(encoding="utf8"),"later")
 
     def test_permission_and_exit_code_reach_mcp_and_log_without_poisoning_next_call(self):

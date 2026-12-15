@@ -97,12 +97,14 @@ if sys.argv[4:] in (["--text-stdin"], ["--read-streams"], ["--read-paths"]):
             # delegate to the real open or modify Python's builtins or audit hook.
             if aliases and type(file) is str and file not in texts:
                 file = aliases.get(hashlib.sha256(file.replace("\\","/").encode("utf8")).hexdigest())
+            codec = "utf-8" if encoding is None else encoding
             if (type(file) is not str or file not in texts or mode not in ("r","rt","tr")
                     or buffering != -1 or opener is not None or closefd is not True
-                    or errors not in (None,"strict") or (encoding or "utf-8").lower() not in ("utf-8","utf8")):
+                    or errors not in (None,"strict") or type(codec) is not str
+                    or codec.lower() not in ("utf-8","utf8","utf-8-sig","utf_8_sig")):
                 raise PermissionError("[rào chắn] chỉ đọc văn bản UTF-8 theo đúng tên có trong FILES")
             buf = io.BufferedReader(io.BytesIO(texts[file].encode("utf8")))
-            return io.TextIOWrapper(buf, encoding="utf8", newline=newline)
+            return io.TextIOWrapper(buf, encoding=codec, newline=newline)
 
         g["open"] = text_open
 os.chdir(tmp)
