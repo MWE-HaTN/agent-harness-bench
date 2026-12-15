@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../harness/guard/agent-guard.mjs'
@@ -1005,7 +1005,9 @@ test('Worker does not cache access or grant changed, cancelled or stale requests
 })
 
 test('Guard rechecks file aliases and directory targets on every read', async t => {
-  const dir=mkdtempSync(join(tmpdir(),'guard-alias-'))
+  // A runner's TEMP may itself be an alias. Only the test junction should
+  // change between these checks, so use the canonical workspace root.
+  const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'guard-alias-')))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const root=join(dir,'work'), inside=join(root,'in'), outside=join(dir,'other')
   const alias=join(root,'alias')
