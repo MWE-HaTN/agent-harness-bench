@@ -10,6 +10,39 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_formatting_is_measured_separately_from_model_accuracy(self):
+        def row(raw,delivered,changed):
+            return dict(raw_answer_ok=raw,answer_ok=delivered,stream_seen=True,
+                        unboxed=changed,draft_unboxed=False)
+        rows=[{},row(False,True,True),row(True,True,False),row(False,False,True)]
+        self.assertEqual(runner.envelope_summary(rows),
+                         dict(tracked=3,seen=3,unboxed=2,drafts_unboxed=0,
+                              original_correct=1,delivered_correct=2,recovered=1,lost=0))
+
+    def test_unobserved_calculations_are_distinct_from_no_calculations(self):
+        rows = [{},dict(calculations=None),dict(calculations=[]),dict(calculations=[
+            dict(review=True,result="other_json"),dict(review=False,result="matches")])]
+        self.assertEqual(runner.calculation_summary(rows),dict(tracked=3,missing=1,calls=2,
+            during_review=1,outcomes=dict(matches=1,other_json=1,not_json=0,error=0,unknown=0)))
+
+    def test_followup_grading_and_inputs(self):
+        # Independent checks for the post-freeze data (never sent to dsh).
+        expected = {
+            "feed_gaps":{"blue":0,"ops":2},
+            "module_rebuild":[["audit","core"],["fmt"],["api","docs"],["ui"]],
+            "lab_retake":{"test":["an","chi"],"git":["chi"],"review":["chi"]},
+            "cohort_delta":{"A/ms":90+80+80,"B/ms":70+120+20,"lost":["b"],"gained":["g"]},
+        }
+        self.assertEqual(set(cases.FOLLOWUP),set(expected))
+        for name in cases.FOLLOWUP:
+            prompt, files, grade, writes, skills = cases.build(name)
+            self.assertFalse(writes or skills)
+            self.assertTrue(all(path in prompt for path in files))
+            value = json.dumps(expected[name])
+            self.assertTrue(grade(value,None))
+            for bad in ("", "[]", "{}", value+value, "```json\n"+value+"\n```"):
+                self.assertFalse(grade(bad,None))
+
     def test_raw_json_grade_restores_exact_frame_before_and_after_review(self):
         initial = {"triggered":True,"envelope":dict(json=True,crlf=True),"jsonStream":True}
         end = dict(finalEnvelope=dict(json=False,crlf=False))
@@ -68,6 +101,8 @@ class DailyBenchTests(unittest.TestCase):
         draft = assistant('["private"]')
         before = [draft,review]
         self.assertIsNone(runner.review_structure(before))
+        same = runner.review_structure([assistant("plain"),review,assistant("plain")])
+        self.assertEqual(same,dict(before="non_json",after="non_json",exact=True,post_calls=0))
         call = dict(type="tool/call",data={})
         change = runner.review_structure(before+[call,assistant('Result ["private"]')])
         self.assertEqual(change,dict(before="list",after="wrapped",exact=False,post_calls=1))

@@ -17,6 +17,7 @@ FRESH = ("coverage_report", "lab_attendance", "build_history")
 WEB_TASKS = UNSEEN + TRACES + FRESH
 EVALUATION = ("provider_usage", "service_windows", "grade_import")
 PRACTICE = ("oncall_load","course_path","trial_accounting","ci_gate")
+FOLLOWUP = ("feed_gaps","module_rebuild","lab_retake","cohort_delta")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -510,6 +511,60 @@ def practice_case(name):
                     "if missing or failing. Return only JSON mapping blocked projects to sorted arrays of their "
                     "blocking platforms.")
         expected = {"core":["mac"],"ui":["mac","win"]}
+    elif name == "feed_gaps":
+        files = {
+            "hosts.csv":"id,team,enabled\nh1,blue,1\nh2,red,0\nh3,blue,1\nh4,ops,1\nh5,ops,1\n",
+            "reports.csv":"id,sent,arrived\nh1,1,2\nh1,4,11\nh1,7,9\nh2,3,7\nh3,2,4\n"
+                          "h3,5,6\nh3,8,12\nh4,0,1\nh4,3,4\nh4,4,5\nh4,8,9\nh5,8,13\n",
+            "downtime.json":'{"h1":[1],"h3":[0,2],"h4":[],"h5":[0]}',
+        }
+        question = ("Chỉ đọc hosts.csv, reports.csv và downtime.json. Kiểm tra mất tín hiệu SOC lúc phút 10. "
+                    "Mỗi máy enabled=1 cần có báo cáo cho mỗi cửa sổ 0, 1, 2 tương ứng các phút gửi "
+                    "[0,3), [3,6), [6,9). Chỉ tính báo cáo đã đến trước hoặc đúng phút 10. "
+                    "Miễn các cửa sổ bảo trì ghi theo máy. Chỉ trả JSON ánh xạ team tới tổng số cặp "
+                    "máy và cửa sổ còn thiếu, kể cả team có tổng bằng 0.")
+        expected = {"blue":0,"ops":2}
+    elif name == "module_rebuild":
+        files = {
+            "requires.json":'{"api":["fmt","auth"],"auth":["core"],"fmt":["core"],'
+                            '"ui":["api","theme"],"theme":[],"core":[],"docs":["fmt"],"audit":["auth"]}',
+            "changed.csv":"module,kind\ncore,code\nfmt,docs\ntheme,docs\naudit,code\n",
+            "pinned.json":'["auth"]',
+        }
+        question = ("Read only requires.json, changed.csv and pinned.json. A module needs a rebuild if its "
+                    "code changed or a dependency needs a rebuild. Pinned modules stay fixed and do not "
+                    "propagate changes. Each round rebuild every pending module with no pending dependencies "
+                    "at the start of that round. Return only JSON as an array of rounds, each a sorted "
+                    "array of module names. Omit empty rounds.")
+        expected = [["audit","core"],["fmt"],["api","docs"],["ui"]]
+    elif name == "lab_retake":
+        files = {
+            "rubric.json":'{"git":6,"review":7,"test":8}',
+            "group.csv":"learner,active\nan,1\nbao,1\nchi,1\nduy,0\n",
+            "scores.tsv":"learner\tlab\tseq\tscore\nan\tgit\t4\t6\nan\treview\t11\t5\nan\treview\t9\t8\n"
+                         "bao\tgit\t1\t7\nbao\treview\t2\t7\nbao\ttest\t3\t9\nchi\tgit\t2\t3\n"
+                         "chi\tgit\t7\t9\nchi\ttest\t1\t7\nduy\tgit\t1\t0\n",
+            "void.json":'[["chi","git",7],["an","review",11]]',
+        }
+        question = ("Dựa duy nhất vào rubric.json, group.csv, scores.tsv và void.json. Tôi cần xếp lớp học lại. "
+                    "Loại các lượt bị hủy trong void theo bộ ba learner, lab, seq. Lấy seq lớn nhất còn lại "
+                    "của mỗi người từng lab. Học viên active=1 học lại lab nếu chưa có điểm hoặc dưới ngưỡng "
+                    "trong rubric. Chỉ trả JSON ánh xạ từng lab tới danh sách học viên học lại theo thứ tự tên.")
+        expected = {"git":["chi"],"review":["chi"],"test":["an","chi"]}
+    elif name == "cohort_delta":
+        files = {
+            "runs.csv":"case,arm,seq,ok,ms\na,A,2,0,50\na,A,1,1,90\na,B,1,1,70\nb,A,1,1,100\nb,B,1,0,30\n"
+                       "c,A,2,1,80\nc,B,2,1,120\nd,A,1,1,110\ne,B,1,1,70\nf,A,1,1,80\nf,B,1,1,20\n"
+                       "g,A,11,1,50\ng,A,3,0,80\ng,B,1,1,60\nh,A,1,1,75\nh,B,2,1,30\n",
+            "excluded.json":'["h"]',
+            "suite.csv":"case,kind\na,test\nb,test\nc,test\nd,test\ne,test\nf,test\ng,test\nh,test\n",
+        }
+        question = ("Chỉ dùng dữ liệu trong runs.csv, excluded.json và suite.csv. So sánh A với B trên các bài "
+                    "test ngoài danh sách loại, chỉ lấy seq nhỏ nhất theo từng bài từng nhánh. Bỏ bài thiếu "
+                    "một nhánh. Tính tổng ms của mỗi nhánh riêng trên những bài cả hai cùng đúng (ok=1). "
+                    "Chỉ trả JSON với khóa A/ms và B/ms là hai tổng, lost và gained lần lượt là danh sách mã "
+                    "bài từ đúng sang sai và từ sai sang đúng khi chuyển từ A sang B, sắp tăng dần.")
+        expected = {"A/ms":250,"B/ms":210,"lost":["b"],"gained":["g"]}
     else:
         raise KeyError(name)
 
@@ -527,7 +582,7 @@ def practice_case(name):
 
 
 def build(name):
-    if name in PRACTICE:
+    if name in PRACTICE + FOLLOWUP:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

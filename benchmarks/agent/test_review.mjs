@@ -137,7 +137,7 @@ test('Delay read-only review, keep mixed-tool review', async () => {
   assert.equal(await exercise(true, 2, 'sample_list'), 1)
 })
 
-import { offlineFiles, taskScope } from '../../harness/guard/file-focus.mjs'
+import { installFileFocus, offlineFiles, taskScope } from '../../harness/guard/file-focus.mjs'
 import { readText } from '../../harness/guard/read-text.mjs'
 
 function textRig(files=['a.csv'],streams=false) {
@@ -215,6 +215,46 @@ test('Partial windows, stale results, other files and malformed text never reach
   r.cache.finish({token:{}},{isError:false})
   r.read('a.csv',{},{isError:true})
   assert.equal(r.tool,undefined)
+})
+
+test('Only the active request on its own dsh session may unbox a clean result',async()=>{
+  const hooks={}, session={}
+  const ctx={sessions:{get:id=>id==='s'?session:undefined},on:(k,f)=>{hooks[k]=f}}
+  const agent={session, model:{current:()=>({provider:'strata-local'})}, ctx:{tools:{
+    getAll:()=>['read','mcp__agent_tools__run_python'].map(name=>({name})),
+    get:name=>({name,execute:()=>{}}),register:()=>()=>{},restrict:()=>()=>{},
+  }}}
+  const active=installFileFocus(ctx,'inline','legacy','direct',false,true,false,true,'paths',true)
+  const user={role:'user',id:'id',source:{kind:'user'},
+    content:[{type:'text',text:'Read only data.csv. Return only JSON.'}]}
+  const options={provider:'strata-local',sessionId:'s',messages:[user]}
+  const claim=()=>hooks['agent/inbox/claimed']({agent,message:user,turn:1})
+  const body='\x60\x60\x60json\n{"value":2.00}\n\x60\x60\x60'
+  const stream=[{type:'block-start',blockType:'text',index:0},{type:'text-delta',index:0,text:body},
+    {type:'block-end',index:0,block:{type:'text',text:body}},{type:'finish',reason:{kind:'stop'}}]
+  const call=opts=>hooks['llm/stream'](opts,()=>stream)
+  claim()
+  assert.equal(call(options),stream)
+  const state=active.get(agent)
+  const exec={agent,name:'read',token:{},arguments:{file_path:'data.csv'}}
+  state.reads.add(exec.token)
+  state.snapshot.start(exec)
+  hooks['tools/result'](exec,{isError:false,value:{path:fileURLToPath(new URL('./data.csv',import.meta.url)),
+     offset:1,totalLines:1,lines:[{number:1,text:'x'}]}})
+  assert.equal(state.textInput.ready,true)
+  for (const extra of [{sessionId:'b'},{provider:'unknown'},{purpose:'title'},{signal:{aborted:true}},
+    {messages:[]},{messages:[{...user,id:'stale'}]}])
+    assert.equal(call({...options,...extra}),stream)
+  const data=[]
+  for await(const part of call(options))data.push(part)
+  assert.equal(data[1].text,'{"value":2.00}')
+  assert.deepEqual(state.envelope,{json:true,crlf:false})
+  const held=call(options)
+  hooks['session/event'](session,{type:'turn/end'})
+  const original=[]
+  for await(const part of held)original.push(part)
+  assert.deepEqual(original,stream)
+  assert.equal(call(options),stream)
 })
 
 const request = text => ({source:{kind:'user'}, content:[{type:'text',text}]})

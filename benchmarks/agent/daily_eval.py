@@ -14,6 +14,7 @@ from state_eval import ROOT, execute
 import daily_cases
 
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
+JSON_CASES = daily_cases.REQUESTS + daily_cases.PRACTICE + daily_cases.FOLLOWUP
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
             "brief": "brief", "local": "local", "strict": "strict"}
@@ -133,7 +134,7 @@ def review_structure(events):
         try:
             return type(json.loads(value)).__name__
         except (TypeError,ValueError,RecursionError):
-            return "wrapped" if after and draft.strip() in value else "non_json"
+            return "wrapped" if after and draft.strip()!=value.strip() and draft.strip() in value else "non_json"
     return dict(before=shape(draft),after=shape(final,True),exact=draft.strip()==final.strip(),
                 post_calls=sum(e["type"]=="tool/call" for e in rest))
 
@@ -476,10 +477,10 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         times["text_input"] = next((r["textInput"] for r in audit if r.get("textInput")),None)
         times["input_calls"] = sum(1 for r in e.metrics.entries(e.metrics.LOGS/"tool-calls.jsonl", trace)
                                    if r.get("text_inputs"))
-    if case in daily_cases.REQUESTS + daily_cases.PRACTICE:
+    if case in JSON_CASES:
         times["exclusive_sources"] = any(r.get("exclusive") for r in audit)
     grade_json = None
-    if case in daily_cases.REQUESTS + daily_cases.PRACTICE and not spec.get("writes"):
+    if case in JSON_CASES and not spec.get("writes"):
         grade_json = lambda text: spec["grade"](text,ev,ws)
     draft, prior, errors, syntax_errors = events_summary(events, times, grade_json=grade_json)
     calls = ev["calls"]
@@ -528,6 +529,29 @@ def longest_streak(calls):
         run = run + 1 if name == last else 1
         last, longest = name, max(run, longest)
     return longest
+
+
+def envelope_summary(group):
+    """Compare original output and delivery without turning absent data into failures."""
+    rows = [r for r in group if "raw_answer_ok" in r]
+    return dict(tracked=len(rows),seen=sum(r["stream_seen"] for r in rows),
+                unboxed=sum(r["unboxed"] for r in rows),
+                drafts_unboxed=sum(r["draft_unboxed"] for r in rows),
+                original_correct=sum(r["raw_answer_ok"] for r in rows),
+                delivered_correct=sum(r["answer_ok"] for r in rows),
+                recovered=sum(not r["raw_answer_ok"] and r["answer_ok"] for r in rows),
+                lost=sum(r["raw_answer_ok"] and not r["answer_ok"] for r in rows))
+
+
+def calculation_summary(group):
+    """Count observed outcomes without treating non-JSON intermediates as errors."""
+    rows = [r for r in group if "calculations" in r]
+    observed = [r for r in rows if r["calculations"] is not None]
+    calls = [c for r in observed for c in r["calculations"]]
+    counts = {label:sum(c["result"]==label for c in calls)
+              for label in ("matches","other_json","not_json","error","unknown")}
+    return dict(tracked=len(rows),missing=len(rows)-len(observed),calls=len(calls),
+                during_review=sum(c["review"] for c in calls),outcomes=counts)
 
 
 def python_sequences(group):
@@ -716,7 +740,7 @@ def review_generation_costs(group):
 
 def source_request_counts(group):
     """Read-only variants share a fixed allowed set. Use recorded calls, not just MCP logs."""
-    rows = [r for r in group if r.get("case") in daily_cases.REQUESTS + daily_cases.PRACTICE]
+    rows = [r for r in group if r.get("case") in JSON_CASES]
     if not rows:
         return None
     allowed = {name.removeprefix("mcp__agent_tools__") for name in READ}
@@ -759,6 +783,8 @@ def summarize(rows):
                            startup=startup_summary(group),
                            step_costs=cost_summary(group),
                            python_sequences=python_sequences(group),
+                           calculations=calculation_summary(group),
+                           envelopes=envelope_summary(group),
                            outcomes=outcome_summary(group),
                            approvals=approval_summary(group),
                            review_outcomes=review_summary(group),
@@ -800,7 +826,7 @@ def progress(run_id):
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
                  + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.REQUESTS + daily_cases.EVALUATION
-                 + daily_cases.PRACTICE)
+                 + daily_cases.PRACTICE + daily_cases.FOLLOWUP)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
@@ -921,6 +947,8 @@ def web_pairs(rows):
                     repeats=sum(r["repeats"] for r in subset),reviews=sum(r["review"] for r in subset),
                     text_inputs=text_input_summary(subset),
                     python_sequences=python_sequences(subset),
+                    calculations=calculation_summary(subset),
+                    envelopes=envelope_summary(subset),
                     reads=read_summary(subset),step_costs=cost_summary(subset),startup=startup_summary(subset))
     return dict(pairs=len(before),both_passed_pairs=len(common),
                 all_attempts={arm:totals(g.values()) for arm,g in groups.items()},
@@ -1002,12 +1030,12 @@ def main():
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
-                 "requests", "requests-test","evaluation","practice"], default="all",
+                 "requests", "requests-test","evaluation","practice","followup"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
     parser.add_argument("--partial", type=Path, help="Optional separately captured counters for --report")
-    parser.add_argument("--paired-report", type=Path, help="Compare matching A/B attempts offline")
+    parser.add_argument("--paired-report", type=Path, nargs="+", help="Compare matching A/B attempts across JSONL files offline")
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
@@ -1021,8 +1049,9 @@ def main():
             print(json.dumps(row))
         return
     if args.report or args.paired_report:
-        path = args.paired_report or args.report
-        rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines() if line.strip()]
+        paths = args.paired_report or [args.report]
+        rows = [json.loads(line) for path in paths
+                for line in path.read_text(encoding="utf8").splitlines() if line.strip()]
         if args.partial:
             counters = [json.loads(s) for s in args.partial.read_text(encoding="utf8").splitlines() if s.strip()]
             rows = attach_partial(rows, counters)
@@ -1071,6 +1100,7 @@ def main():
                  "validation": daily_cases.VALIDATION,
                  "evaluation": daily_cases.EVALUATION,
                  "practice": daily_cases.PRACTICE,
+                 "followup": daily_cases.FOLLOWUP,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,
