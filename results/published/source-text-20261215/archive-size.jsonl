@@ -1,0 +1,4 @@
+{"case":"re3_ps1_config","arm":"records","python_payloads":[{"chars":892,"integer_run":2},{"chars":768,"integer_run":0}]}
+{"case":"re3_ps1_config","arm":"source-text","python_payloads":[{"chars":891,"integer_run":0}]}
+{"case":"re2_js_config","arm":"source-text","python_payloads":[{"chars":1899,"integer_run":0}]}
+{"case":"re2_js_config","arm":"records","python_payloads":[{"chars":4763,"integer_run":508},{"chars":4468,"integer_run":508}]}

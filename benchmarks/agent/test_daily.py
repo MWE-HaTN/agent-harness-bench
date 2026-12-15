@@ -739,6 +739,43 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        source_dir = root/"source-text-20261215"
+        for name,expected in (("archive",runner.ARCHIVE),("field",cases.FIELD),
+                              ("source-data",cases.SOURCE_DATA),("daily",cases.NAMES)):
+            arms = ("source-text",) if name=="daily" else ("records","source-text")
+            group = records("source-text",name,len(expected)*len(arms))
+            self.assertEqual({(r["case"],r["arm"]) for r in group},{(c,a) for c in expected for a in arms})
+            if len(arms)==2:
+                self.assertEqual(runner.paired_summary(group)["pairs"],len(expected))
+            sizes = group
+            if name in ("archive","daily"):
+                sizes = [json.loads(line) for line in (source_dir/(name+"-size.jsonl"))
+                         .read_text(encoding="utf8").splitlines()]
+                for item in sizes:
+                    self.assertEqual(set(item),{"arm","case","python_payloads"})
+            for row,side in zip(group,sizes,strict=True):
+                self.assertEqual((row["arm"],row["case"]),(side["arm"],side["case"]))
+                self.assertEqual(len(side["python_payloads"]),row["calls"].count("run_python"))
+                for item in side["python_payloads"]:
+                    self.assertEqual(set(item),{"chars","integer_run"})
+        shapes = [json.loads(line) for line in (source_dir/"shape.jsonl").read_text(encoding="utf8").splitlines()]
+        self.assertEqual({r["arm"] for r in shapes},{"records","source-text"})
+        for r in shapes:
+            self.assertEqual(set(r),{"arm","case","valid_json","fenced","would_pass_unboxed"})
+            self.assertTrue(r["fenced"] and not r["valid_json"] and r["would_pass_unboxed"])
+        source_web = records("source-text","web",5)
+        requested = list(dict.fromkeys(cases.EVENT_LOGS + cases.LINE_LOGS))
+        self.assertEqual(json.loads((source_dir/"coverage.json").read_text(encoding="utf8")),
+                         {"eligible":requested,"skipped":[]})
+        self.assertEqual([r["case"] for r in source_web],requested)
+        self.assertTrue(all(r["arm"]=="source-text" and r["revision"]==22 for r in source_web))
+        approvals = [json.loads(line) for line in (source_dir/"web-approvals.jsonl")
+                     .read_text(encoding="utf8").splitlines()]
+        for counts,row in zip(approvals,source_web,strict=True):
+            self.assertEqual(set(counts),{"case","arm","requested","rejected","wait_ms"})
+            self.assertEqual((counts["arm"],counts["case"]),("source-text",row["case"]))
+            self.assertEqual(counts["requested"],row["approval_requests"])
+            self.assertEqual(counts["requested"],counts["rejected"])
         streams_dir = root/"records-20261215"
         streams = cases.LINE_LOGS
         pairs = []

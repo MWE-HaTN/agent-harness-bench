@@ -1,0 +1,5 @@
+{"case":"refactor","arm":"source-text","python_payloads":[]}
+{"case":"lesson","arm":"source-text","python_payloads":[]}
+{"case":"soc","arm":"source-text","python_payloads":[]}
+{"case":"evidence","arm":"source-text","python_payloads":[]}
+{"case":"codec","arm":"source-text","python_payloads":[{"chars":273,"integer_run":9},{"chars":317,"integer_run":9}]}

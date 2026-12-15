@@ -217,6 +217,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
 
+**[Guard 22 trên 24 phiên](../results/published/source-text-20261215/REPORT.md).** Ở bài JavaScript cũ, đối chứng chép dãy 508 số hai lần rồi hết giờ. Phiên có văn bản nguồn trong bộ nhớ chỉ cần một lệnh và đạt trong 50,17 giây. Ba bài mới vẫn chỉ đạt 2/3 ở cả hai nhánh. Một bài chép lại dãy 240 số hai lần dù đã có dữ liệu. Hai đáp án C++ đúng nội dung đều bị loại vì dấu Markdown. Cần phân biệt khả năng cung cấp dữ liệu với việc model có thật sự dùng nó.
+
 **[Guard 21 trên 30 phiên](../results/published/records-20261215/REPORT.md).** Một phần mở rộng chưa hỗ trợ làm mất giới hạn nguồn cho cả lượt. Khi mở rộng danh sách, cần thử cả đường truyền sang Python. Tách sáu lượt thăm dò có lỗi tích hợp. Trên hai vòng sau sửa, ba bài với dữ liệu JSON Lines đạt 6/6 thay vì 4/6. Đáp án đúng 6/6 ở cả hai nhánh. Số lần gọi Python giảm 12 → 6, tự kiểm giảm 6 → 0, tổng token giảm 80,4%, trừ phần đọc cache giảm 7,1%. Web đúng 5/5, một lượt lỗi công cụ làm điểm toàn quá trình còn 4/5. Bài JavaScript cũ hết giờ. Cấu hình mới đang dùng trên Web.
 
 **[Tự kiểm qua bốn đợt đo và 49 phiên mới](../results/published/retry-20261215/REPORT.md).** Trong 65 lần có thể chấm trước và sau, tự kiểm do sai định dạng cứu 4/13 câu. 52 lần tự kiểm do lỗi hoặc lịch sử thao tác khác dự kiến làm hỏng 6 câu đúng và không cứu được câu nào. Bỏ đúng một cặp dấu bao Markdown cứu 10 câu trên 147 lượt có theo dõi luồng. Guard 20 không kích hoạt hai điều kiện mới ở các phiên đo trực tiếp. Cần xử lý cả trường hợp danh sách nguồn bị bỏ qua khi có tệp JSONL.
