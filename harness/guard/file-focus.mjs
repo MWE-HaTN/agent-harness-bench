@@ -87,7 +87,7 @@ const scopedTools = {
 
 // Match only a complete, explicit list of simple workspace file names.
 // Never infer the boundary from a document, a directory or an example.
-function readList(message, intro = /(?:chỉ đọc|only read|read only)\s+/iu) {
+function readList(message, intro = /(?:chỉ đọc|only read|read only)\s+/iu, records = false) {
   const text = message.content[0].text
   if (/[*?\[\]\\/]|thư mục|đệ quy|liệt kê tệp|tìm (?:file|tệp)|\b(?:glob|directory|folder|recursive|discover)\b/iu.test(text)) return
   const parts = text.split(intro)
@@ -95,7 +95,7 @@ function readList(message, intro = /(?:chỉ đọc|only read|read only)\s+/iu) 
   const list = parts[1].split(/\.(?=\s|$)/u, 1)[0]
   const files = list.split(/(?:\s*,\s*(?:(?:và|and)\s+)?|\s+(?:và|and)\s+)/iu)
   const filename = /^[\p{L}\p{M}\d_-]+\.(?:csv|tsv|json|txt|log|md)$/iu
-  if (!files.every(f => filename.test(f))) return
+  if (!files.every(f => (filename.test(f) || records && /^[\p{L}\p{M}\d_-]+\.(?:jsonl|ndjson)$/iu.test(f)))) return
   const mentioned = text.match(/[\p{L}\p{M}\d_-]+\.[a-z][a-z0-9]{0,9}\b/giu)
   if (!mentioned?.every(f => files.includes(f))) return
   return files
@@ -108,14 +108,14 @@ function explicitInputs(message, outputKeys=false, sourceClause=false) {
   if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
       message.content[0].type !== 'text') return
   let text = message.content[0].text
-  if (sourceClause === 'first') {
+  if (['first','records'].includes(sourceClause)) {
     // A complete exclusive first sentence is a ceiling on file access.
     // Later syntax (including paths, examples and output notation) may
     // neither expand its permissions nor restore the unrestricted catalog.
     const boundary = text.search(/\.(?=\s)/u)
     if (boundary > 0 && boundary < 2400 && jsonOutput(text)) {
       const head = text.slice(0,boundary+1)
-      const files = readList({content:[{text:head}]},sourceIntro)
+      const files = readList({content:[{text:head}]},sourceIntro,sourceClause === 'records')
       if (files) return [...new Set(files)]
     }
     return
@@ -209,7 +209,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     release(agent)
     if (agent.model?.current()?.provider !== 'strata-local') return
     const original = daily ? taskScope(message, daily) : undefined
-    const exclusive = (!original || (sourceClause === 'first' && original === 'read')) &&
+    const exclusive = (!original || (['first','records'].includes(sourceClause) && original === 'read')) &&
         daily && listedReads === 'direct' && explicitSources
       ? explicitInputs(message, outputKeys, sourceClause) : undefined
     const scope = exclusive ? 'read' : original
@@ -220,7 +220,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const files = exclusive ?? (listedReads && scope === 'read' ? readList(message) : undefined)
     const dataOnly = !!files && listedReads === 'data' &&
       !/\b(?:python|run_python|script|code)\b/iu.test(message.content[0].text)
-    const skipSearch = (exclusive && sourceClause === 'first') || files && (listedReads === 'direct' || listedReads === 'data') &&
+    const skipSearch = (exclusive && ['first','records'].includes(sourceClause)) || files && (listedReads === 'direct' || listedReads === 'data') &&
       !/\b(?:grep|search|pattern|regex|match|filter|find)\b|tìm|lọc|khớp|biểu thức chính quy/iu.test(message.content[0].text)
     const allow = tools.getAll(agent).map(t => t.name).filter(name => scope
       ? scopedTools[scope].includes(name) && !(files && name === 'glob') && !(skipSearch && name === 'grep')

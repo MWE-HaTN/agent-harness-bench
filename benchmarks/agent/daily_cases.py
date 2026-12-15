@@ -21,6 +21,7 @@ FOLLOWUP = ("feed_gaps","module_rebuild","lab_retake","cohort_delta")
 FIELD_CHECK = ("service_freshness","revision_cost","roster_credits","build_windows")
 TRANSFER_CHECK = ("sensor_inventory","package_cost","lesson_policy","study_selection")
 EVENT_LOGS = ("usage_export","attendance_export","telemetry_export")
+LINE_LOGS = ("usage_export","class_stream","build_stream")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -39,7 +40,7 @@ def request_case(name):
 
 def with_prefix(case, prefix):
     """Reproduce Web fixture naming without changing data, answers or grade."""
-    if case not in WEB_TASKS + REQUESTS + FOLLOWUP + FIELD_CHECK or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
+    if case not in WEB_TASKS + REQUESTS + FOLLOWUP + FIELD_CHECK + EVENT_LOGS + LINE_LOGS or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
         raise ValueError("Expected a Web fixture and a safe synthetic filename prefix")
     prompt, files, grade, writes, skills = build(case)
     if writes or not all(k in prompt for k in files):
@@ -453,7 +454,37 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "usage_export":
+    if name == "class_stream":
+        files = {
+            "classes.tsv":"student\tgroup\nana\tA\nbao\tA\ncam\tB\ndan\tB\neli\tC\n",
+            "grades.ndjson":"\n".join(json.dumps(dict(id=i,revision=r,score=s,student=u))
+                for i,r,s,u in [(1,1,90,"ana"),(2,2,78,"bao"),(3,1,89,"cam"),(4,1,68,"dan"),
+                                (2,1,65,"bao"),(1,3,58,"ana"),(5,1,86,"ana"),(5,2,74,"ana"),
+                                (6,2,71,"cam"),(7,2,94,"eli"),(6,1,93,"cam"),(8,1,76,"dan")]),
+            "removed.json":"[3,7]",
+            "limits.json":'{"A":75,"B":71,"C":80}',
+        }
+        question = ("Chỉ đọc classes.tsv, grades.ndjson, removed.json và limits.json. "
+                    "Với mỗi id bài nộp chỉ dùng bản có revision lớn nhất, bỏ những id ở removed. "
+                    "Học viên đạt nếu còn ít nhất một bài đạt ngưỡng nhóm trong limits, tính cả bằng ngưỡng. "
+                    "Chỉ trả JSON ánh xạ từng nhóm tới số học viên đạt, kể cả 0.")
+        expected = {"A":1,"B":2,"C":0}
+    elif name == "build_stream":
+        files = {
+            "schedule.csv":"job,project,start\na,lib,0\nb,lib,3\nc,ui,4\nd,lib,11\ne,ui,9\nf,docs,7\n",
+            "finish.jsonl":"\n".join(json.dumps(dict(job=j,t=t,status=s)) for j,t,s in [
+                ("a",7,"ok"),("b",6,"failed"),("b",9,"ok"),("c",8,"ok"),("a",10,"ok"),
+                ("d",18,"ok"),("e",14,"failed"),("c",15,"ok"),("f",20,"ok")]),
+            "pauses.ndjson":"\n".join(json.dumps(dict(project=p,start=a,end=b)) for p,a,b in [
+                ("lib",1,5),("lib",4,6),("lib",14,16),("ui",5,7),("ui",12,16)]),
+        }
+        question = ("Only read schedule.csv, finish.jsonl and pauses.ndjson. At time 18 inclusive, "
+                    "count only jobs with an ok event by then. A job runs from its scheduled start up to "
+                    "its earliest ok event. Ignore failed events. For each project, count whole minutes with "
+                    "one or more such jobs running outside its pauses. Intervals include start and exclude end. "
+                    "Return only JSON mapping each scheduled project to its count, including zeros.")
+        expected = {"lib":9-5+7-2,"ui":4-2,"docs":0}
+    elif name == "usage_export":
         files = {
             "jobs.csv":"job,group,final\na,baseline,r4\nb,baseline,r6\nc,trial,r9\nd,trial,r11\ne,trial,r13\n",
             "trace.jsonl":"\n".join(json.dumps(dict(id=f"r{i}",parent=f"r{p}" if p else None,
@@ -746,7 +777,7 @@ def practice_case(name):
 
 
 def build(name):
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS:
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

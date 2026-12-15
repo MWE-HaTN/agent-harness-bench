@@ -50,6 +50,43 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.calculation_summary(rows),dict(tracked=3,missing=1,calls=2,
             during_review=1,outcomes=dict(matches=1,other_json=1,not_json=0,error=0,unknown=0)))
 
+    def test_unseen_line_streams(self):
+        import csv
+        for name in cases.LINE_LOGS[1:]:
+            prompt,files,grade,writes,skills = cases.build(name)
+            self.assertFalse(writes or skills)
+            self.assertTrue(all(k in prompt for k in files))
+            def stream(k):
+                return list(map(json.loads,files[k].splitlines()))
+            result = {}
+            if name == "class_stream":
+                grades = stream("grades.ndjson")
+                removed = json.loads(files["removed.json"])
+                for group,cutoff in json.loads(files["limits.json"]).items():
+                    group_ids = {r["student"] for r in csv.DictReader(files["classes.tsv"].splitlines(),delimiter="\t")
+                                 if r["group"]==group}
+                    result[group] = len({r["student"] for r in grades if r["student"] in group_ids
+                        and r["id"] not in removed and r["score"]>=cutoff
+                        and not any(x["id"]==r["id"] and x["revision"]>r["revision"] for x in grades)})
+            else:
+                jobs = list(csv.DictReader(files["schedule.csv"].splitlines()))
+                for project in {j["project"] for j in jobs}:
+                    active = set()
+                    for job in jobs:
+                        if job["project"]!=project:
+                            continue
+                        done = [e["t"] for e in stream("finish.jsonl")
+                                if e["status"]=="ok" and e["job"]==job["job"] and e["t"]<=18]
+                        if done:
+                            active.update(range(int(job["start"]),min(done)))
+                    for p in stream("pauses.ndjson"):
+                        if p["project"]==project:
+                            active.difference_update(range(p["start"],p["end"]))
+                    result[project] = len(active)
+            self.assertTrue(grade(json.dumps(result),None))
+            self.assertFalse(grade("{}",None))
+            self.assertFalse(grade("Answer "+json.dumps(result),None))
+
     def test_event_log_grades_from_underlying_records(self):
         import csv
         for name in cases.EVENT_LOGS:

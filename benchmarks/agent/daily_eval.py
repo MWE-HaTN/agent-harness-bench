@@ -15,7 +15,8 @@ import daily_cases
 
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
 JSON_CASES = (daily_cases.REQUESTS + daily_cases.PRACTICE + daily_cases.FOLLOWUP
-              + daily_cases.FIELD_CHECK + daily_cases.TRANSFER_CHECK + daily_cases.EVENT_LOGS)
+              + daily_cases.FIELD_CHECK + daily_cases.TRANSFER_CHECK + daily_cases.EVENT_LOGS
+              + daily_cases.LINE_LOGS[1:])
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
             "brief": "brief", "local": "local", "strict": "strict"}
@@ -25,9 +26,9 @@ TITLE_BASELINE = "7c6a07dd973f30e2ed181a5d8275f334e99d17db"
 SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json",
-                "clause":True, "first":"json", "retry":"retry"}
-BARE_ARMS = {"bare-json","combined","clause","first","retry"}
-CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first"}
+                "clause":True, "first":"json", "retry":"retry", "records":"retry"}
+BARE_ARMS = {"bare-json","combined","clause","first","retry","records"}
+CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records"}
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -45,7 +46,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "paths-ab": ["fallback","paths"], "selective-ab":["paths","selective"],
                "json-review-ab":["selective","json-review"],"bare-ab":["selective","bare-json"],
                "combined-ab":["selective","combined"],"clause-ab":["selective","clause"],
-               "first-ab":["selective","first"],"retry-ab":["first","retry"]}
+               "first-ab":["selective","first"],"retry-ab":["first","retry"],"records-ab":["retry","records"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -1083,7 +1084,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs"], default="all",
+                 "event-logs","line-logs"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1170,6 +1171,7 @@ def main():
                  "field-check": daily_cases.FIELD_CHECK,
                  "transfer-check": daily_cases.TRANSFER_CHECK,
                  "event-logs": daily_cases.EVENT_LOGS,
+                 "line-logs": daily_cases.LINE_LOGS,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,

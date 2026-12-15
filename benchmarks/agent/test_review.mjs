@@ -412,6 +412,31 @@ test('A complete user source clause sets a fixed ceiling regardless of output sy
   assert.deepEqual(masks,[])
 })
 
+test('Explicit line-delimited sources keep the read boundary and original request',async()=>{
+  const opts={dailyFocus:'legacy',listedReads:'direct',explicitSources:true,readFirst:true}
+  const {agent,hooks,masks,claim,pre}=rig({...opts,sourceClause:'records'})
+  for (const text of [
+    'Only read rows.jsonl and accounts.NDJSON. Return only JSON.',
+    'Chỉ đọc a.ndjson, b.csv và nhật_ký.jsonl. Chỉ trả JSON.',
+  ]) {
+    const user=request(text)
+    claim(user)
+    assert.deepEqual((await pre([user])).messages,[user])
+    assert.deepEqual(masks,[['read','mcp__agent_tools__run_python'],['read']])
+    const denied=await hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path:'README.md'}},async()=>'ok')
+    assert.equal(denied.kind,'deny')
+    hooks['session/event'](agent.session,{type:'turn/end'})
+    assert.deepEqual(masks,[])
+    const old=rig({...opts,sourceClause:'first'})
+    old.claim(user)
+    assert.deepEqual(old.masks,[])
+  }
+  for (const file of ['../logs.jsonl','*.jsonl','logs.ndjson.exe','logs.jsonl/child','logs.ndjson#tag']) {
+    claim(request('Only read '+file+'. Return only JSON.'))
+    assert.deepEqual(masks,[],file)
+  }
+})
+
 test('Intervals and time fields in the body cannot grant additional files',async()=>{
   const opts={dailyFocus:'legacy',listedReads:'direct',explicitSources:true,sourceClause:true}
   const {agent,hooks,masks,pre,claim}=rig(opts)
