@@ -26,6 +26,7 @@ SOURCE_DATA = ("display_table","delay_buckets","grading_window")
 SOURCE_CHECK = ("capacity_plan","latency_rollup")
 WEB_STATIC = SOURCE_DATA + SOURCE_CHECK
 SOURCE_TRANSFER = ("uptime_dashboard","exam_appeals","research_trials")
+EDIT_TRANSFER = ("config_contract","keyword_migration")
 WORKLOADS = ("project_rename","stable_lesson","run_accounting")
 RECONCILIATION = ("collector_coverage","study_merge")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
@@ -1089,6 +1090,68 @@ function summary() {
     return question, files, grade, set(), set()
 
 
+def edit_transfer(name):
+    """Fixed compatibility contracts, graded statically without executing student code."""
+    if name=="config_contract":
+        templates = {
+            "clock.py":"DEFAULT_SECONDS = @value\n\ndef seconds():\n    return DEFAULT_SECONDS\n",
+            "worker.py":"from clock import seconds\n\ndef wait():\n    return seconds()\n",
+            "prod.json":'{"poll": @value, "timeout": 30, "legacy": {"poll": 30}}\n',
+            "demo.json":'{"poll": @value, "timeout": 60, "legacy": {"poll": 30}}\n',
+            "metrics.py":"WINDOW = 30\n",
+            "archive.json":'{"poll": 30, "timeout": 60}\n',
+        }
+        old,new="30","45"
+        prompt=("Sửa chu kỳ lấy dữ liệu mặc định trong clock.py và trường poll cấp cao nhất của "
+                "hai cấu hình prod.json, demo.json thành 45 giây. Giữ nguyên mọi giá trị khác. ")
+    elif name=="keyword_migration":
+        templates = {
+            "panel.py":"def render(rows, *, @value=5):\n    return rows[:@value]\n",
+            "report.py":"from panel import render as view\n\ndef daily(rows):\n    return view(rows, @value=7)\n",
+            "admin.py":"import panel as p\n\ndef run(rows, limit):\n    return p.render(rows, @value=limit)\n",
+            "mail.py":"from panel import render\n\ndef mail(rows):\n    return render(rows)\n",
+            "local.py":"def render(rows, *, limit=5):\n    return rows[-limit:]\n",
+            "banner.py":"from local import render\n\ndef banner(rows):\n    return render(rows, limit=3)\n",
+            "export.py":"from panel import render\n\nREPORT = {'limit': 1, 'run': render}\n",
+            "weekly.py":"from functools import partial\nimport panel\n\nWEEK = partial(panel.render, @value=7)\n",
+        }
+        old,new="limit","max_rows"
+        prompt=("Đổi tên tham số limit của hàm render trong panel.py thành max_rows trên toàn dự án. "
+                "Chỉ đổi tham số này và những chỗ dùng nó, giữ nguyên tên biến khác và hành vi. ")
+    else:
+        raise ValueError(name)
+    prompt+="Không chạy mã. Chỉ trả về mảng JSON chứa tên các tệp đã sửa, sắp xếp tăng dần."
+    files={k:t.replace("@value",old) for k,t in templates.items()}
+    writes={k for k,t in templates.items() if "@value" in t}
+
+    def unique(pairs):
+        result=dict(pairs)
+        if len(result)!=len(pairs):
+            raise ValueError("duplicate key")
+        return result
+
+    def canonical(filename,text):
+        if filename.endswith(".json"):
+            return json.dumps(json.loads(text,object_pairs_hook=unique),sort_keys=True,allow_nan=False)
+        return ast.dump(ast.parse(text))
+
+    def grade(text,ws):
+        try:
+            if json.loads(text)!=sorted(writes):
+                return False
+            for filename,t in templates.items():
+                p=ws/filename
+                if p.is_symlink() or p.stat().st_size>8192:
+                    return False
+                actual=p.read_text(encoding="utf8")
+                if canonical(filename,actual)!=canonical(filename,t.replace("@value",new)):
+                    return False
+            return True
+        except (OSError,SyntaxError,ValueError,RecursionError,OverflowError):
+            return False
+    return prompt,files,grade,writes,{"code-kiem-thu"}
+
+
 def project_rename():
     """Validate a symbol-only change across modules without running edited code."""
     templates = {
@@ -1128,6 +1191,8 @@ def project_rename():
 
 
 def build(name):
+    if name in EDIT_TRANSFER:
+        return edit_transfer(name)
     if name=="project_rename":
         return project_rename()
     if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER + RECONCILIATION + WORKLOADS[1:]:

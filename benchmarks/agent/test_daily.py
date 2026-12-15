@@ -10,6 +10,30 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_edits_require_correct_state_and_manifest(self):
+        for name in cases.EDIT_TRANSFER:
+            with self.subTest(name=name),tempfile.TemporaryDirectory() as tmp:
+                ws=Path(tmp)
+                _,files,grade,writes,_=cases.build(name)
+                manifest=json.dumps(sorted(writes))
+                for filename,body in files.items():
+                    (ws/filename).write_text(body,encoding="utf8")
+                self.assertFalse(grade(manifest,ws))
+                if name=="config_contract":
+                    changes={k:files[k].replace("30","45",1) for k in writes}
+                else:
+                    changes={k:files[k].replace("limit=","max_rows=").replace("[:limit]","[:max_rows]")
+                             for k in writes}
+                for filename,body in changes.items():
+                    (ws/filename).write_text(body,encoding="utf8")
+                self.assertTrue(grade(manifest,ws))
+                self.assertFalse(grade("[]",ws))
+                if name=="config_contract":
+                    (ws/"prod.json").write_text(changes["prod.json"].replace("{", '{"poll":45,',1),encoding="utf8")
+                else:
+                    (ws/"local.py").write_text(files["local.py"].replace("limit","max_rows"),encoding="utf8")
+                self.assertFalse(grade(manifest,ws))
+
     def test_live_measurement_references_only_defined_globals(self):
         # Replaying published results skips the live measurement branch.
         import builtins

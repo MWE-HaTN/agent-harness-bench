@@ -1179,7 +1179,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","workloads"], default="all",
+                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","workloads","edit-transfer"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1272,6 +1272,7 @@ def main():
                  "source-transfer": daily_cases.SOURCE_TRANSFER,
                  "reconciliation": daily_cases.RECONCILIATION,
                  "workloads": daily_cases.WORKLOADS,
+                 "edit-transfer": daily_cases.EDIT_TRANSFER,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,
