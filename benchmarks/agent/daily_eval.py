@@ -19,6 +19,8 @@ POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable":
             "brief": "brief", "local": "local", "strict": "strict"}
 PREVIOUS = "a8180bd72b2a8dbff85f6e9bb7f8709acdfaa7cf"
 CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
+TITLE_BASELINE = "7c6a07dd973f30e2ed181a5d8275f334e99d17db"
+SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -32,15 +34,20 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
-def rule_versions(*, working=False):
-    """Freeze both instructions before the first trial. Only trusted local Git data."""
+def rule_versions(*, working=False, scope=False):
+    """Freeze both instructions before the first trial. Only local project data."""
+    baseline = TITLE_BASELINE if scope else PREVIOUS
     versions = {}
-    for key, commit in (("previous", PREVIOUS), ("candidate", CANDIDATE)):
-        if working and key == "candidate":
+    for key, commit in (("previous", baseline), ("candidate", CANDIDATE)):
+        if scope and key == "candidate":
+            value = SCOPE_TRIAL.read_bytes()
+        elif working and key == "candidate":
             value = (ROOT / "harness/SYSTEM.md").read_bytes()
         else:
             value = subprocess.check_output(["git", "show", commit + ":harness/SYSTEM.md"], cwd=ROOT)
         versions[key] = value.replace(b"\r\n", b"\n")
+    if scope and hashlib.sha256(versions["candidate"]).hexdigest() != "3b2ce8687be26457c6388db140a61229caf09a916f0758b9f90aad1853cbc67a":
+        raise ValueError("Expected the frozen scope trial rules")
     if versions["previous"] == versions["candidate"]:
         raise ValueError("Identical instructions. No A/B comparison possible.")
     return versions
@@ -320,8 +327,8 @@ def repeat_reads(calls):
     return {"reread_without_write": same, "reread_after_write_call": after}
 
 
-def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
-    policy = "contract" if arm in ("longfiles","fallback") else arm
+def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
+    policy = "contract" if title_baseline or arm in ("longfiles","fallback") else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
              "listedReads": ("data" if arm == "data" else "direct" if policy in (
@@ -335,7 +342,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
         compact_python=policy == "contract" if policy in ("staged", "contract") else None,
-        local_title=arm=="fallback")
+        local_title=title_baseline or arm=="fallback")
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
     m = e.metrics.measure(ev, trace, None, status_text)
@@ -362,7 +369,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
                      else None if m["reviews"] else 0)
     finished = status == 0 and ev["reason"] == "completed" and not ev.get("malformed")
     keep = {k: m[k] for k in ("total_tokens", "input_tokens", "all_output_tokens", "reasoning_tokens",
-                              "cached_tokens", "blocked", "tool_errors", "reviews")}
+                              "cached_tokens", "blocked", "approval_requests", "tool_errors", "reviews")}
     return dict(case=case, arm=arm, route=route, seconds=seconds, status=status, stop=ev["reason"],
                 read_guard=next((r["readGuard"] for r in audit if r.get("readGuard")), None),
                 read_first=any(r.get("readFirst") for r in audit), opened=any(r.get("opened") for r in audit),
@@ -476,6 +483,16 @@ def outcome_summary(group):
                 if all(type(r.get("answer_ok")) is bool for r in group) else None)
 
 
+def approval_summary(group):
+    # Requests are distinct from denials. An ask alone cannot prove an action ran.
+    measured = [r for r in group if type(r.get("approval_requests")) is int]
+    requests = [r for r in measured if r["approval_requests"]]
+    return dict(observed=len(measured), missing=len(group)-len(measured),
+                requested=sum(r["approval_requests"] for r in requests) if measured else None,
+                sessions=len(requests) if measured else None,
+                passed_with_request=sum(r["passed"] for r in requests) if measured else None)
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -493,6 +510,7 @@ def summarize(rows):
                            startup=startup_summary(group),
                            step_costs=cost_summary(group),
                            outcomes=outcome_summary(group),
+                           approvals=approval_summary(group),
                            reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
@@ -525,7 +543,7 @@ def progress(run_id):
         if not path.resolve().is_relative_to(workspace):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
-        valid = ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED
+        valid = ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED + daily_cases.VALIDATION
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
@@ -660,6 +678,8 @@ def paired_summary(rows):
     labels = {r["arm"] for r in rows}
     policy = next((pair for pair in [*EXPERIMENTS.values(), ["bounded", "batch"]] if labels == set(pair)), None)
     arms = policy or ("previous", "candidate")
+    if not policy and len({row.get("runtime_policy") for row in rows}) > 1:
+        raise ValueError("Mixed runtime policies in a rules comparison")
     indexed = {}
     hashes = {}
     for row in rows:
@@ -719,10 +739,10 @@ def attach_partial(rows, counters):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
-    parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
+    parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab", "scope-ab", "scope-trial"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
-                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files"], default="all",
+                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -762,6 +782,11 @@ def main():
     os.environ.update(AGENT_TOOLS_MODE="host", AGENT_ADAPTIVE_CHECK="0")
     import eval_run as e
     versions = {}
+    title_baseline = args.arm in ("scope-ab", "scope-trial")
+    if title_baseline:
+        versions = rule_versions(scope=True)
+        if args.arm == "scope-trial":
+            del versions["previous"]
     if args.arm in ("rules-ab", "working-ab"):
         versions = rule_versions(working=args.arm == "working-ab")
     arms = list(versions) or {"pair": ["current", "scoped"], "compare": ["current", "stable"],
@@ -783,6 +808,7 @@ def main():
                  "unseen": daily_cases.UNSEEN,
                  "workflow": daily_cases.UNSEEN + daily_cases.TRACES,
                  "fresh": daily_cases.FRESH,
+                 "validation": daily_cases.VALIDATION,
                  "web-files": daily_cases.WEB_TASKS,
                  "catalog": ("refactor", "codec", "migration") + ARCHIVE,
                  "projects": daily_cases.PROJECTS,
@@ -798,9 +824,12 @@ def main():
                         prefix = "trial-" + hashlib.sha256((seed+case).encode()).hexdigest()[:8] + "-"
                         trial_spec = daily(case,prefix)
                     print("start", rep + 1, case, arm, flush=True)
-                    row = measure(e, trial_spec, case, arm, e.RUNS, key, args.timeout, versions.get(arm))
+                    row = measure(e, trial_spec, case, arm, e.RUNS, key, args.timeout, versions.get(arm),
+                                  title_baseline=title_baseline)
                     if arm in versions:
                         row["rules_sha256"] = hashlib.sha256(versions[arm]).hexdigest()
+                        if title_baseline:
+                            row["runtime_policy"] = "fallback"
                     row["round"] = rep + 1
                     with dest.open("a", encoding="utf8") as f:
                         f.write(json.dumps(row) + "\n")

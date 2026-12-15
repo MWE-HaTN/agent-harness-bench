@@ -11,6 +11,7 @@ EXTENDED = ("rotation", "migration", "workshop", "selection")
 UNSEEN = ("retention", "signals", "replication")
 PROJECTS = ("calibration", "seminar", "settlement")
 FIELD = ("counter", "sampling")
+VALIDATION = ("release_review", "collector_health", "quiz_feedback", "queue_trace")
 TRACES = ("latency_review", "token_review")
 FRESH = ("coverage_report", "lab_attendance", "build_history")
 WEB_TASKS = UNSEEN + TRACES + FRESH
@@ -286,7 +287,84 @@ def lesson_ok(text):
             and "?" in text)
 
 
+def validation_case(name):
+    """New tasks defined after freezing the scope trial. No solution data enters dsh."""
+    skills = set()
+    if name == "release_review":
+        root = Path(__file__).resolve().parents[2]/"results/published/titles-20261215"
+        data = {}
+        for line in (root/"pairs.jsonl").read_text(encoding="utf8").splitlines():
+            row = json.loads(line)
+            arm = {"contract":"A", "fallback":"B"}[row["arm"]]
+            job = data.setdefault(row["case"], {})
+            if arm in job:
+                raise ValueError("Duplicate trial")
+            job[arm] = row
+        jobs = {f"R{i:02}":pair for i,(_,pair) in enumerate(sorted(data.items()), 1)}
+        if len(jobs)!=8 or any(set(pair)!={"A","B"} for pair in jobs.values()):
+            raise ValueError("Incomplete release data")
+        files = {arm+".csv": "job,answer_ok,passed,tokens,steps\n"+"".join(
+            f"{key},{int(r['answer_ok'])},{int(r['passed'])},{r['total_tokens']},{r['steps']}\n"
+            for key,pair in sorted(jobs.items(), reverse=arm=="B") for r in [pair[arm]])
+            for arm in ("A","B")}
+        files["policy.md"] = ("Chỉ tính chi phí trên các job đạt đầy đủ ở cả hai bản (passed=1). "
+                              "Đánh dấu hồi quy nếu một job đạt đầy đủ ở A rồi trượt ở B.\n")
+        common = [pair for pair in jobs.values() if all(x["passed"] for x in pair.values())]
+        expected = {"regressions":[k for k,p in jobs.items() if p["A"]["passed"] and not p["B"]["passed"]],
+                    "tokens":sum(p["B"]["total_tokens"]-p["A"]["total_tokens"] for p in common),
+                    "steps":sum(p["B"]["steps"]-p["A"]["steps"] for p in common)}
+        task = ("Áp dụng policy.md cho bản B so với A. Chỉ trả JSON gồm regressions là danh sách job "
+                "hồi quy tăng dần, tokens và steps lần lượt là chênh lệch tổng token và tổng bước B trừ A.")
+    elif name == "collector_health":
+        files = {
+            "roster.csv":"host,site,enabled\ne1,E,1\nw1,W,1\nw2,W,0\ne2,E,1\nw3,W,1\ne3,E,1\n",
+            "status.tsv":"host\tseq\tminute\tstate\ne1\t4\t59\tok\nw2\t2\t48\tfail\n"
+                         "e2\t5\t47\tok\nw1\t6\t39\tok\ne1\t3\t31\tfail\nw3\t9\t55\tfail\n"
+                         "w1\t7\t61\tok\nw3\t8\t51\tok\ne2\t6\t50\tok\n",
+            "sla.json":'{"E":10,"W":20}',
+            "policy.md":("Chỉ xét máy enabled=1. Dùng trạng thái có seq lớn nhất đã nhận đến hết phút báo cáo. "
+                         "Cần báo khi không có trạng thái, trạng thái khác ok hoặc tuổi dữ liệu lớn hơn SLA "
+                         "của site tính bằng phút.\n")}
+        task = ("Lập bàn giao SOC ở phút 60 theo policy.md. Chỉ trả JSON ánh xạ site có cảnh báo "
+                "tới mảng mã host cần báo tăng dần.")
+        expected = {"E":["e3"],"W":["w1","w3"]}
+    elif name == "quiz_feedback":
+        files = {"key.csv":"id,correct,weight\np1,A,2\np2,D,3\np3,C,1\np4,B,4\np5,D,2\n",
+                 "attempts.csv":"id,attempt,response\np3,1,C\np1,2,B\np1,1,A\np5,1,D\np2,1,C\np2,2,D\n",
+                 "topics.json":'{"p1":"map","p2":"join","p3":"map","p4":"join","p5":"set"}'}
+        task = ("Tổng hợp bài ôn tập. Chỉ chấm lần nộp có attempt lớn nhất mỗi câu. "
+                "Câu sai hoặc bỏ trống mất toàn bộ trọng số. Chỉ trả JSON ánh xạ những chủ đề "
+                "cần ôn lại tới tổng điểm mất trên chủ đề đó.")
+        expected = {"map":2,"join":4}
+    elif name == "queue_trace":
+        files = {"queue.py":"def update(q, x, limit):\n    if x in q:\n        q.remove(x)\n"
+                            "    q.append(x)\n    if len(q) > limit:\n        return q.pop(0)\n",
+                 "main.py":"from queue import update\n\ndef run(events):\n    q = []\n    dropped = []\n"
+                           "    for v in events:\n        old = update(q, v, 3)\n        if old is not None:\n"
+                           "            dropped.append(old)\n    return [q, dropped]\n",
+                 "events.json":"[0,3,5,3,4,5,0,4,7,8]"}
+        task = ("Phân tích tĩnh, không chạy mã trong tệp. Gọi run của main.py với dữ liệu events.json "
+                "thì nhận được gì? Chỉ trả kết quả dưới dạng JSON.")
+        expected = [[4,7,8],[0,3,5,0]]
+        skills = {"code-kiem-thu","re-dich-nguoc"}
+    else:
+        raise KeyError(name)
+    def grade(text, ws):
+        def unique(pairs):
+            if len(pairs)!=len(dict(pairs)):
+                raise ValueError("Duplicate JSON field")
+            return dict(pairs)
+        try:
+            value = json.loads(text, object_pairs_hook=unique)
+        except (ValueError, TypeError, RecursionError):
+            return False
+        return value == expected and json.dumps(value,sort_keys=True) == json.dumps(expected,sort_keys=True)
+    return "Offline. Chỉ đọc " + ", ".join(files) + ". " + task, files, grade, set(), skills
+
+
 def build(name):
+    if name in VALIDATION:
+        return validation_case(name)
     if name in FRESH:
         return fresh_case(name)
     if name in TRACES:

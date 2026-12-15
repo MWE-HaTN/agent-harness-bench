@@ -4,6 +4,7 @@
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Khi nào cần skill và thử lại](results/published/scope-20261215/REPORT.md) | 24 | Luật thử đạt 15/16 bài cũ, 2/4 bài mới và chậm hơn. Web giữ luật trước |
 | [Tiêu đề phiên và hướng dẫn Web](results/published/titles-20261215/REPORT.md) | 48 | 16 phiên CLI xen kẽ, 16 bài hồi quy, 16 phiên Web. Thêm số đếm cho tám phiên cũ |
 | [Báo lỗi Python và chi phí từng bước](results/published/contract-20261215/REPORT.md) | 64 | 16 bài hồi quy, 16 phiên CLI đổi mô tả công cụ, 16 phiên Web và 16 phiên CLI đổi tên tệp |
 | [Quyền đọc và thời điểm dùng Python](results/published/reads-20261215/REPORT.md) | 123 | 108 phiên CLI, 15 phiên Web và phép đo riêng thời gian kiểm tra quyền |

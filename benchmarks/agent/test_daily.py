@@ -10,6 +10,25 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_validation_tasks_grade_independent_results_and_reject_partial_answers(self):
+        expected = {"release_review": {"regressions":["R07"], "tokens":3668, "steps":0},
+                    "collector_health":{"E":["e3"],"W":["w1","w3"]},
+                    "quiz_feedback":{"join":4,"map":2},
+                    "queue_trace":[[4,7,8],[0,3,5,0]]}
+        self.assertEqual(set(expected),set(cases.VALIDATION))
+        for name, answer in expected.items():
+            question, files, grade, writes, skills = cases.build(name)
+            self.assertFalse(writes)
+            self.assertTrue(all(p in question for p in files))
+            self.assertTrue(grade(json.dumps(answer),None),name)
+            for wrong in ("{}", "[]", "null", "Bad JSON", json.dumps(answer)+" extras",
+                          '{"map":0,"map":2,"join":4}', '[[4,7,8],[false,3,5,0]]'):
+                self.assertFalse(grade(wrong,None),name)
+        with patch.object(runner.subprocess,"check_output",return_value=b"old") as git:
+            versions = runner.rule_versions(scope=True)
+            self.assertEqual(versions["candidate"],runner.SCOPE_TRIAL.read_bytes().replace(b"\r\n",b"\n"))
+            git.assert_called_once_with(["git","show",runner.TITLE_BASELINE+":harness/SYSTEM.md"],cwd=runner.ROOT)
+
     def test_startup_accounting_does_not_publish_context_or_fabricate_title_costs(self):
         events = [{"type":"turn/start","time":20},
                   {"type":"system/message","data":{"message":{"content":[{"type":"text","text":"private"}]}}},
@@ -259,6 +278,21 @@ class DailyBenchTests(unittest.TestCase):
         live = records("contract","web",16)
         title_pairs = records("titles","pairs",16)
         title_full = records("titles","full",16)
+        trial = records("scope","full",16)
+        validation = records("scope","validation",8)
+        self.assertEqual({r["case"] for r in trial},full)
+        self.assertEqual({r["case"] for r in validation},set(cases.VALIDATION))
+        self.assertEqual(runner.paired_summary(validation)["pairs"],4)
+        self.assertEqual(runner.approval_summary(validation),
+                         dict(observed=8,missing=0,requested=2,sessions=2,passed_with_request=2))
+        self.assertIsNone(runner.approval_summary(title_full)["requested"])
+        expected_hash = runner.hashlib.sha256(runner.SCOPE_TRIAL.read_bytes().replace(b"\r\n",b"\n")).hexdigest()
+        self.assertEqual({r["arm"] for r in trial},{"candidate"})
+        for row in trial+validation:
+            self.assertEqual(row["runtime_policy"],"fallback")
+            self.assertEqual(row["rules_sha256"]==expected_hash,row["arm"]=="candidate")
+            if row.get("startup"):
+                self.assertEqual(row["startup"]["title_requests"],0)
         self.assertEqual({r["case"] for r in title_full}, full)
         self.assertEqual(runner.paired_summary(title_pairs)["pairs"], 8)
         before = records("titles","web-before",8)
@@ -505,7 +539,8 @@ class DailyBenchTests(unittest.TestCase):
         self.assertIsNone(mixed["both_passed"]["previous"]["tokens"])
         self.assertEqual(report["matched_usage"]["candidate"]["tokens"], 38)
         self.assertEqual(report["matched_usage"]["previous"]["tokens"], 51)
-        for bad in (rows[:3], rows+[new], rows[:3]+[dict(rows[3], rules_sha256="c")]):
+        for bad in (rows[:3], rows+[new], rows[:3]+[dict(rows[3], rules_sha256="c")],
+                    rows[:3]+[dict(rows[3], runtime_policy="fallback")]):
             with self.assertRaises(ValueError):
                 runner.paired_summary(bad)
 

@@ -71,6 +71,8 @@ def measure(ev, trace, usage_log, status):
                 reader_calls=len(aux), reader_input=summed(aux, "prompt"), reader_output=summed(aux, "completion"),
                 reader_sec=round(sum(t.get("reader_sec", 0) for t in tools), 2),
                 ttft_s=main[0].get("ttft") if main else None,
+                approval_requests=sum(g.get("decision") == "ask" for g in guard)
+                if (LOGS / "guard.jsonl").is_file() else None,
                 blocked=sum(g.get("decision") == "deny" for g in guard) + sum(bool(t.get("blocked")) for t in tools),
                 tool_errors=sum(bool(t.get("error")) for t in tools),
                 reviews=sum(bool(c.get("triggered")) for c in checks),

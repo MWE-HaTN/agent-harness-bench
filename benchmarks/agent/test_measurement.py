@@ -118,6 +118,18 @@ class FormatReview(unittest.TestCase):
             meter.feed(result[start:start+7])
         self.assertEqual((meter.row["prompt"],meter.row["completion"],meter.row["reasoning"]),(99,16,0))
 
+    def test_approval_requests_are_not_denials_or_proof_of_execution(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(metrics,"LOGS",Path(tmp)):
+            def counts():
+                return metrics.measure(dict(steps=0,usage=[],calls=[]),self.trace,None,"exit 0")
+            self.assertIsNone(counts()["approval_requests"])
+            log = Path(tmp)/"guard.jsonl"
+            rows = [dict(eval_id=t,decision=d) for t,d in
+                    [(self.trace,"ask"),("other","ask"),(self.trace,"deny"),(self.trace,"ask")]]
+            log.write_text("".join(json.dumps(r)+"\n" for r in rows))
+            row = counts()
+            self.assertEqual((row["approval_requests"],row["blocked"]),(2,1))
+
     def test_repair_accounting_includes_rejected_output(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(metrics,"LOGS", Path(tmp)):
             log = Path(tmp)/"usage.jsonl"
