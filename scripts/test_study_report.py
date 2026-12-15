@@ -8,6 +8,19 @@ import tempfile
 
 
 class SummaryTests(unittest.TestCase):
+    def test_development_document_and_full_budget_threshold(self):
+        plan=dict(lane="development",rounds=3,tag="dev",commit="v1",tasks={"case":{"eligible":True}},
+                  seed=1,python_hash_seed=31)
+        ok=dict(state_ok=True,effects_ok=True,format_ok=True,nguon_ton_tai=True,nguon_ho_tro=True,dung_toan_bo=True)
+        rows=[dict(case="case",round=i,passed=True,timeout=False,exceeded=[],errors=[],draft=None,
+                   input_tokens=100,cached_tokens=60,uncached_tokens=40,output_tokens=10,reasoning_tokens=3,
+                   ttft_s=.5,request_ttft_s=[.5],wall=1,calls=0,steps=1,repeat_calls=0,reviews=0,
+                   attempted=0,executed=0,unknown=0,final=ok) for i in range(1,4)]
+        docs=report.report(plan,rows,dict(plan="p",trials="r"))
+        self.assertIn("72 token",docs["REPORT.md"])
+        self.assertNotIn("web giả lập",docs["diff-harness.md"])
+        self.assertNotIn("excluded",docs["errors.md"])
+
     def test_approval_requires_terminal_error_and_matching_payload(self):
         a=dict(type="tool_call",callId="a",tool="read",input={})
         b=dict(type="tool_result",callId="a",status="error",

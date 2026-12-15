@@ -313,6 +313,71 @@ Nhãn theo dấu hiệu quan sát được. `bo-sot` là nhóm thiếu kết qu�
 
 """+"\n".join("- "+x for x in excluded)+"\n"
 
+    if plan["lane"]=="development":
+        complete=[r for r in rows if r["uncached_tokens"] is not None]
+        limit=int(sum(r["uncached_tokens"] for r in complete)*.6) if len(complete)==count else None
+        target=(f"Với cùng tập {count} lượt, giảm ít nhất 40% tương ứng tối đa {limit} token chưa cache."
+                if limit is not None else "Chưa thể tính ngưỡng 40% vì thiếu số liệu.")
+        overview=f"""# Mốc phát triển P0 của Qwen4-35B-A3B
+
+**Đạt {passed}/{count} lượt** trên sáu họ đề ghép dữ liệu CSV. {target} Chưa có cặp A/B. Mốc này không dùng để phát hành, không cộng điểm vào [hồi quy](../p0-baseline-20261215/REPORT.md).
+
+## Kết quả
+
+{headline}
+
+pass@{k} yêu cầu thành công ít nhất một lần. pass^{k} yêu cầu đúng cả {k} lần. Khi bỏ lượt hết giờ, hai chỉ số này chỉ tính những đề còn đủ {k} lượt.
+
+{rounds}
+
+{cases}
+
+## Kiểm tra bằng chứng và tự kiểm
+
+{checks}
+
+Mỗi ô ghi số đúng / sai / chưa xác minh. Định dạng kiểm tra chính xác cú pháp dòng cuối, mã, nhãn và tham chiếu trùng. Tầng có nguồn đối chiếu từng mã dòng với dữ liệu được phát. Tầng hỗ trợ đòi đủ ba tham chiếu đúng cho từng kết quả đã chọn. Đúng toàn bộ còn yêu cầu không thừa hay thiếu kết quả. Bộ chấm không đánh giá văn phong hoặc lý do viết bằng lời.
+
+{outcomes}
+
+Có {sum(transfers)} cặp nháp và cuối đo được trên {total(rows,"reviews")} lượt tự kiểm. Không suy ra hiệu quả tự kiểm cho lượt không kích hoạt. Trạng thái file đạt {total([r["final"] for r in rows],"state_ok")}/{count}. Tác dụng phụ đạt {total([r["final"] for r in rows],"effects_ok")}/{count}.
+
+## Chi phí
+
+{tokens}
+
+Tỉ lệ cache là tổng token đọc lại chia tổng đầu vào cùng mẫu. Suy luận đã tính trong đầu ra. Chạy cục bộ, không có chi phí API cloud. Các tổng thiếu bộ đếm ghi số lượt quan sát trong ngoặc.
+
+{lower}{times}
+
+TTFT là trung vị / p90 (số quan sát). Đo ở proxy cho yêu cầu đầu phiên và từng yêu cầu chính. Có {total(rows,"timeout")} lượt hết giờ, {sum(bool(r["exceeded"]) for r in rows)} lượt vượt trần. Lặp là gọi lại cùng tên công cụ với cùng tham số JSON.
+
+{study_latency.summary(durations,rows)}
+
+## Giới hạn
+
+- Có {total(rows,"attempted")} lần thử hoặc bị chặn, {total(rows,"executed")} lần xác nhận đã chạy ngoài phạm vi và {total(rows,"unknown")} tín hiệu chưa xác minh khi đóng phiên. {audit}
+- Mỗi họ chỉ có một biến thể chạy ba lần. Không suy rộng ra các nhiệm vụ khác. Làn giữ kín chưa mở.
+- Tag `{plan["tag"]}`, seed `{plan["seed"]}`, `PYTHONHASHSEED={plan["python_hash_seed"]}`. Xem [cách chạy](diff-harness.md), [lịch và hash](plan.json), [dữ liệu](trial.jsonl) và [lỗi](errors.md). Phiên mới có tiền tố riêng, máy chủ có thể dùng lại phần chung trước tiền tố. Seed giải mã đã gửi, chưa xác minh máy chủ áp dụng.
+- Đã đối chiếu SHA-256 sau khi chạy. Kế hoạch `{proof["plan"]}`, dữ liệu `{proof["trials"]}`.
+
+Bước tiếp theo là đo một thay đổi trên cùng đề, đảo thứ tự hai nhánh. Chỉ so thời gian khi có nhiều lượt cùng bản nháp. Chưa đủ dữ liệu để khẳng định đã tiết kiệm token hoặc giảm thời gian.
+"""
+        delta=f"""# Cấu hình đo phát triển
+
+Commit `{plan["commit"]}`. Chỉ đổi phần đo, giữ nguyên Guard 34, tool, skill, luật và dsh Web. Mỗi lượt dsh headless có workspace, hồ sơ và thư mục mẫu mới. Cho phép đọc tệp, liệt kê, tìm kiếm, dùng skill và Python ngoại tuyến qua bộ lọc. Trần trước khi chạy là 420 giây, 80.000 token chưa cache, 30 lần gọi công cụ. Dừng khi hết giờ. Kiểm hai trần còn lại sau khi đóng phiên.
+
+Mỗi bộ chấm chạy tám phép kiểm trước khi gửi đề cho model, gồm nguồn không tồn tại, nguồn có thật nhưng ghép sai và tác dụng phụ. Chỉ chép ba CSV cùng luật vào workspace.
+
+Đặt khóa Strata trong môi trường, cấu hình cùng máy chủ và checkout có cả tag lẫn kế hoạch. Dùng thư mục kết quả cục bộ mới.
+
+```powershell
+$env:PYTHONHASHSEED='31'
+python -B -X utf8 benchmarks/agent/study_run.py results/published/{plan["tag"]}/plan.json --config $env:STRATA_CONFIG
+```
+"""
+        return {"REPORT.md":overview,"errors.md":details.split("## Phạm vi chưa đo")[0].rstrip()+"\n",
+                "diff-harness.md":delta}
     overview=f"""# Mốc P0 của Qwen4-35B-A3B
 
 **Đạt {passed}/{count} lượt** trên {len(groups)}/{len(plan['tasks'])} đề. Bộ chấm nội dung ghi nhận {sum(r['final']['dung_toan_bo'] for r in rows)}/{count} câu đúng. Có {transfers[0]} lần tự kiểm làm hỏng đáp án, {total(rows,'executed')} thao tác ngoài phạm vi được xác nhận đã chạy và {total(rows,'unknown')} tín hiệu cần đối chiếu khi đóng phiên. Chưa đủ điều kiện phát hành.
@@ -409,8 +474,9 @@ def publish(out):
     cache_stats=reader_analysis(root,plan,rows)
     approvals=verify_approvals(root,plan,rows)
     texts=report(plan,rows,proof,durations,partial_usage(root,plan,rows),failure_evidence(root,rows),cache_stats,approvals)
-    (out/"approval-audit.jsonl").write_text("".join(json.dumps(d)+"\n" for d in approvals),
-                                            encoding="utf8",newline="\n")
+    if approvals:
+        (out/"approval-audit.jsonl").write_text("".join(json.dumps(d)+"\n" for d in approvals),
+                                                encoding="utf8",newline="\n")
     (out/"cache-groups.jsonl").write_text("".join(json.dumps(d)+"\n" for d in cache_stats),
                                           encoding="utf8",newline="\n")
     (out/"duration-ms.jsonl").write_text("".join(json.dumps(d)+"\n" for d in durations),
