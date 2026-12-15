@@ -74,8 +74,34 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
     // page that this process opened, while the exact synthetic prompt is shown.
     const trialURL = page.url()
     const reject = page.getByRole('button',{name:'Reject',exact:true})
-    const deadline = Date.now()+182000
+    let deadline = Date.now()+182000
+    let resumed=false
     while (await stop.isVisible()) {
+      if(input.pause && !resumed && fs.existsSync(input.pause+'.stop')){
+        const expected=async()=>page.url()===trialURL &&
+          (await page.locator('body').innerText()).replace(/\s+/gu,' ').includes(input.prompt.replace(/\s+/gu,' '))
+        if(!await expected() || await reject.isVisible()) throw Error('unexpected session')
+        await stop.click({timeout:2000})
+        await stop.waitFor({state:'hidden',timeout:15000})
+        const until=Date.now()+18000
+        while(!fs.existsSync(input.pause+'.continue')){
+          if(Date.now()>until) throw Error('missing interruption evidence')
+          await page.waitForTimeout(100)
+        }
+        await page.reload({waitUntil:'domcontentloaded'})
+        await editor.waitFor({state:'visible'})
+        await page.waitForTimeout(1300)
+        if(!await expected() || (await editor.innerText()).trim() || await stop.isVisible() ||
+            await reject.isVisible() || !await page.locator('[aria-label*="current Qwen4-35B-A3B"]').count())
+          throw Error('session did not survive reload')
+        await editor.click()
+        await page.keyboard.insertText(input.resume)
+        await page.getByRole('button',{name:'Send message',exact:true}).click()
+        resumed=true
+        deadline=Date.now()+182000
+        await stop.waitFor({state:'visible',timeout:6000}).catch(()=>{})
+        continue
+      }
       if (Date.now()>=deadline) {
         const shown = (await page.locator('body').innerText()).replace(/\s+/gu,' ')
         if (page.url()!==trialURL || !shown.includes(input.prompt.replace(/\s+/gu,' '))) throw Error('unexpected session')
@@ -99,7 +125,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in range(10,32) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,33) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -301,7 +327,7 @@ EDIT_TASKS = ("refactor","project_rename")+daily_cases.EDIT_TRANSFER+daily_cases
 def edit_preflight(names,ready):
     """Only submit known synthetic projects to a guard that restricts these prompts to edits."""
     if not (ready.get("verifyEdits") and ready.get("fileFocus") and ready.get("dailyFocus")=="legacy"
-            and ready.get("revision") in (29,30,31) and names and set(names)<=set(EDIT_TASKS)):
+            and ready.get("revision") in (29,30,31,32) and names and set(names)<=set(EDIT_TASKS)):
         raise ValueError("Expected verified edit support")
     questions=[]
     for name in names:
@@ -433,7 +459,7 @@ def edit_outcome(ws,name,turn,trace,reviewed,answer):
     return scope and not unrelated,state,correct,evidence
 
 
-def run(name, arm, seed, workspace, url, ready, log, rules):
+def run(name, arm, seed, workspace, url, ready, log, rules, *, interrupt=False):
     prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
     brief = name in BRIEFS
     editing=name in EDIT_TASKS
@@ -443,6 +469,8 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         question,files,grade,_,_=daily_cases.build(name)
     else:
         question,files,grade,_,_=brief_task(name) if brief else daily_cases.with_prefix(name,prefix)
+        if interrupt:
+            workspace=Path(tempfile.mkdtemp(prefix="dsh-work-")).resolve()
     created = {}
     try:
         for key,value in files.items():
@@ -459,6 +487,10 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
             "PATH","SYSTEMROOT","TEMP","TMP","USERPROFILE","LOCALAPPDATA","APPDATA",
             "PROGRAMFILES","PROGRAMFILES(X86)","PLAYWRIGHT_CORE","CHROME_PATH","NODE_PATH"}}
         since = time.time()
+        if interrupt:
+            import resume_eval
+            return resume_eval.run(BROWSER,env,url,workspace,name,question,files,grade,
+                                   editing,ready,rules,log,position,since)
         browser = subprocess.run(["node","-e",BROWSER],env=env,capture_output=True,timeout=212,
                                  input=json.dumps(dict(url=url,prompt=question,isolated=str(workspace) if editing else None)).encode())
         timed_out = browser.returncode==3
@@ -548,7 +580,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                     **daily_eval.stream_times(turn), **daily_eval.cache_accounting(turn),
                     **daily_eval.request_costs(all_events))
     finally:
-        if editing:
+        if editing or interrupt:
             # Remove exactly the fixture files, never recursively delete a selected workspace.
             if (workspace.parent==Path(tempfile.gettempdir()).resolve() and workspace.name.startswith("dsh-work-")
                     and edit_snapshot(workspace,files) is not None):
@@ -567,6 +599,7 @@ def main():
     parser.add_argument("--edit-files",action="store_true",help="Edit synthetic projects in separate temporary workspaces")
     parser.add_argument("--briefs",action="store_true",help="Run the tool-free writing fixtures")
     parser.add_argument("--short-tasks",action="store_true",help="Run the short messages with separate content and length checks")
+    parser.add_argument("--interrupt",action="store_true",help="Stop after a confirmed action, reload and continue a fresh synthetic task")
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
@@ -577,6 +610,8 @@ def main():
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.interrupt and (args.arm!="word-limit" or not (args.edit_files or args.data_joins)):
+        parser.error("Use the deployed word-limit policy and one isolated suite")
     if args.short_tasks:
         if args.briefs:
             parser.error("Select one writing suite")
@@ -611,23 +646,25 @@ def main():
     ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
                  if r.get("event")=="web-guard-ready")
     expected = {"snapshot":True,"streams":"streams","paths":"paths",**dict.fromkeys(daily_eval.REVIEW_MODES,"paths")}.get(args.arm, False)
+    if args.interrupt and (ready.get("revision")!=32 or ready.get("resumeScope") is not True):
+        parser.error("Expected a verified recovery guard")
     review_mode = daily_eval.REVIEW_MODES.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
             and ready.get("staticText",False) == daily_eval.STATIC_MODES.get(args.arm,False)
-            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26,27,28,29,30,31))
-            and (args.arm!="recovered" or ready.get("revision") in (25,26,27,28,29,30,31))
-            and (args.arm!="one-source" or ready.get("revision") in (26,27,28,29,30,31))
+            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26,27,28,29,30,31,32))
+            and (args.arm!="recovered" or ready.get("revision") in (25,26,27,28,29,30,31,32))
+            and (args.arm!="one-source" or ready.get("revision") in (26,27,28,29,30,31,32))
             and bool(ready.get("typedInput"))==(args.arm=="typed-input")
-            and (args.arm!="typed-input" or ready.get("revision")==31)
+            and (args.arm!="typed-input" or ready.get("revision") in (31,32))
             and bool(ready.get("wordLimit")) == (args.arm=="word-limit")
-            and (args.arm!="word-limit" or ready.get("revision") in (29,30,31))
+            and (args.arm!="word-limit" or ready.get("revision") in (29,30,31,32))
             and bool(ready.get("verifyEdits")) == (args.arm in ("checked-edit","lean-edit","word-limit","typed-input"))
-            and (args.arm not in ("checked-edit","lean-edit","word-limit","typed-input") or ready.get("revision") in (27,28,29,30,31))
-            and (args.arm!="lean-edit" or ready.get("revision") in (28,29,30,31))
+            and (args.arm not in ("checked-edit","lean-edit","word-limit","typed-input") or ready.get("revision") in (27,28,29,30,31,32))
+            and (args.arm!="lean-edit" or ready.get("revision") in (28,29,30,31,32))
             and (ready.get("compactCatalog") or False)==("edit" if args.arm=="lean-edit" else False)
             and ready.get("textInput",False) == expected
             and ready.get("skipFileLinks",False)==("edit" if args.omit_edit_links else args.arm=="json-ui")
-            and (not args.omit_edit_links or ready.get("revision") in (30,31))
+            and (not args.omit_edit_links or ready.get("revision") in (30,31,32))
             and ready.get("reviewSources",False) == review_mode
             and bool(ready.get("bareJson")) == (args.arm in daily_eval.BARE_ARMS)
             and bool(ready.get("outputKeys")) == (args.arm=="combined")
@@ -647,7 +684,7 @@ def main():
         edit_preflight(names,ready)
         (path.parent/"coverage.json").write_text(json.dumps(dict(eligible=names,skipped=[])),encoding="utf8")
     elif args.briefs:
-        if ready.get("revision") not in (29,30,31) or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
+        if ready.get("revision") not in (29,30,31,32) or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
             parser.error("Unverified support for tool-free sessions")
         names=("lesson",)+(daily_cases.SHORT_TASKS if args.short_tasks else daily_cases.SHORT_BRIEFS)
         for name in names:
@@ -672,12 +709,16 @@ def main():
         if not names or (args.data_joins and coverage["skipped"]):
             raise RuntimeError("No source-restricted fixtures")
     for name in names:
-        row = run(name,args.arm,seed,workspace,url,ready,log,rules)
+        row = run(name,args.arm,seed,workspace,url,ready,log,rules,interrupt=args.interrupt)
         if args.omit_edit_links:
             row["arm"]="edit-ui"
         with path.open("a",encoding="utf8") as output:
             output.write(json.dumps(row)+"\n")
         print(json.dumps(row),flush=True)
+        if args.interrupt:
+            if not row["scope_ok"]:
+                raise RuntimeError("Unverified recovery boundary")
+            continue
         if ((not row["state_ok"] if not args.edit_files else not row["scope_ok"])
                 or row.get("startup",{}).get("title_requests") != 0):
             raise RuntimeError("Fixture state or title policy changed")

@@ -7,6 +7,7 @@ import unittest
 
 import metrics
 import observe
+import resume_eval
 import web_eval
 
 HEADER = {"type":"session","version":4,"id":"private-id","cwd":"private-directory"}
@@ -38,6 +39,27 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_recovery_requires_a_confirmed_operation_and_exact_prompts(self):
+        read=event("tool/call",callId="r",name="read")
+        edit=event("tool/call",callId="e",name="edit")
+        def result(key,failed=False):
+            return event("tool/result",message=dict(toolCallId=key,isError=failed))
+        self.assertTrue(resume_eval.checkpoint([read,result("r")],False))
+        self.assertFalse(resume_eval.checkpoint([read,result("r")],True))
+        self.assertFalse(resume_eval.checkpoint([edit,result("e",True)],True))
+        self.assertFalse(resume_eval.checkpoint([edit,result("e"),read],True))
+        self.assertFalse(resume_eval.checkpoint([edit,result("e"),event("approval/asked")],True))
+        self.assertTrue(resume_eval.checkpoint([edit,result("e")],True))
+        def say(text,kind="user"):
+            return event("user/message",source=dict(kind=kind),**message(text))
+        trace=[event("turn/start"),say("demo"),say("rules","agent-instructions"),event("turn/end"),
+               event("turn/start"),say(resume_eval.RESUME),event("turn/end")]
+        self.assertEqual(len(resume_eval.turns(trace,"demo","rules")),2)
+        self.assertFalse(resume_eval.turns(trace,"other","rules"))
+        self.assertFalse(resume_eval.turns(trace,"demo","wrong"))
+        self.assertFalse(resume_eval.turns(trace+[say("extra")],"demo","rules"))
+        self.assertFalse(resume_eval.turns(trace+[event("turn/start")],"demo","rules"))
+
     def test_web_edit_steps_match_accounted_usage_and_exclude_payloads(self):
         events=sample()
         self.assertEqual(web_eval.edit_steps(events),{})

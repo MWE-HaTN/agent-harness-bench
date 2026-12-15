@@ -7,6 +7,90 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../harness/guard/agent-guard.mjs'
+import {interrupted} from '../../harness/guard/resume.mjs'
+
+function history32(text, middle=[], stop='aborted'){
+  return [
+    {type:'turn/start',data:{turn:1}},
+    {type:'user/message',data:request(text)},
+    ...middle,
+    {type:'turn/end',data:{turn:1,reason:{kind:stop}}},
+    {type:'turn/start',data:{turn:2}},
+  ]
+}
+
+test('An interrupted explicit source list narrows continuation and never reuses earlier reads',async()=>{
+  const config={dailyFocus:'legacy',listedReads:'direct',explicitSources:true,sourceClause:'records',
+    readFirst:true,textInput:'paths',resumeScope:true,verifyEdits:true}
+  const {agent,hooks,masks}=rig(config)
+  const history=history32('Chỉ đọc a.csv và b.csv. Tính tổng. Chỉ trả JSON.')
+  agent.session.snapshotEvents=()=>history
+  const message=Object.freeze(request('Tiếp tục.'))
+  hooks['agent/inbox/claimed']({agent,turn:2,message})
+  assert.deepEqual(masks.at(-1),['read'])
+  for(const name of ['pwsh','glob','grep','write','edit','skill','mcp__agent_tools__run_python']){
+    const denied=await hooks['tools/pre-execute']({agent,name,arguments:{}},()=>assert.fail())
+    assert.equal(denied.kind,'deny',name)
+  }
+  const denied=await hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path:'README.md'}},()=>assert.fail())
+  assert.equal(denied.kind,'deny')
+  assert.equal(message.content[0].text,'Tiếp tục.')
+  hooks['session/event'](agent.session,{type:'turn/end'})
+  assert.deepEqual(masks,[])
+  const next=rig({...config,resumeScope:false})
+  next.agent.session.snapshotEvents=()=>history
+  next.hooks['agent/inbox/claimed']({agent:next.agent,turn:2,message})
+  assert.deepEqual(next.masks,[])
+})
+
+test('Only a new explicit user continuation can resume an interrupted turn',()=>{
+  const message=request('continue')
+  let history=history32('No tools. Explain sorting.')
+  const agent={session:{snapshotEvents:()=>history}}
+  const check=(m=message,n=2)=>interrupted(agent,m,n)
+  assert.equal(check().original.content[0].text,'No tools. Explain sorting.')
+  assert.equal(check(request('Continue and search online')),undefined)
+  assert.equal(check({...message,source:{kind:'file'}}),undefined)
+  assert.equal(check(message,3),undefined)
+  for (const stop of ['completed','blocked']){
+    history=history32('No tools. Explain sorting.',[],stop)
+    assert.equal(check(),undefined)
+  }
+  history=history32('No tools. Explain sorting.',[{type:'user/message',data:request('more')}])
+  assert.equal(check().closed,true)
+  history=history32('No tools. Explain sorting.')
+  history.push({type:'user/message',data:request('Resume!')},
+    {type:'turn/end',data:{turn:2,reason:{kind:'aborted'}}},{type:'turn/start',data:{turn:3}})
+  assert.equal(check(message,3).audit.turns,2)
+  history.push({type:'step/start',data:{turn:3}})
+  assert.equal(check(message,3),undefined)
+})
+
+test('A resumed edit blocks already attempted writes and ambiguous mutations',async()=>{
+  const {agent,hooks}=rig({dailyFocus:'legacy',verifyEdits:true,resumeScope:true})
+  const args={file_path:'demo.py',content:'private'}
+  const call={type:'tool/call',data:{callId:'a',name:'write',arguments:JSON.stringify(args)}}
+  const result={type:'tool/result',data:{message:{toolCallId:'a',isError:false}}}
+  const question='Sửa demo.py. Không chạy mã.'
+  let history=history32(question,[call,result])
+  agent.session.snapshotEvents=()=>history
+  const message=request('Tiếp tục đi')
+  const context=interrupted(agent,message,2)
+  assert.equal(context.blocks('write',{content:'private',file_path:'demo.py'}),true)
+  assert.equal(context.blocks('write',{...args,content:'other'}),false)
+  assert.equal(context.blocks('read',args),false)
+  assert.doesNotMatch(JSON.stringify(context.audit),/demo|private/)
+  hooks['agent/inbox/claimed']({agent,turn:2,message})
+  const denied=await hooks['tools/pre-execute']({agent,name:'write',arguments:args},()=>assert.fail())
+  assert.match(denied.reason,/trùng/)
+  for(const partial of [[call],[call,{type:'tool/result',data:{message:{toolCallId:'a',isError:true}}}],
+                        [{type:'approval/asked'}]]){
+    history=history32(question,partial)
+    const recovery=interrupted(agent,message,2)
+    assert.equal(recovery.audit.uncertain,true)
+    for(const name of ['apply_patch','edit','write']) assert.equal(recovery.blocks(name,{}),true)
+  }
+})
 import { checkAnswer, formatRequest, recoveredOutput, sourceReviewReason } from '../../harness/guard/answer-check.mjs'
 
 import { unboxJson, jsonStream } from '../../harness/guard/json-stream.mjs'

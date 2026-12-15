@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { interrupted } from './resume.mjs?rev=32'
 import { jsonStream } from './json-stream.mjs?stream-v17'
 import { readText } from './read-text.mjs?mode=31'
 
@@ -210,7 +211,7 @@ function singleSource(text) {
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
                                  skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false,
                                  outputKeys = false, sourceClause = false, staticText = false, verify = undefined,
-                                 typedInput = false) {
+                                 typedInput = false, onResume = undefined) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -228,6 +229,11 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (message?.source?.kind !== 'user') return
     release(agent)
     if (agent.model?.current()?.provider !== 'strata-local') return
+    const recovery = onResume && daily ? interrupted(agent,message,turn) : undefined
+    // Reclassify the original task under current restrictions. The actual
+    // messages passed to dsh are untouched. Start with no cached file data.
+    if (recovery) onResume(agent)
+    if (recovery?.original) message = {...recovery.original,id:message.id}
     const original = daily ? taskScope(message, daily, !!verify) : undefined
     const sourceNames = staticText && original === 'static' && textInput === 'paths'
       ? singleSource(message.content[0].text) : undefined
@@ -240,7 +246,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const exclusive = soleSource ? sourceNames : (!original || (['first','records'].includes(sourceClause) && original === 'read')) &&
         daily && listedReads === 'direct' && explicitSources
       ? explicitInputs(message, outputKeys, sourceClause) : undefined
-    const scope = exclusive ? 'read' : original
+    const scope = recovery?.closed ? 'text' : exclusive ? 'read' : original
     if (!scope && !offlineFiles(message)) return
     const tools = agent.ctx?.tools
     if (!tools?.restrict || !tools.getAll) return
@@ -261,6 +267,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
     const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, dataOnly, catalogSaved:0}
+    if (recovery) state.recovery = recovery
     if (verify && scope==='edit') state.edits={checked:0,invalid:0,unknown:0}
     if (exclusive) state.exclusive = true
     if (bareJson && message.id && (exclusive || staticJson)) state.requestId = message.id

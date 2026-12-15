@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { checkLength, inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v6'
-import { installFileFocus } from './file-focus.mjs?scope-v31'
+import { installFileFocus } from './file-focus.mjs?scope-v32'
 import { inspectEdits } from './postedit.mjs'
 import { readWorker } from './read-worker.mjs'
 
@@ -53,7 +53,11 @@ export function apply(ctx, config = {}) {
       ['first','records'].includes(config.sourceClause) ? config.sourceClause : config.sourceClause === true,
       ['json','single','exclusive'].includes(config.staticText) ? config.staticText : config.staticText === true,
       config.verifyEdits===true ? (name,result)=>inspectEdits(config.python || 'python',name,result) : undefined,
-      config.typedInput===true) : undefined
+      config.typedInput===true, config.resumeScope===true ? agent=>{
+        counts.delete(agent)
+        complex.delete(agent)
+        checked.delete(agent)
+      } : undefined) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -115,7 +119,7 @@ export function apply(ctx, config = {}) {
       if (edits && !targeted) {
         const valid=edits.checked>0 && !edits.invalid && !edits.unknown && !state.error && !state.denied &&
           !state.mutations?.size
-        sourceAudit={edits,scope:state.scope,omittedUiChars:state.omittedUiChars,catalogSaved:state.catalogSaved,maxCatalogTrim:state.maxCatalogTrim ?? 0}
+        sourceAudit={edits,scope:state.scope,resumed:state.recovery?.audit,omittedUiChars:state.omittedUiChars,catalogSaved:state.catalogSaved,maxCatalogTrim:state.maxCatalogTrim ?? 0}
         if (valid || (!edits.invalid && n<minTools)) {
           note({triggered:false,n,limit:minTools,focused:true,...sourceAudit})
           return
@@ -124,7 +128,7 @@ export function apply(ctx, config = {}) {
       if (!edits && state?.scope && state.turn === ev.turn && !targeted) {
         const reason = [true,'json','retry','recovered'].includes(config.reviewSources) && state.exclusive && !config.contractReview
           ? sourceReviewReason(agent, state, n, config.reviewSources) : undefined
-        sourceAudit = {scope:state.scope, listed:!!state.files, exclusive:state.exclusive, sourceReview:reason,
+        sourceAudit = {scope:state.scope, resumed:state.recovery?.audit, listed:!!state.files, exclusive:state.exclusive, sourceReview:reason,
           jsonStream:state.jsonStream, envelope:state.envelope,
           catalogSaved:state.catalogSaved, readGuard:state.readGuard, omittedUiChars:state.omittedUiChars, textInput:state.textInput,
           dataOnly:state.dataOnly || undefined, readFirst:state.readFirst, opened:state.readFirst && !state.hold, error:state.error}
@@ -152,6 +156,11 @@ export function apply(ctx, config = {}) {
   }
   ctx.on('tools/pre-execute', async (exec, next) => {
     const scope = focused?.get(exec.agent)
+    if (scope?.recovery?.blocks?.(exec.name,exec.arguments)) {
+      scope.recovery.audit.denials++
+      scope.error = scope.denied = true
+      return {kind:'deny', reason:'Lệnh ghi trùng hoặc chưa rõ kết quả sau gián đoạn. Kiểm tra trạng thái hiện tại.'}
+    }
     if (exec.name === 'mcp__agent_tools__run_python' && exec.arguments &&
         Object.hasOwn(exec.arguments, '_turn_text')) {
       if (scope) scope.denied = scope.error = true
