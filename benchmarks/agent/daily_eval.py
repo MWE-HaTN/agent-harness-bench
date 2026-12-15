@@ -712,6 +712,43 @@ def sampling_evidence(path,generations):
         generations and len(safe)==len(generations) and None not in safe))
 
 
+def sampling_audit(row):
+    """Replay eligibility from prior tool outcomes, never from the current step's actions."""
+    trace=row.get("trajectory")
+    values=row.get("sent_temperatures")
+    if (row.get("arm") not in EDIT_SAMPLING or not isinstance(trace,dict)
+            or trace.get("version")!=1 or trace.get("stop")!="completed"
+            or row.get("temperature_coverage") is not True or not isinstance(values,list)
+            or not values or len(values)!=row.get("steps") or not isinstance(trace.get("steps"),list)
+            or len(trace["steps"])!=len(values)):
+        return None
+    trial=(row["arm"]=="sampling-edit" and row.get("route")=="edit" and row.get("write_task") is True
+           and row.get("resumed") is not True)
+    expected=[]
+    read=finished=False
+    for step in trace["steps"]:
+        expected.append(0.25 if trial and read and not finished else "default")
+        if not isinstance(step,dict) or not isinstance(step.get("calls"),list):
+            return None
+        for call in step["calls"]:
+            if (not isinstance(call,list) or len(call)!=2 or not isinstance(call[0],str)
+                    or call[0] not in trajectory.TOOLS or call[1] not in ("ok","error")):
+                return None
+            tool,outcome=call
+            if tool=="read" and outcome=="ok":
+                read=True
+            if tool in ("edit","write","apply_patch") or outcome=="error":
+                finished=True
+    return dict(requests=len(values),eligible=expected.count(0.25),sent=values.count(0.25),
+                mismatches=sum(a!=b for a,b in zip(expected,values)))
+
+
+def sampling_summary(rows):
+    trials=[sampling_audit(r) for r in rows if r.get("arm") in EDIT_SAMPLING]
+    return dict(attempts=len(trials),unverified=trials.count(None),
+                **{k:sum(x[k] for x in trials if x) for k in ("requests","eligible","sent","mismatches")})
+
+
 def budget_evidence(path,expected,generations):
     try:
         values=[json.loads(line) for line in path.read_text("utf8").splitlines()]
@@ -1267,6 +1304,7 @@ def summarize(rows):
                            generations=generation_summary(group),
                            output_breakdown=output_breakdown(group),
                            request_budgets=budget_summary(group),
+                           request_sampling=sampling_summary(group),
                            startup=startup_summary(group),
                            step_costs=cost_summary(group),
                            python_sequences=python_sequences(group),
@@ -1316,7 +1354,9 @@ def progress(run_id):
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
                  + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.EVALUATION + JSON_CASES
-                 + daily_cases.WORKLOADS[:1] + daily_cases.EDIT_TRANSFER + daily_cases.EDIT_HOLDOUT + daily_cases.EDIT_LAYERS + daily_cases.SHORT_BRIEFS + daily_cases.HANDOFFS + daily_cases.SHORT_TASKS)
+                 + daily_cases.WORKLOADS[:1] + daily_cases.EDIT_TRANSFER + daily_cases.EDIT_HOLDOUT
+                 + daily_cases.EDIT_LAYERS + daily_cases.EDIT_ROLLOUT + daily_cases.SHORT_BRIEFS
+                 + daily_cases.HANDOFFS + daily_cases.SHORT_TASKS)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)

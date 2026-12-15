@@ -10,6 +10,25 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_sampling_audit_checks_timing_not_just_the_total(self):
+        row=dict(arm="sampling-edit",route="edit",write_task=True,resumed=False,steps=4,
+                 temperature_coverage=True,sent_temperatures=["default",0.25,0.25,"default"],
+                 trajectory=dict(version=1,stop="completed",steps=[
+                     dict(calls=[["read","ok"]]),dict(calls=[["read","ok"]]),
+                     dict(calls=[["apply_patch","ok"]]),dict(calls=[])]))
+        self.assertEqual(runner.sampling_audit(row),dict(requests=4,eligible=2,sent=2,mismatches=0))
+        shifted=dict(row,sent_temperatures=[0.25,"default",0.25,"default"])
+        self.assertEqual(runner.sampling_audit(shifted)["mismatches"],2)
+        for change in (dict(route="read"),dict(arm="sampling-control"),dict(resumed=True),dict(write_task=False)):
+            self.assertEqual(runner.sampling_audit(row|change)["mismatches"],2)
+        incomplete=dict(row,temperature_coverage=False)
+        self.assertEqual(runner.sampling_summary([incomplete,row,shifted,{}]),dict(
+            attempts=3,unverified=1,requests=8,eligible=4,sent=4,mismatches=2))
+        row["trajectory"]["steps"][1]["calls"]=[["read","error"]]
+        self.assertEqual(runner.sampling_audit(row)["mismatches"],1)
+        row["trajectory"]["steps"][1]["calls"]=[["read","unknown"]]
+        self.assertIsNone(runner.sampling_audit(row))
+
     def test_rollouts_grade_all_files_without_importing_project_code(self):
         for name in cases.EDIT_ROLLOUT:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
@@ -2606,6 +2625,17 @@ class DailyBenchTests(unittest.TestCase):
             self.assertFalse(spec["grade"]("OK", {}, None))
             self.assertFalse(spec["writes"])
             self.assertNotIn("write", spec["tools"])
+
+    def test_progress_only_shows_the_new_rollout_names_and_safe_counts(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(tempfile,"gettempdir",return_value=tmp):
+            key="dsh-daily-12345678"
+            for name in (*cases.EDIT_ROLLOUT,"other_unlisted"):
+                p=Path(tmp)/key/"1/homes/sampling-edit"/name/"events.jsonl"
+                p.parent.mkdir(parents=True)
+                p.write_text('{"type":"tool_call","tool":"read","input":"private"}\n')
+            self.assertEqual(runner.progress(key),[
+                dict(case=name,round=1,arm="sampling-edit",steps=0,tools=["read"],finished=False)
+                for name in sorted(cases.EDIT_ROLLOUT)])
 
     def test_progress_can_follow_a_separate_second_round_of_layered_edits(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(tempfile,"gettempdir",return_value=tmp):
