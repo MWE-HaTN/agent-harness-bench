@@ -178,7 +178,9 @@ function compactCatalog(messages, state) {
     const text = original.text.replace(/^- `([a-z][a-z0-9_-]+)`: (.+)$/gm, (line, name, detail) =>
       described.has(name) && entries.get(name) === detail ? '- `' + name + '`' : line)
     if (text === original.text) return message
-    state.catalogSaved += original.text.length - text.length
+    const saved = original.text.length - text.length
+    state.catalogSaved += saved
+    state.maxCatalogTrim = Math.max(state.maxCatalogTrim ?? 0, saved)
     return {...message, content: [{...original, text}]}
   })
 }
@@ -315,7 +317,8 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (decision.kind !== 'enter' || !active.has(agent) || active.get(agent).turn !== turn) return decision
     const state = active.get(agent)
     const {scope, allow} = state
-    const shorten = compact === true || (compact === 'static' && scope === 'static')
+    const shorten = compact === true || (compact === 'static' && scope === 'static') ||
+      (compact === 'edit' && scope === 'edit' && !!state.edits)
     const messages = !allow.includes('skill')
       ? decision.messages.filter(m => m.source?.kind !== 'skill-catalog')
       : shorten ? compactCatalog(decision.messages, state) : [...decision.messages]

@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v5'
-import { installFileFocus } from './file-focus.mjs?scope-v27'
+import { installFileFocus } from './file-focus.mjs?scope-v28'
 import { inspectEdits } from './postedit.mjs'
 import { readWorker } from './read-worker.mjs'
 
@@ -93,7 +93,7 @@ export function apply(ctx, config = {}) {
       if (edits && !targeted) {
         const valid=edits.checked>0 && !edits.invalid && !edits.unknown && !state.error && !state.denied &&
           !state.mutations?.size
-        sourceAudit={edits,scope:state.scope}
+        sourceAudit={edits,scope:state.scope,catalogSaved:state.catalogSaved,maxCatalogTrim:state.maxCatalogTrim ?? 0}
         if (valid || (!edits.invalid && n<minTools)) {
           note({triggered:false,n,limit:minTools,focused:true,...sourceAudit})
           return

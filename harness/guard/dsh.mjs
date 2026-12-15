@@ -1,8 +1,8 @@
 // Separate Cordis entry point for live Web profiles. The CLI benchmark
 // deliberately keeps the legacy policy unless its trial opts in.
-import { apply as install } from './agent-guard.mjs?web-v27'
+import { apply as install } from './agent-guard.mjs?web-v28'
 import { appendFileSync } from 'node:fs'
-export { name, inject } from './agent-guard.mjs?web-v27'
+export { name, inject } from './agent-guard.mjs?web-v28'
 
 export function apply(ctx, config = {}) {
   const options = { fileFocus: true, dailyFocus: 'legacy', ...config }
@@ -10,7 +10,7 @@ export function apply(ctx, config = {}) {
   if (options.log) {
     try {
       appendFileSync(options.log, JSON.stringify({t:new Date().toISOString(), event:'web-guard-ready',
-        revision: 27, verifyEdits: options.verifyEdits===true, fileFocus: options.fileFocus === true, dailyFocus: options.dailyFocus,
+        revision: 28, verifyEdits: options.verifyEdits===true, fileFocus: options.fileFocus === true, dailyFocus: options.dailyFocus,
         staticText: ['json','single','exclusive'].includes(options.staticText) ? options.staticText : options.staticText === true,
         sourceClause: ['first','records'].includes(options.sourceClause) ? options.sourceClause : options.sourceClause === true,
         bareJson: options.bareJson === true,
@@ -20,7 +20,7 @@ export function apply(ctx, config = {}) {
         explicitSources: options.explicitSources === true,
         skipFileLinks: options.skipFileLinks === true,
         readWorker: options.readWorker === true, readFirst: options.readFirst === true,
-        compactCatalog: options.compactCatalog === 'static' ? 'static' : options.compactCatalog === true,
+        compactCatalog: ['static','edit'].includes(options.compactCatalog) ? options.compactCatalog : options.compactCatalog === true,
         listedReads: ['direct','data'].includes(options.listedReads)
           ? options.listedReads : options.listedReads === true}) + '\n')
     } catch { /* A logging failure must never unload the guard. */ }

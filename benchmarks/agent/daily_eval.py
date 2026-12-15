@@ -29,11 +29,11 @@ SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json",
                 "clause":True, "first":"json", "retry":"retry", "records":"retry", "source-text":"retry","static-json":"retry","single":"retry",
-                "recovered":"recovered","one-source":"retry","checked-edit":"retry"}
-BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json","single","recovered","one-source","checked-edit"}
+                "recovered":"recovered","one-source":"retry","checked-edit":"retry","lean-edit":"retry"}
+BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json","single","recovered","one-source","checked-edit","lean-edit"}
 CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records","static-json":"records","single":"records",
-                "recovered":"records","one-source":"records","checked-edit":"records"}
-STATIC_MODES = {"source-text":True,"static-json":"json","single":"single","recovered":"json","one-source":"exclusive","checked-edit":"json"}
+                "recovered":"records","one-source":"records","checked-edit":"records","lean-edit":"records"}
+STATIC_MODES = {"source-text":True,"static-json":"json","single":"single","recovered":"json","one-source":"exclusive","checked-edit":"json","lean-edit":"json"}
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -54,7 +54,8 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "first-ab":["selective","first"],"retry-ab":["first","retry"],"records-ab":["retry","records"],
                "source-text-ab":["records","source-text"],"static-json-ab":["source-text","static-json"],
                "single-ab":["static-json","single"],"recovered-ab":["static-json","recovered"],
-               "one-source-ab":["static-json","one-source"],"checked-edit-ab":["static-json","checked-edit"]}
+               "one-source-ab":["static-json","one-source"],"checked-edit-ab":["static-json","checked-edit"],
+               "lean-edit-ab":["checked-edit","lean-edit"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -605,8 +606,10 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["outputKeys"] = True
     if arm in CLAUSE_MODES:
         guard["sourceClause"] = CLAUSE_MODES[arm]
-    if arm=="checked-edit":
+    if arm in ("checked-edit","lean-edit"):
         guard["verifyEdits"] = True
+        if arm=="lean-edit":
+            guard["compactCatalog"]="edit"
     if arm in STATIC_MODES:
         guard["staticText"] = STATIC_MODES[arm]
     def setup(ws):
@@ -625,7 +628,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     times = dict(write_task=bool(spec.get("writes")),fixture_sha256=fixture_digest(spec["question"],before))
     if not spec["tools"]:
         times["text_shape"]=text_shape(ev["final"] or "")
-    if arm=="checked-edit":
+    if arm in ("checked-edit","lean-edit"):
+        times["max_catalog_trim"]=max((r.get("maxCatalogTrim",0) for r in audit),default=0)
         times["edit_check"]=next((r["edits"] for r in audit if r.get("edits")),None)
     if arm in REVIEW_MODES:
         times["source_review"] = next((r["sourceReview"] for r in audit if r.get("sourceReview")),None)
@@ -1272,7 +1276,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","workloads","edit-transfer"], default="all",
+                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","workloads","edit-transfer","edit-focus"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1366,6 +1370,7 @@ def main():
                  "reconciliation": daily_cases.RECONCILIATION,
                  "workloads": daily_cases.WORKLOADS,
                  "edit-transfer": daily_cases.EDIT_TRANSFER,
+                 "edit-focus": ("project_rename","refactor")+daily_cases.EDIT_TRANSFER,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,

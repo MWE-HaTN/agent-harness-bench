@@ -729,6 +729,17 @@ test('Compact discovery preserves skill names, unknown metadata and invocation i
   staticOnly.claim(request('Offline. Sửa parser.ts, không chạy mã.'))
   assert.ok(staticOnly.masks[0].includes('edit'))
   assert.equal((await staticOnly.pre([rules,catalog])).messages[1],catalog)
+  const scopedEdit = request('Sửa tiêu đề trong book.py. Không chạy mã.')
+  const edits = rig({dailyFocus:'legacy',verifyEdits:true,compactCatalog:'edit'})
+  edits.claim(scopedEdit)
+  assert.ok(edits.masks[0].includes('skill'))
+  assert.equal((await edits.pre([rules,catalog,invoke])).messages[1].content[0].text,result.messages[2].content[0].text)
+  assert.equal((await edits.pre([rules,catalog,invoke])).messages[2],invoke)
+  edits.claim(user)
+  assert.equal((await edits.pre([rules,catalog])).messages[1],catalog)
+  const disabled = rig({dailyFocus:'legacy',compactCatalog:'edit'})
+  disabled.claim(request('Offline. Sửa book.py, không chạy mã.'))
+  assert.equal((await disabled.pre([rules,catalog])).messages[1],catalog)
 })
 
 test('Parallel reads share one process only within the same scoped turn', async t => {
