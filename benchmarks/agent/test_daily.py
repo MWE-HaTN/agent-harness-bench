@@ -645,6 +645,37 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        retry_dir = root/"retry-20261215"
+        for name,expected in (("event-logs",cases.EVENT_LOGS),("followup",cases.FOLLOWUP),
+                              ("transfer-check",cases.TRANSFER_CHECK)):
+            group = records("retry",name,2*len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in group},
+                             {(c,a) for c in expected for a in ("first","retry")})
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(expected))
+        for name,expected in (("archive",runner.ARCHIVE),("extended",cases.EXTENDED),("field",cases.FIELD)):
+            group = records("retry",name,len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in group},{(c,"retry") for c in expected})
+        requested = list(cases.REQUESTS + cases.FOLLOWUP + cases.FIELD_CHECK)
+        cov = json.loads((retry_dir/"coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(cov["eligible"],requested)
+        self.assertEqual(cov["skipped"],[])
+        web_retry = records("retry","web",len(requested))
+        self.assertEqual([r["case"] for r in web_retry],requested)
+        self.assertTrue(all(r["revision"]==20 and r["arm"]=="retry" and r["exclusive_sources"]
+                            and r["listed"] for r in web_retry))
+        approvals = [json.loads(line) for line in (retry_dir/"web-approvals.jsonl")
+                     .read_text(encoding="utf8").splitlines()]
+        for counts,row in zip(approvals,web_retry,strict=True):
+            self.assertEqual(set(counts),{"case","arm","requested","rejected","wait_ms"})
+            self.assertEqual((counts["arm"],counts["case"]),("retry",row["case"]))
+            self.assertEqual(counts["requested"],row["approval_requests"])
+            self.assertEqual(counts["requested"],counts["rejected"])
+        replay = [json.loads(line) for line in (retry_dir/"web-replay.jsonl")
+                  .read_text(encoding="utf8").splitlines()]
+        self.assertEqual([r["case"] for r in replay],requested)
+        for row in replay:
+            self.assertEqual(set(row),{"case","original","candidate","matched_logged_decision"})
+            self.assertTrue(row["matched_logged_decision"])
         first_dir = root/"first-20261215"
         for name,expected in (("field-check",cases.FIELD_CHECK),("followup",cases.FOLLOWUP),
                               ("transfer-check",cases.TRANSFER_CHECK)):
@@ -689,6 +720,7 @@ class DailyBenchTests(unittest.TestCase):
             if arm=="first":
                 self.assertEqual(cov["eligible"],requested)
                 web_first = rows
+                self.assertEqual(runner.web_pairs(web_first+web_retry)["pairs"],len(requested))
             else:
                 shared = [r for r in web_first if r["case"] in cov["eligible"]]
                 self.assertEqual(runner.web_pairs(shared+rows)["pairs"],len(rows))

@@ -1080,7 +1080,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab", "scope-ab", "scope-trial"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
-    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
+    parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
                  "event-logs"], default="all",
@@ -1155,6 +1155,7 @@ def main():
         dest.parent.mkdir(parents=True)
         print(root.name, flush=True)
         cases = {"archive": ARCHIVE, "daily": daily_cases.NAMES, "challenge": daily_cases.CHALLENGE,
+                 "field": daily_cases.FIELD,
                  "transfer": daily_cases.TRANSFER,
                  "extended": daily_cases.EXTENDED,
                  "full": ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED,
