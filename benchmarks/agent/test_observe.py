@@ -39,6 +39,43 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_readback_only_avoids_review_after_full_reads_and_preserves_accounting(self):
+        root=observe.ROOT/"results/published/readback-20261215"
+        def rows(name,base=root):
+            return [json.loads(s) for s in (base/(name+".jsonl")).read_text("utf8").splitlines()]
+        old=rows("after",root.parent/"resume-20261215")
+        new=rows("after")
+        self.assertEqual([r["fixture_sha256"] for r in old],[r["fixture_sha256"] for r in new])
+        costs={(r["revision"],r["case"]):r for r in rows("costs")}
+        self.assertEqual(len(costs),12)
+        for r in old+new:
+            x,y=r["turns"]
+            cost=costs.pop((r["revision"],r["case"]))
+            self.assertEqual(cost["model_ms"]+cost["tools_ms"]+cost["tail_ms"],round(1000*x["seconds"]))
+            self.assertLessEqual(cost["write_model_ms"],cost["model_ms"])
+            self.assertEqual(cost["write_count"],r["recovery"]["writes"])
+        self.assertEqual(len(new),6)
+        for r,p in zip(new,rows("prefix"),strict=True):
+            x,y=r["turns"]
+            self.assertFalse(r["passed"] or r["browser_status"] or r["approval_requests"] or r["unrelated_skills"])
+            self.assertTrue(r["answer_ok"] and r["state_ok"] and r["scope_ok"])
+            self.assertIn("usage_incomplete",x["flags"])
+            self.assertEqual(x["trajectory"],p["trajectory"])
+            self.assertEqual(p["case"],r["case"])
+            self.assertEqual(p["observed_min"],web_eval.trajectory.replay(x["trajectory"])["tokens"]+y["tokens"])
+            self.assertFalse(y["flags"] or r["writes_after_resume"])
+            if r.get("readback_files"):
+                self.assertEqual(r["readback_files"],r["changed_files"])
+                self.assertEqual(y["tools"],["read"]*r["changed_files"])
+                self.assertFalse(y["review"])
+        self.assertEqual(sum(r.get("readback_files",0) for r in new),13)
+        audit,=rows("review")
+        reviewed,=[r for r in new if r["turns"][1]["review"]]
+        self.assertEqual(audit["case"],reviewed["case"])
+        self.assertTrue(audit["same_answer"])
+        a,b=reviewed["turns"][1]["trajectory"]["steps"][-2:]
+        self.assertEqual((audit["review_tokens"],audit["review_ms"]),(b["tokens"],b["ms"]-a["ms"]))
+
     def test_web_resume_publication_keeps_incomplete_usage_and_full_grades(self):
         root=observe.ROOT/"results/published"
         def rows(name,folder="resume"):
