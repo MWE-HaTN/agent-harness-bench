@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { jsonStream } from './json-stream.mjs'
+import { jsonStream } from './json-stream.mjs?stream-v17'
 import { readText } from './read-text.mjs?mode=13'
 
 // Narrow inherited tools only for user-requested offline data-file work.

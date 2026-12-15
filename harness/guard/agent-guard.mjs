@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v3'
-import { installFileFocus } from './file-focus.mjs?scope-v16'
+import { installFileFocus } from './file-focus.mjs?scope-v17'
 import { readWorker } from './read-worker.mjs'
 
 export const name = 'agent-guard'

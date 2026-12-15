@@ -51,6 +51,15 @@ test('Only a matching final text block and stop event may lose a JSON fence',asy
       ...['max-tokens','tool-calls','aborted','error'].map(kind=>[...single,{type:'finish',reason:{kind}}])])
     assert.deepEqual(await capture(items),{output:items,frames:[]})
   assert.deepEqual(await capture([...single,finished],false),{output:[...single,finished],frames:[]})
+  const open={type:'block-start',index:0,blockType:'reasoning'}
+  const close={type:'block-end',index:0,block:{type:'reasoning',text:thought.text}}
+  const prefix=[open,thought,a,chunk(text)]
+  const interleaved=await capture([...prefix,close,end(text),usage,finished])
+  assert.deepEqual(interleaved.output,[open,thought,a,chunk(body),close,end(body),usage,stop])
+  assert.equal(interleaved.output[4],close)
+  assert.deepEqual(interleaved.frames,[{json:true,crlf:false}])
+  const incomplete=[...prefix,end(text),usage,finished]
+  assert.deepEqual(await capture(incomplete),{output:incomplete,frames:[]})
 })
 
 const contract = {prefix:'ĐÁP ÁN', empty:'RONG', missing:'THIEU', count:2,
