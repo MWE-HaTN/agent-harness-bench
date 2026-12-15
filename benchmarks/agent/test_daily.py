@@ -447,6 +447,88 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        coverage = json.loads((root/"json-review-20261215/coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(set(coverage["eligible"]+coverage["skipped"]),set(cases.REQUESTS))
+        self.assertFalse(set(coverage["eligible"]) & set(coverage["skipped"]))
+        def validate_outputs(rows):
+            for row in rows:
+                calls = row.get("calls",row.get("tools",[]))
+                labels = row["calculations"]
+                if labels is not None:
+                    self.assertEqual(len(labels),calls.count("run_python"))
+                    for event in labels:
+                        self.assertEqual(set(event),{"result","review"})
+                        self.assertIn(event["result"],("matches","other_json","not_json","unknown","error"))
+                        self.assertIs(type(event["review"]),bool)
+                if row["arm"] in runner.BARE_ARMS and "raw_answer_ok" in row:
+                    if row["unboxed"]:
+                        self.assertTrue(row["stream_seen"])
+                    else:
+                        self.assertEqual(row["raw_answer_ok"],row["answer_ok"])
+        for prefix, arm in (("","json-review"),("bare-","bare-json"),("combined-","combined")):
+            group = []
+            for name, expected in (("requests",cases.REQUESTS[:len(cases.WEB_TASKS)]),
+                                   ("validation",cases.REQUESTS[len(cases.WEB_TASKS):]),
+                                   ("practice",cases.PRACTICE)):
+                rows = records("json-review",prefix+name,2*len(expected))
+                self.assertEqual({(r["arm"],r["case"]) for r in rows},
+                                 {(a,c) for a in ("selective",arm) for c in expected})
+                group.extend(rows)
+            validate_outputs(group)
+            if arm == "combined":
+                combined_cli = group
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(group)//2)
+            static = records("json-review",prefix+"archive",len(runner.ARCHIVE))
+            self.assertEqual({(r["case"],r["arm"]) for r in static},{(c,arm) for c in runner.ARCHIVE})
+        web_batches = {}
+        for name,arm in (("web-json","json-review"),("web-control","selective"),("web-bare","bare-json")):
+            batch = records("json-review",name,len(coverage["eligible"]))
+            self.assertEqual([r["case"] for r in batch],coverage["eligible"])
+            self.assertTrue(all(r["arm"]==arm and r["exclusive_sources"] and r["listed"] for r in batch))
+            validate_outputs(batch)
+            web_batches[arm] = batch
+        for arm in ("bare-json","json-review"):
+            self.assertEqual(runner.web_pairs(web_batches["selective"]+web_batches[arm])["pairs"],
+                             len(coverage["eligible"]))
+        complete = json.loads((root/"json-review-20261215/combined-coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(complete,{"eligible":list(cases.REQUESTS),"skipped":[]})
+        combined = records("json-review","web-combined",len(cases.REQUESTS))
+        self.assertEqual([r["case"] for r in combined],complete["eligible"])
+        self.assertTrue(all(r["arm"]=="combined" and r["revision"]==17
+                            and r["exclusive_sources"] and r["listed"] for r in combined))
+        validate_outputs(combined)
+        shared = [r for r in combined if r["case"] in coverage["eligible"]]
+        self.assertEqual(runner.web_pairs(web_batches["selective"]+shared)["pairs"],len(shared))
+        originals = {r["case"]:r["answer_ok"] for r in web_batches["selective"]}
+        for name in ("replay","stream-replay-before","stream-replay-after"):
+            path = root/"json-review-20261215"/(name+".jsonl")
+            rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+            self.assertEqual(len(rows),len(originals))
+            self.assertEqual({r["case"]:r["answer_before"] for r in rows},originals)
+            for row in rows:
+                fields = {"case","answer_before","answer_after","unboxed"}
+                if name.startswith("stream"):
+                    fields.update(("intended","unchanged_meta","consistent"))
+                    self.assertTrue(row["unchanged_meta"] and row["consistent"])
+                self.assertEqual(set(row),fields)
+                if name == "stream-replay-after":
+                    self.assertTrue(row["intended"])
+                if not row["unboxed"]:
+                    self.assertEqual(row["answer_before"],row["answer_after"])
+        followup = records("json-review","followup",2*len(cases.FOLLOWUP))
+        self.assertEqual({(r["arm"],r["case"]) for r in followup},
+                         {(a,c) for a in ("selective","combined") for c in cases.FOLLOWUP})
+        validate_outputs(followup)
+        self.assertEqual(runner.paired_summary(followup)["pairs"],len(cases.FOLLOWUP))
+        daily = records("json-review","daily",len(cases.NAMES))
+        self.assertEqual({(r["case"],r["arm"]) for r in daily},{(c,"combined") for c in cases.NAMES})
+        wrapper = json.loads((root/"json-review-20261215/review-wrapper.jsonl").read_text(encoding="utf8"))
+        self.assertEqual(set(wrapper),{"case","extra_chars","exact","contains","exact_fence"})
+        related = [r for r in combined_cli if r["arm"]=="combined" and r["case"]==wrapper["case"]]
+        self.assertEqual(len(related),1)
+        self.assertTrue(related[0]["regression"] and wrapper["contains"])
+        self.assertFalse(wrapper["exact"] or wrapper["exact_fence"])
+        self.assertGreater(wrapper["extra_chars"],0)
         source_rows = []
         for name, expected in (("requests",cases.REQUESTS[:len(cases.WEB_TASKS)]),
                                ("validation",cases.REQUESTS[len(cases.WEB_TASKS):]),

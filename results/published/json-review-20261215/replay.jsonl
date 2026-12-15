@@ -1,0 +1,10 @@
+{"case": "request_quiz_feedback", "unboxed": false, "answer_before": true, "answer_after": true}
+{"case": "request_collector_health", "unboxed": true, "answer_before": false, "answer_after": true}
+{"case": "request_release_review", "unboxed": false, "answer_before": true, "answer_after": true}
+{"case": "request_lab_attendance", "unboxed": true, "answer_before": false, "answer_after": true}
+{"case": "request_coverage_report", "unboxed": false, "answer_before": true, "answer_after": true}
+{"case": "request_token_review", "unboxed": false, "answer_before": true, "answer_after": true}
+{"case": "request_latency_review", "unboxed": false, "answer_before": true, "answer_after": true}
+{"case": "request_replication", "unboxed": false, "answer_before": true, "answer_after": true}
+{"case": "request_signals", "unboxed": false, "answer_before": true, "answer_after": true}
+{"case": "request_retention", "unboxed": false, "answer_before": true, "answer_after": true}
