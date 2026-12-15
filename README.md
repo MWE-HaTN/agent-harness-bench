@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Guard 24 trên Qwen 4, dsh Web và CLI](results/published/single-20261215/REPORT.md)** · 10 cặp CLI đúng 10/10 và đạt 9/10 toàn quá trình. Thời gian giảm 24,9%, token giảm 8,5%. Web đạt 3/3. Sau thử nghiệm giữ chính sách 23 vì một lượt CLI bị chặn.
+**[Guard 25 trên Qwen 4, dsh Web và CLI](results/published/recovered-20261215/REPORT.md)** · Cả hai bản đạt 7/7 trên các cặp CLI. Bản thử chậm hơn 49,8%, thêm 20,1% token. Web đạt 2/3. Giữ chính sách 23. Vẫn còn một câu sai trong năm bài hằng ngày.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Phục hồi sau lỗi tính toán](results/published/recovered-20261215/REPORT.md) | 24 | 7 cặp CLI gồm hai đề mới, 7 lượt hồi quy, 3 phiên Web và 12 lượt tự kiểm lịch sử |
 | [Biến văn bản và chi phí tự kiểm](results/published/single-20261215/REPORT.md) | 28 | 10 cặp CLI, ba đề mới, năm phiên hằng ngày, ba phiên Web và phân tích hai đề cũ qua 11 đợt |
 | [JSON khi phân tích tĩnh](results/published/static-json-20261215/REPORT.md) | 26 | 8 cặp CLI, 7 phiên hồi quy, 3 phiên Web và hai đề mới |
 | [Văn bản nguồn đã đọc](results/published/source-text-20261215/REPORT.md) | 24 | 19 phiên CLI, 5 phiên Web, ba bài phân tích mã nguồn mới và phép đo độ dài lệnh |

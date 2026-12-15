@@ -1,0 +1,12 @@
+{"folder":"first","file":"transfer-check.jsonl","case":"lesson_policy","arm":"first","round":1,"calls":2,"error_position":1,"before":true,"after":true,"exact":true,"tokens":5750}
+{"folder":"first","file":"transfer-check.jsonl","case":"study_selection","arm":"first","round":1,"calls":2,"error_position":1,"before":true,"after":false,"exact":false,"tokens":4642}
+{"folder":"first","file":"web.jsonl","case":"request_lab_attendance","arm":"first","round":1,"calls":2,"error_position":1,"before":true,"after":true,"exact":true,"tokens":6563}
+{"folder":"json-review","file":"combined-requests.jsonl","case":"request_coverage_report","arm":"combined","round":1,"calls":2,"error_position":1,"before":true,"after":false,"exact":false,"tokens":7060}
+{"folder":"json-review","file":"web-bare.jsonl","case":"request_retention","arm":"bare-json","round":1,"calls":2,"error_position":1,"before":true,"after":false,"exact":false,"tokens":6164}
+{"folder":"json-review","file":"web-control.jsonl","case":"request_retention","arm":"selective","round":1,"calls":2,"error_position":1,"before":true,"after":true,"exact":true,"tokens":6566}
+{"folder":"json-review","file":"web-json.jsonl","case":"request_replication","arm":"json-review","round":1,"calls":2,"error_position":1,"before":true,"after":true,"exact":true,"tokens":5966}
+{"folder":"records","file":"pilot.jsonl","case":"build_stream","arm":"records","round":1,"calls":4,"error_position":3,"before":true,"after":true,"exact":true,"tokens":7076}
+{"folder":"retry","file":"event-logs.jsonl","case":"telemetry_export","arm":"first","round":1,"calls":2,"error_position":1,"before":true,"after":true,"exact":true,"tokens":7839}
+{"folder":"static-json","file":"source-check.jsonl","case":"latency_rollup","arm":"static-json","round":1,"calls":4,"error_position":1,"before":true,"after":true,"exact":true,"tokens":12959}
+{"folder":"static-json","file":"web.jsonl","case":"capacity_plan","arm":"static-json","round":1,"calls":2,"error_position":1,"before":true,"after":true,"exact":true,"tokens":19449}
+{"folder":"single","file":"source-check.jsonl","case":"capacity_plan","arm":"single","round":1,"calls":3,"error_position":2,"before":true,"after":true,"exact":true,"tokens":26624}

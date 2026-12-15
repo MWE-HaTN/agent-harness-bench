@@ -880,6 +880,56 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        recovered_dir = root/"recovered-20261215"
+        for name,expected in (("source-check",cases.SOURCE_CHECK),("event-logs",cases.EVENT_LOGS),
+                              ("reconciliation",cases.RECONCILIATION)):
+            group = records("recovered",name,2*len(expected))
+            order = [(n,a,1) for j,n in enumerate(expected)
+                     for a in (("static-json","recovered") if j%2==0 else ("recovered","static-json"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in group],order)
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(expected))
+            for row in group:
+                if row["source_review"]=="recovered":
+                    self.assertEqual(row["arm"],"recovered")
+                    self.assertEqual(row["reviews"],0)
+                    self.assertTrue(row["exclusive_sources"])
+                    self.assertGreaterEqual(row["calls"].count("run_python"),3)
+        for name,expected in (("archive",runner.ARCHIVE),("daily",cases.NAMES)):
+            rows = records("recovered",name,len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in rows},{(case,"recovered") for case in expected})
+        prior = [json.loads(line) for line in (recovered_dir/"prior-reviews.jsonl").read_text(encoding="utf8").splitlines()]
+        self.assertEqual(len(prior),12)
+        self.assertEqual(len({(r["folder"],r["file"],r["case"],r["arm"],r["round"]) for r in prior}),12)
+        for item in prior:
+            self.assertRegex(item["folder"],r"^[a-z-]+$")
+            self.assertRegex(item["file"],r"^[a-z-]+\.jsonl$")
+            path = root/(item["folder"]+"-20261215")/item["file"]
+            group = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+            row, = [r for r in group if (r["case"],r["arm"],r.get("round",1))==
+                    (item["case"],item["arm"],item["round"])]
+            before = [t["result"] for t in row["calculations"] if not t["review"]]
+            self.assertTrue(row.get("reviews") or row.get("review"))
+            self.assertEqual(row["source_review"],"error")
+            self.assertEqual(before.count("error"),1)
+            self.assertNotEqual(before[-1],"error")
+            self.assertEqual(item,dict(folder=item["folder"],file=item["file"],case=row["case"],
+                arm=row["arm"],round=row.get("round",1),calls=len(before),error_position=before.index("error")+1,
+                before=row["draft_ok"],after=row["answer_ok"],exact=row["review_change"]["exact"],
+                tokens=row["review_tokens"]))
+        cov = json.loads((recovered_dir/"coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(cov["eligible"],list(cases.WEB_STATIC[2:]))
+        self.assertEqual(cov["skipped"],list(cases.WEB_STATIC[:2]))
+        web = records("recovered","web",len(cov["eligible"]))
+        self.assertEqual([r["case"] for r in web],cov["eligible"])
+        self.assertTrue(all(r["revision"]==25 and r["arm"]=="recovered" and r["listed"]
+                            and r["exclusive_sources"] for r in web))
+        approvals = [json.loads(line) for line in (recovered_dir/"web-approvals.jsonl")
+                     .read_text(encoding="utf8").splitlines()]
+        for counts,row in zip(approvals,web,strict=True):
+            self.assertEqual(set(counts),{"case","arm","requested","rejected","wait_ms"})
+            self.assertEqual((counts["arm"],counts["case"]),("recovered",row["case"]))
+            self.assertEqual(counts["requested"],row["approval_requests"])
+            self.assertEqual(counts["requested"],counts["rejected"])
         one_dir = root/"single-20261215"
         all_rows = []
         for name,expected in (("archive",runner.ARCHIVE),("source-data",cases.SOURCE_DATA),
