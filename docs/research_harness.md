@@ -217,6 +217,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
 
+**Nhạy với cách diễn đạt.** [Guard 10 trên 37 phiên](../results/published/sources-20261215/REPORT.md) mở rộng giới hạn nguồn khi người dùng không gõ “offline”. Trên 11 cặp CLI, điểm toàn lượt tăng 8/11 → 9/11 nhưng đáp án đúng giảm 11/11 → 10/11. Thời gian giảm 35,9%. Token giảm 68,8% nếu tính cả đọc cache, chỉ giảm 4,8% nếu bỏ phần đó. Trong 11 lần tự kiểm của đối chứng, mười lần giữ nguyên điểm đúng và một lần sửa sai thành đúng. Mười phiên Web có ba lượt bị chặn đọc tệp qua Python và chỉ sáu lượt đạt đầy đủ. Đã tắt tùy chọn mới trên Web.
+
 **Đưa giới hạn vào trường tham số của công cụ.** [40 phiên CLI](../results/published/inputs-20261215/REPORT.md) thử chuyển mô tả dữ liệu Python sang trường `code`. Tám cặp nhiều tệp cùng đạt 8/8, giảm 14,4% thời gian và 10,7% token. Trên bốn cặp kế tiếp về chất lượng, bản thử chỉ đạt 2/4 so với 3/4. Cộng 12 cặp, cả hai nhánh đều gọi Python 12 lần. Chi phí có thể chuyển từ thao tác sang suy luận hoặc sang công cụ khác. Giữ mô tả ngắn đang dùng.
 
 **Bớt yêu cầu dùng skill và thử lại có đủ không?** [24 phiên mới](../results/published/scope-20261215/REPORT.md) cho thấy điểm tăng từ 14/16 lên 15/16 trên bài cũ nhưng giảm từ 3/4 xuống 2/4 trên bài mới. Thời gian model sinh các bước gọi Python tăng 66,48 giây dù thời gian công cụ thực thi giảm 0,44 giây. Ở bài SOC mới, cả hai bản đều trả đúng nhưng bị chặn mở tệp. Chỉ một trong tám phiên mới trên bốn bài này vừa đạt vừa không ghi nhận lỗi. Bổ sung thống kê yêu cầu duyệt để phân biệt lệnh đang chờ quyền với lệnh đã thực thi. Giữ luật đang dùng.

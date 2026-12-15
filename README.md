@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Qwen 4 trên dsh Web](results/published/titles-20261215/REPORT.md)** · Dùng tên phiên mặc định giúp bỏ tám lần gọi model để đặt tên. Trên tám bài, đáp án đúng 8/8 nhưng chỉ 7/8 đạt đủ vì một lần đọc bị chặn. Tổng thời gian tăng từ 85,84 lên 96,83 giây. Bản rút gọn hướng dẫn giao diện đạt 6/8 nên đã tắt.
+**[Qwen 4 trên dsh Web](results/published/sources-20261215/REPORT.md)** · Guard 10 đang chạy với `explicitSources` tắt. Trong thử nghiệm giới hạn nguồn, 8/10 đáp án đúng và 6/10 lượt đạt đầy đủ. Web giữ [tiêu đề phiên mặc định](results/published/titles-20261215/REPORT.md) và mô tả Python ngắn.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Giới hạn nguồn và tự kiểm](results/published/sources-20261215/REPORT.md) | 37 | 11 cặp CLI giảm 35,9% thời gian, mất một đáp án đúng. Trên Web bản thử đạt 6/10, đã tắt |
 | [Mô tả đầu vào Python](results/published/inputs-20261215/REPORT.md) | 40 | Cùng đạt 8/8 ở một nhóm, giảm một bài đạt trong mỗi nhóm còn lại. Giữ cấu hình cũ |
 | [Khi nào cần skill và thử lại](results/published/scope-20261215/REPORT.md) | 24 | Luật thử đạt 15/16 bài cũ, 2/4 bài mới và chậm hơn. Web giữ luật trước |
 | [Tiêu đề phiên và hướng dẫn Web](results/published/titles-20261215/REPORT.md) | 48 | 16 phiên CLI xen kẽ, 16 bài hồi quy, 16 phiên Web. Thêm số đếm cho tám phiên cũ |

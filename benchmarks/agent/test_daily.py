@@ -291,6 +291,47 @@ class DailyBenchTests(unittest.TestCase):
         live = records("contract","web",16)
         title_pairs = records("titles","pairs",16)
         title_full = records("titles","full",16)
+        requests = records("sources","requests",16)+records("sources","requests-test",6)
+        web_sources = records("sources","web",10)
+        coverage = json.loads((root/"sources-20261215/coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(coverage["eligible"],[r["case"] for r in web_sources])
+        self.assertEqual(coverage["skipped"],["request_build_history"])
+        self.assertCountEqual(coverage["eligible"]+coverage["skipped"],cases.REQUESTS)
+        for r in web_sources:
+            self.assertEqual((r["arm"],r["revision"]),("sources",10))
+            self.assertTrue(r["exclusive_sources"] and r["listed"] and r["opened"] and r["state_ok"])
+            self.assertEqual(r["startup"]["title_requests"],0)
+            self.assertEqual(sum(s["prompt"]+s["output"] for s in r["step_costs"].values()),r["tokens"])
+            self.assertEqual(sum(s["calls"] for s in r["step_costs"].values()),len(r["tools"]))
+            self.assertTrue(set(r["tools"]) <= {"read","grep","run_python"})
+        for cohort_name, cases_expected in (("archive",runner.ARCHIVE),("projects",cases.PROJECTS)):
+            group = records("sources",cohort_name,len(cases_expected))
+            self.assertEqual([r["case"] for r in group], list(cases_expected))
+            self.assertTrue(all(r["arm"]=="sources" for r in group))
+            for row in group:
+                if row["status"]=="timeout":
+                    self.assertIsNone(row["total_tokens"])
+                    self.assertGreater(row["partial_total"],0)
+                    self.assertFalse(row["passed"])
+        self.assertEqual({r["case"] for r in requests},set(cases.REQUESTS))
+        paired = runner.paired_summary(requests)
+        self.assertEqual(paired["pairs"],11)
+        for arm, summary in paired["all_attempts"].items():
+            self.assertEqual(summary["main_cache"]["missing"],0)
+            self.assertEqual(summary["main_cache"]["observed"]["total"],summary["tokens"])
+            self.assertEqual(summary["review_generations"]["missing"],0)
+            self.assertEqual(summary["review_outcomes"]["unknown"],0)
+            costs = summary["review_generations"]["observed"]
+            self.assertEqual(summary["review_outcomes"]["tokens"],costs["prompt"]+costs["output"])
+            self.assertEqual(summary["source_requests"]["restricted"],10 if arm=="sources" else 0)
+        for r in requests:
+            self.assertEqual(r["startup"]["title_requests"],0)
+            if r["exclusive_sources"]:
+                self.assertTrue(r["read_first"] and r["listed"] and r["opened"])
+                self.assertEqual(r["route"],"read")
+                self.assertNotIn("skill-catalog",r["startup"]["context_chars"])
+                self.assertFalse(r["reviews"] or r["skill_count"])
+                self.assertTrue(set(r["calls"]) <= {"read","grep","run_python"})
         values_full = records("inputs","full",16)
         self.assertEqual({r["case"] for r in values_full},full)
         self.assertEqual(runner.paired_summary(title_full+values_full)["pairs"],16)
@@ -723,6 +764,32 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual((stats["missing_usage"], stats["timeouts"], stats["observed_tokens"]), (1,1,40))
         self.assertEqual((stats["longest_same_tool"], stats["slowest_seconds"]), (2,180))
         self.assertEqual(runner.longest_streak([]), 0)
+
+    def test_cache_costs_keep_only_consistent_model_usage(self):
+        r = dict(main_cache_read=800,main_input_excluding_cache_reads=45,main_total=900)
+        bad = [dict(r,main_total=840),dict(r,main_cache_read=None),dict(r,main_total=-1),{}]
+        self.assertIsNone(runner.cache_summary(bad)["observed"])
+        self.assertEqual(runner.cache_summary([r,*bad]),
+                         dict(matched=1, missing=4, observed=dict(total=900, cache_read=800,
+                              input_excluding_reads=45, output=55,total_excluding_reads=100)))
+
+    def test_unpermitted_calls_are_counted_even_without_an_mcp_denial(self):
+        other = dict(case="other",calls=["sample_add"])
+        self.assertIsNone(runner.source_request_counts([other]))
+        a = dict(case=cases.REQUESTS[0],blocked=0,calls=["read","sample_add","sample_add","run_python"])
+        b = dict(a,calls=["read","run_python"],exclusive_sources=True)
+        self.assertEqual(runner.source_request_counts([a,b,other]),
+                         dict(sessions=2,outside_tool_calls=2,sessions_outside_tools=1,restricted=1,missing_scope=1))
+
+    def test_review_costs_require_an_exact_boundary_and_a_complete_trace(self):
+        row = dict(status=0, stop="completed", reviews=1, review_tokens=45, total_tokens=56, steps=3,
+                   generations=[dict(prompt=10,output=1,model_ms=900),
+                                dict(prompt=19,output=3,model_ms=80),dict(prompt=22,output=1,model_ms=40)])
+        bad = [dict(row,**change) for change in ({"review_tokens":44},{"review_tokens":56},
+               {"reviews":2},{"total_tokens":None},{"steps":4},{"stop":"error"},{"generations":[]})]
+        self.assertIsNone(runner.review_generation_costs(bad)["observed"])
+        self.assertEqual(runner.review_generation_costs([row,dict(row,reviews=0),*bad]),
+                         dict(matched=1,missing=len(bad),observed=dict(steps=2,model_ms=120,prompt=41,output=4)))
 
     def test_review_summary_separates_missing_and_unfinished_drafts(self):
         rows = [dict(reviews=1,draft_ok=x,answer_ok=y,review_tokens=11,status=0,stop="completed")

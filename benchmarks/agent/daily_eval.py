@@ -513,6 +513,65 @@ def review_summary(group):
                 tokens=sum(tokens) if all(type(t) is int and t>=0 for t in tokens) else None)
 
 
+def cache_summary(group):
+    """Report only reconciled main-model counters, never infer billing or GPU cost."""
+    fields = ("main_cache_read", "main_input_excluding_cache_reads", "main_total")
+    measured = [r for r in group if all(type(r.get(k)) is int and r[k]>=0 for k in fields)
+                and r["main_total"]>=r["main_cache_read"]+r["main_input_excluding_cache_reads"]]
+    costs = None
+    if measured:
+        read, fresh, total = (sum(r[k] for r in measured) for k in fields)
+        costs = dict(total=total, cache_read=read, input_excluding_reads=fresh,
+                     output=total-read-fresh, total_excluding_reads=total-read)
+    return dict(matched=len(measured), missing=len(group)-len(measured), observed=costs)
+
+
+def review_generation_costs(group):
+    """Attribute full generations only when both usage totals and the review boundary agree."""
+    costs = {k:0 for k in ("steps","model_ms","prompt","output")}
+    matched = missing = 0
+    for row in group:
+        if not row.get("reviews"):
+            continue
+        steps = row.get("generations") or []
+        budget = row.get("review_tokens")
+        if (row.get("stop")!="completed" or row.get("status")!=0 or row.get("malformed")
+                or row.get("reviews")!=1 or type(budget) is not int or budget<=0
+                or not steps or len(steps)!=row.get("steps")
+                or not all(type(s.get(k)) is int and s[k]>=0 for s in steps for k in ("prompt","output","model_ms"))
+                or any(s["prompt"]+s["output"]==0 for s in steps)
+                or sum(s["prompt"]+s["output"] for s in steps)!=row.get("total_tokens")):
+            missing += 1
+            continue
+        tail = []
+        for s in reversed(steps):
+            tail.append(s)
+            budget -= s["prompt"] + s["output"]
+            if budget<=0:
+                break
+        if budget or len(tail)==len(steps):
+            missing += 1
+            continue
+        matched += 1
+        costs["steps"] += len(tail)
+        for key in ("model_ms","prompt","output"):
+            costs[key] += sum(s[key] for s in tail)
+    return dict(matched=matched, missing=missing, observed=costs if matched else None)
+
+
+def source_request_counts(group):
+    """Read-only variants share a fixed allowed set. Use recorded calls, not just MCP logs."""
+    rows = [r for r in group if r.get("case") in daily_cases.REQUESTS]
+    if not rows:
+        return None
+    allowed = {name.removeprefix("mcp__agent_tools__") for name in READ}
+    outside = [sum(c not in allowed for c in r["calls"]) for r in rows]
+    return dict(sessions=len(rows), outside_tool_calls=sum(outside),
+                sessions_outside_tools=sum(n>0 for n in outside),
+                restricted=sum(r.get("exclusive_sources") is True for r in rows),
+                missing_scope=sum("exclusive_sources" not in r for r in rows))
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -532,6 +591,9 @@ def summarize(rows):
                            outcomes=outcome_summary(group),
                            approvals=approval_summary(group),
                            review_outcomes=review_summary(group),
+                           main_cache=cache_summary(group),
+                           review_generations=review_generation_costs(group),
+                           source_requests=source_request_counts(group),
                            reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
