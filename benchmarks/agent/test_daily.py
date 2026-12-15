@@ -10,6 +10,16 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_incomplete_turn_uses_the_largest_measured_floor_not_the_sum(self):
+        row = dict(total_tokens=None,main_total=210,main_cache_read=120,
+                   main_input_excluding_cache_reads=70,stop="max-tokens")
+        self.assertEqual(runner.observed_floor(row),210)
+        self.assertEqual(runner.observed_floor(dict(row,partial_total=100)),210)
+        self.assertEqual(runner.observed_floor(dict(row,partial_total=260)),260)
+        self.assertIsNone(runner.observed_floor(dict(row,main_total=50)))
+        self.assertEqual(runner.observed_floor(dict(row,total_tokens=230)),230)
+        self.assertIsNone(row["total_tokens"])
+
     def test_source_reviews_separate_added_text_from_unchanged_invalid_output(self):
         web = dict(verified_rules=True,exclusive_sources=True,review=True,stop="completed",
                    draft_ok=True,answer_ok=False,source_review="trajectory",text_input={"calls":0},
@@ -582,6 +592,60 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        first_dir = root/"first-20261215"
+        for name,expected in (("field-check",cases.FIELD_CHECK),("followup",cases.FOLLOWUP),
+                              ("transfer-check",cases.TRANSFER_CHECK)):
+            group = records("first",name,2*len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in group},
+                             {(c,a) for c in expected for a in ("selective","first")})
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(expected))
+            if name=="followup":
+                stop = json.loads((first_dir/"output-stop.jsonl").read_text(encoding="utf8"))
+                trial, = [r for r in group if r["case"]==stop["case"] and r["arm"]==stop["arm"]]
+                self.assertEqual(trial["stop"],"max-tokens")
+                self.assertIn(trial["stop"],stop["finishes"])
+                self.assertIsNone(trial["total_tokens"])
+                self.assertEqual(runner.observed_floor(trial),stop["main_tokens"])
+                self.assertEqual(sum(g["prompt"]+g["output"] for g in trial["generations"]),stop["main_tokens"])
+        for name,expected in (("archive",runner.ARCHIVE),("daily",cases.NAMES)):
+            group = records("first",name,len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in group},{(c,"first") for c in expected})
+        diagnostic = [json.loads(line) for line in (first_dir/"scope-diagnostic.jsonl")
+                      .read_text(encoding="utf8").splitlines()]
+        self.assertEqual(len(diagnostic),2)
+        self.assertEqual({r["arm"] for r in diagnostic},{"selective","first"})
+        for row in diagnostic:
+            self.assertEqual(set(row),{"case","arm","all_teams","active_teams","inactive_zero","active_subtotal_matches"})
+            self.assertTrue(row["all_teams"] and row["inactive_zero"] and row["active_subtotal_matches"])
+        requested = list(cases.REQUESTS + cases.FOLLOWUP + cases.FIELD_CHECK)
+        for name,arm in (("web","first"),("web-control","selective")):
+            filename = "coverage.json" if name=="web" else "control-coverage.json"
+            cov = json.loads((first_dir/filename).read_text(encoding="utf8"))
+            self.assertEqual([n for n in requested if n not in cov["eligible"]],cov["skipped"])
+            rows = records("first",name,len(cov["eligible"]))
+            self.assertEqual([r["case"] for r in rows],cov["eligible"])
+            self.assertTrue(all(r["revision"]==19 and r["arm"]==arm and r["exclusive_sources"]
+                                and r["listed"] for r in rows))
+            approvals = [json.loads(line) for line in (first_dir/(name+"-approvals.jsonl"))
+                         .read_text(encoding="utf8").splitlines()]
+            for counts,row in zip(approvals,rows,strict=True):
+                self.assertEqual(set(counts),{"case","arm","requested","rejected","wait_ms"})
+                self.assertEqual((counts["arm"],counts["case"]),(arm,row["case"]))
+                self.assertEqual(counts["requested"],row["approval_requests"])
+                self.assertEqual(counts["requested"],counts["rejected"])
+            if arm=="first":
+                self.assertEqual(cov["eligible"],requested)
+                web_first = rows
+            else:
+                shared = [r for r in web_first if r["case"] in cov["eligible"]]
+                self.assertEqual(runner.web_pairs(shared+rows)["pairs"],len(rows))
+        web_diag = json.loads((first_dir/"web-scope-diagnostic.jsonl").read_text(encoding="utf8"))
+        self.assertIn(web_diag,diagnostic)
+        shape = json.loads((first_dir/"format-diagnostic.jsonl").read_text(encoding="utf8"))
+        self.assertEqual(set(shape),{"arm","case","draft","final"})
+        for item in ("draft","final"):
+            self.assertEqual(set(shape[item]),{"trim_diff","fences","start_fence","end_fence","length","json"})
+            self.assertIsNone(shape[item]["json"])
         clause_dir = root/"clause-20261215"
         for name,expected in (("practice",cases.PRACTICE),("followup",cases.FOLLOWUP),
                               ("field-check",cases.FIELD_CHECK)):

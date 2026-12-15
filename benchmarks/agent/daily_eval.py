@@ -808,6 +808,16 @@ def text_input_summary(group):
                                if r["text_input"] is not None))
 
 
+def observed_floor(row):
+    """Main-model usage and partial counters may overlap. Never add the two."""
+    if row["total_tokens"] is not None:
+        return row["total_tokens"]
+    values = [row.get("partial_total")]
+    if cache_summary([row])["matched"]:
+        values.append(row["main_total"])
+    return max((n for n in values if type(n) is int and n>=0),default=None)
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -818,8 +828,7 @@ def summarize(rows):
         total = sum(tokens) if None not in tokens else None
         # A missing end-of-turn record remains missing. Include only observed
         # steps of those sessions in a separate floor, never in the total.
-        known = [r["total_tokens"] if r["total_tokens"] is not None else r.get("partial_total")
-                 for r in group]
+        known = [observed_floor(r) for r in group]
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
                            generations=generation_summary(group),
                            startup=startup_summary(group),

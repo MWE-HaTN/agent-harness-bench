@@ -64,6 +64,38 @@ class TraceTests(unittest.TestCase):
                 path.write_bytes(json.dumps(dict(row,**diff)).encode())
                 self.assertIsNone(web_eval.transport_counts(path,0,["run_python"]))
 
+    def test_trial_browser_declines_only_its_own_request(self):
+        import subprocess
+        # Execute the actual polling loop offline using a minimal page double.
+        part = web_eval.BROWSER.split("const trialURL =",1)[1].split("} finally",1)[0]
+        script = r"""
+          import assert from 'node:assert/strict'
+          async function trial(mode) {
+            let clicks=0, ticks=0, visits=0
+            const input = {prompt:"synthetic fixture"}
+            const page = {
+              url:()=>++visits>1 && mode==="navigated"?"another":"trial",
+              getByRole:(role,filter)=>{
+                assert.equal(role,"button")
+                assert.deepEqual(filter,{name:"Reject",exact:true})
+                return {count:()=>mode==="multiple"?2:1,isVisible:()=>mode!=="hidden",click:()=>clicks++}
+              },
+              waitForTimeout:()=>ticks++,
+              locator:()=>({innerText:()=>mode==="wrong"?"other user":"synthetic   fixture"})
+            }
+            const stop = {isVisible:()=>ticks<1}
+            try {
+              const trialURL = """ + part + r"""
+            } catch (err) {
+              assert.equal(err.message,"unexpected session")
+              assert.ok(["wrong","navigated"].includes(mode))
+            }
+            assert.equal(clicks,mode==="current"?1:0)
+          }
+          for(const mode of ["current","navigated","wrong","multiple","hidden"]) await trial(mode)
+        """
+        subprocess.run(["node","--input-type=module","-e",script],check=True,timeout=10)
+
     def test_first_sentence_policy_recognizes_all_strict_web_fixtures(self):
         ready = dict(revision=19,explicitSources=True,fileFocus=True,dailyFocus="legacy",
                      listedReads="direct",readFirst=True,sourceClause="first")
