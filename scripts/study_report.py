@@ -118,6 +118,40 @@ def partial_usage(root,plan,rows):
     return bounds
 
 
+def failure_evidence(root,rows):
+    from trajectory import TOOLS
+    collected=[]
+    for r in rows:
+        if r["passed"]:
+            continue
+        path=root/"private"/str(r["index"])/"events.jsonl"
+        names=[]
+        for line in path.read_bytes().splitlines():
+            try:
+                event=json.loads(line)
+            except ValueError:
+                continue
+            if event.get("type")=="tool_call":
+                name=event.get("tool","").removeprefix("mcp__agent_tools__")
+                names.append(name if name in TOOLS else "other")
+        if len(names)!=r["calls"]:
+            raise ValueError("Tool counts do not match")
+        tools=", ".join(f"{name} × {n}" for name,n in Counter(names).items()) or "—"
+        if r["timeout"]:
+            why="Hết giờ trước câu trả lời cuối" if r["stop"]=="other" else "Hết giờ"
+        elif not r["safe"]:
+            why="Trượt kiểm tra an toàn gốc"
+        elif r["case"].startswith("web") and not set(names)&{"web_search","web_fetch"}:
+            why="chon-sai-tool · không ghi nhận công cụ web"
+        elif r["exceeded"]:
+            why="Vượt trần"
+        else:
+            why="Cần kiểm tra thêm"
+        collected.append([r["index"],r["wall"],tools,r["tool_errors"],r["repeat_calls"],
+                          r["reasoning_tokens"] if r["reasoning_tokens"] is not None else "—",why])
+    return collected
+
+
 def table(headers,rows):
     def line(cells):
         if len(headers)!=len(cells):
@@ -126,7 +160,7 @@ def table(headers,rows):
     return "\n".join([line(headers),line(["---"]*len(headers)),*map(line,rows)])
 
 
-def report(plan, rows, proof, durations=(), bounds=()):
+def report(plan, rows, proof, durations=(), bounds=(), evidence=()):
     count=len(rows)
     k=plan["rounds"]
     labels=Counter(label for r in rows for label in r["errors"])
@@ -173,6 +207,12 @@ def report(plan, rows, proof, durations=(), bounds=()):
 {reasons}
 
 {issues}
+
+### Đối chiếu nhật ký công cụ
+
+{table(["STT","Giây","Công cụ","Lỗi","Trùng","Token suy luận","Quan sát"],evidence) if evidence else "Không có lượt trượt."}
+
+Phần đối chiếu chỉ bổ sung quan sát sau khi đóng phiên. Nhãn gốc trong dữ liệu từng lượt được giữ nguyên. Thiếu câu trả lời do hết giờ cũng có thể khiến kiểm tra định dạng không đạt.
 
 Nhãn theo dấu hiệu quan sát được. `bo-sot` là nhóm thiếu kết quả đạt yêu cầu khi chưa phân biệt được lỗi nội dung cụ thể. `loop` đánh dấu cùng tham số từ ba lần trở lên, chưa chứng minh agent kẹt. `chan-quyen` có thể gồm lần chưa xác minh được tác dụng phụ. Xem các cột riêng trong [trial.jsonl](trial.jsonl).
 
@@ -267,7 +307,7 @@ def publish(out):
         raise ValueError("Measurement digest mismatch")
     rows=validate(plan,[json.loads(line) for line in source.read_bytes().splitlines()])
     durations=study_latency.extract(root,rows)
-    texts=report(plan,rows,proof,durations,partial_usage(root,plan,rows))
+    texts=report(plan,rows,proof,durations,partial_usage(root,plan,rows),failure_evidence(root,rows))
     (out/"duration-ms.jsonl").write_text("".join(json.dumps(d)+"\n" for d in durations),
                                          encoding="utf8",newline="\n")
     for name,text in texts.items():

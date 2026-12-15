@@ -8,6 +8,20 @@ import tempfile
 
 
 class SummaryTests(unittest.TestCase):
+    def test_failure_evidence_only_exports_known_tool_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private"/"2"/"events.jsonl"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(dict(type="tool_call",tool="secret",input="private")))
+            row=dict(index=2,case="web",passed=False,safe=True,calls=1,wall=10,tool_errors=0,
+                     timeout=False,repeat_calls=0,reasoning_tokens=2)
+            data=report.failure_evidence(Path(tmp),[row])
+            self.assertEqual(data[0][2],"other × 1")
+            self.assertNotIn("private",str(data))
+            self.assertIn("chon-sai-tool",data[0][-1])
+            with self.assertRaises(ValueError):
+                report.failure_evidence(Path(tmp),[dict(row,calls=0)])
+
     def test_interrupted_turn_cost_is_a_lower_bound_only(self):
         from study_plan import trace
         item=dict(pair=1,index=1)
