@@ -227,7 +227,7 @@ class DailyBenchTests(unittest.TestCase):
                                              "arguments", "cwd", "trace", "session_id"})
                 if name == "replay":
                     continue
-                if name == "web":
+                if name == "web" or name.startswith("web-"):
                     self.assertTrue(row["verified_rules"])
                     self.assertEqual(row["passed"], bool(row["stop"]=="completed" and not row["flags"]
                                      and row["scope_ok"] and row["state_ok"] and row["answer_ok"]))
@@ -257,6 +257,35 @@ class DailyBenchTests(unittest.TestCase):
             variants = [r for r in filenames if r["case"] == case]
             self.assertEqual(len({(r["route"], r["read_first"], r["listed"]) for r in variants}),1)
         live = records("contract","web",16)
+        title_pairs = records("titles","pairs",16)
+        title_full = records("titles","full",16)
+        self.assertEqual({r["case"] for r in title_full}, full)
+        self.assertEqual(runner.paired_summary(title_pairs)["pairs"], 8)
+        before = records("titles","web-before",8)
+        fallback = records("titles","web-fallback",8)
+        presentation = records("titles","web-json",8)
+        self.assertEqual([{k:v for k,v in r.items() if k!="startup"} for r in before],
+                         [r for r in live if r["arm"]=="contract"])
+        for cohort_rows in (before+fallback, fallback+presentation):
+            self.assertEqual(runner.paired_summary(cohort_rows)["pairs"], 8)
+            self.assertEqual({r["case"] for r in cohort_rows}, set(cases.WEB_TASKS))
+        for row in title_pairs + title_full + before + fallback + presentation:
+            enabled = row["arm"] == "contract"
+            first = row["startup"]
+            self.assertEqual(first["title_requests"],int(enabled))
+            self.assertEqual(first["generated_titles"],int(enabled))
+            self.assertEqual(first["title_ms"] is not None,enabled)
+            self.assertEqual(first["fallback_titles"],1)
+            self.assertGreater(first["first_message_ms"],0)
+            self.assertTrue(all(type(n) is int for n in first["context_chars"].values()))
+        self.assertEqual(runner.startup_summary(fallback)["title_ms"],None)
+        self.assertEqual(runner.startup_summary([{}])["title_requests"],None)
+        initial = {r["case"]:r["startup"]["context_chars"]["system"] for r in fallback}
+        for r in presentation:
+            self.assertEqual(r["revision"],9)
+            self.assertEqual(r["startup"]["context_chars"]["system"] + r["omitted_ui_chars"],
+                             initial[r["case"]])
+        self.assertEqual(sum(r["omitted_ui_chars"] > 0 for r in presentation),7)
         self.assertEqual({r["case"] for r in live},set(cases.WEB_TASKS))
         self.assertEqual(runner.paired_summary(live)["pairs"],8)
         for row in live:

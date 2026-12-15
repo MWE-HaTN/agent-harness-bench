@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Qwen 4 trên dsh Web](results/published/contract-20261215/REPORT.md)** · Đợt mới nhất kiểm tra tám việc với từng cấu hình. Cả hai đạt 5/8. Bản mô tả công cụ ngắn giảm tổng thời gian từ 102,84 xuống 85,84 giây và token từ 106.938 xuống 91.612. Có một câu từng đúng nay sai và một câu từng sai nay đúng. [Đợt trước](results/published/reads-20261215/REPORT.md) dùng năm đề Web và có một lượt đạt đủ 5/5.
+**[Qwen 4 trên dsh Web](results/published/titles-20261215/REPORT.md)** · Dùng tên phiên mặc định giúp bỏ tám lần gọi model để đặt tên. Trên tám bài, đáp án đúng 8/8 nhưng chỉ 7/8 đạt đủ vì một lần đọc bị chặn. Tổng thời gian tăng từ 85,84 lên 96,83 giây. Bản rút gọn hướng dẫn giao diện đạt 6/8 nên đã tắt.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Tiêu đề phiên và hướng dẫn Web](results/published/titles-20261215/REPORT.md) | 48 | 16 phiên CLI xen kẽ, 16 bài hồi quy, 16 phiên Web. Thêm số đếm cho tám phiên cũ |
 | [Báo lỗi Python và chi phí từng bước](results/published/contract-20261215/REPORT.md) | 64 | 16 bài hồi quy, 16 phiên CLI đổi mô tả công cụ, 16 phiên Web và 16 phiên CLI đổi tên tệp |
 | [Quyền đọc và thời điểm dùng Python](results/published/reads-20261215/REPORT.md) | 123 | 108 phiên CLI, 15 phiên Web và phép đo riêng thời gian kiểm tra quyền |
 | [Danh sách skill và suy luận](results/published/catalog-20261215/REPORT.md) | 49 | Rút gọn mô tả, thử tắt suy luận, đo từng bước và kiểm tra lại trên bài mới |

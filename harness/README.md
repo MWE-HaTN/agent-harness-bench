@@ -111,6 +111,8 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
 2. Trong `~/.dsh/profiles/web/cordis.patch.yml`, đặt provider Strata dùng `baseURL` là `http://127.0.0.1:8088/v1`, `apiKeyEnv` là `STRATA_API_KEY`. Giữ nguyên các provider khác. Khai báo MCP và guard bằng đường dẫn tuyệt đối trên máy. Dưới đây là phần cấu hình cần ghép vào mục MCP của profile đã có.
 
 ```yaml
+- id: session-title-llm
+  disabled: true
 - insert:
     - id: mcp-agent-tools
       name: '@deepseek-ai/dsh-mcp-client'
@@ -127,6 +129,7 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
           AGENT_TOOLS_READER_KEY: '${credential:STRATA_API_KEY}'
           AGENT_TOOLS_READER_MODEL: qwen4-35b-a3b-orca-abliterated
           AGENT_TOOLS_TAG: daily
+          AGENT_TOOLS_PYTHON_CONTRACT: compact
     - id: agent-guard-daily
       name: C:/agent-harness-bench/harness/guard/dsh.mjs
       config:
@@ -143,13 +146,18 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
         listedReads: direct
         readWorker: true
         readFirst: true
+        skipFileLinks: false
         log: C:/agent-harness-bench/harness/logs/web-guard.jsonl
 ```
 
 3. Đồng bộ luật bằng `python -X utf8 harness/skill_tools.py deploy` từ gốc repo. Dùng launcher hằng ngày hoặc chỉnh [file mẫu Windows](../configs/run-strata-mau.bat) cho đúng máy. Nếu máy chủ model và proxy đã chạy, mở thư mục dsh và chạy `pnpm dsh web --host 127.0.0.1 --port 3080`.
 
-   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=8` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `listedReads`, `readWorker` và `readFirst` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
+   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=9` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `listedReads`, `readWorker`, `readFirst` và `skipFileLinks` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
 4. Chọn model local trong phiên mới và yêu cầu chạy phép tính vô hại bằng `run_python`. Kiểm tra giao diện có gọi công cụ và xem bản ghi `daily` ở `harness/logs/tool-calls.jsonl`.
+
+Tắt `session-title-llm` giữ vài từ đầu tin nhắn làm tiêu đề mặc định. Có thể đổi tên trước khi chia sẻ màn hình hoặc bỏ mục này để bật lại việc đặt tên bằng model. Xem [kết quả đo và lệnh thử](../results/published/titles-20261215/REPORT.md).
+
+Để đo bằng trình duyệt, dùng Python 3.14, Node, `playwright-core` và Chrome. Đặt `DSH_WEB_URL` bằng URL đăng nhập HTTP cục bộ, giữ kín tham số xác thực. Đặt `DSH_TEST_WORKSPACE` trỏ tới `default-workspace` của máy chủ thử, `CHROME_PATH` trỏ tới Chrome và `PLAYWRIGHT_CORE` tới module nếu Node chưa tìm được. Chọn `BENCH_FIXTURE_SEED` cố định cho các lần so sánh. Bộ chạy tạo các phiên thật trong lịch sử dsh, chỉ dọn các tệp thử còn nguyên vẹn.
 
 ### Chế độ gọn cho dữ liệu ngoại tuyến
 
