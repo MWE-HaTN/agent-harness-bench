@@ -155,6 +155,7 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
         staticText: json
         verifyEdits: true
         wordLimit: true
+        resumeScope: true
         typedInput: false
         textInput: paths
         log: C:/agent-harness-bench/harness/logs/web-guard.jsonl
@@ -162,10 +163,10 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
 
 3. Đồng bộ luật bằng `python -X utf8 harness/skill_tools.py deploy` từ gốc repo. Dùng launcher hằng ngày hoặc chỉnh [file mẫu Windows](../configs/run-strata-mau.bat) cho đúng máy. Nếu máy chủ model và proxy đã chạy, mở thư mục dsh và chạy `pnpm dsh web --host 127.0.0.1 --port 3080`.
 
-   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=31` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `typedInput`, `verifyEdits`, `wordLimit`, `compactCatalog`, `staticText`, `listedReads`, `readWorker`, `readFirst`, `skipFileLinks`, `explicitSources`, `reviewSources`, `bareJson`, `outputKeys`, `sourceClause` và `textInput` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
+   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=32` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `resumeScope`, `typedInput`, `verifyEdits`, `wordLimit`, `compactCatalog`, `staticText`, `listedReads`, `readWorker`, `readFirst`, `skipFileLinks`, `explicitSources`, `reviewSources`, `bareJson`, `outputKeys`, `sourceClause` và `textInput` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
 4. Chọn model local trong phiên mới và yêu cầu chạy phép tính vô hại bằng `run_python`. Kiểm tra giao diện có gọi công cụ và xem bản ghi `daily` ở `harness/logs/tool-calls.jsonl`.
 
-Máy chủ dùng mã Guard 31 với chính sách đọc danh sách nguồn giới hạn và [văn bản đã đọc](../results/published/snapshot-20261215/REPORT.md) khi cả `textInput` và `AGENT_TOOLS_PYTHON_CONTRACT` đặt là `paths`. Trong lượt đọc đủ điều kiện, Python nhận văn bản từ dsh qua stdin. `open` nhận đúng tên hoặc đường dẫn đã đọc và trả luồng văn bản trong bộ nhớ. Dữ liệu đã ghép dòng bằng LF, không dùng để kiểm tra byte gốc. Để tắt truyền văn bản, đặt lần lượt `false` và `compact`.
+Máy chủ dùng mã Guard 32 với chính sách đọc danh sách nguồn giới hạn và [văn bản đã đọc](../results/published/snapshot-20261215/REPORT.md) khi cả `textInput` và `AGENT_TOOLS_PYTHON_CONTRACT` đặt là `paths`. Trong lượt đọc đủ điều kiện, Python nhận văn bản từ dsh qua stdin. `open` nhận đúng tên hoặc đường dẫn đã đọc và trả luồng văn bản trong bộ nhớ. Dữ liệu đã ghép dòng bằng LF, không dùng để kiểm tra byte gốc. Để tắt truyền văn bản, đặt lần lượt `false` và `compact`.
 
 Tắt `session-title-llm` giữ vài từ đầu tin nhắn làm tiêu đề mặc định. Có thể đổi tên trước khi chia sẻ màn hình hoặc bỏ mục này để bật lại việc đặt tên bằng model. Xem [kết quả đo và lệnh thử](../results/published/titles-20261215/REPORT.md).
 
@@ -181,6 +182,7 @@ Tắt `session-title-llm` giữ vài từ đầu tin nhắn làm tiêu đề m�
 - `wordLimit: true` bật cho yêu cầu ngắn cấm công cụ và có trần số từ rõ ràng trong câu cuối riêng bằng tiếng Việt hoặc Anh. Đếm từ theo khoảng trắng. Chỉ yêu cầu viết lại một lần khi vượt trần. [Hai lần viết lại trên CLI](../results/published/typed-input-20261215/REPORT.md) đều cứu được câu trả lời, tốn thêm tổng cộng 8.335 token. Tám phiên Web khi bật đã đạt trần ngay ở bản đầu. Đặt `false` để tắt kiểm tra này.
 - `skipFileLinks: edit` thử lược hướng dẫn liên kết tệp khi sửa dự án có kiểm tra và yêu cầu chỉ trả JSON. [12 cặp Web](../results/published/web-edits-20261215/REPORT.md) cho thấy chi phí tăng ở nhóm có thay đổi đầu vào. Giữ `skipFileLinks: false`.
 - `typedInput: true` thử nêu kiểu của `FILES` sau khi đọc đủ tệp. [Sáu cặp CLI có dữ liệu trong bộ nhớ và hai cặp Web](../results/published/typed-input-20261215/REPORT.md) cùng đạt ở cả hai cấu hình. Bản thử mất thêm 41,61 giây trên CLI và 12,174 giây trên Web. Giữ `typedInput: false`.
+- `resumeScope: true` khôi phục giới hạn công cụ khi gửi riêng “Tiếp tục.”, “Tiếp tục đi”, “continue” hoặc “resume” sau một lượt bị hủy, lỗi hoặc hết token trong cùng phiên. Guard áp dụng lại chính sách hiện hành, chặn lệnh ghi trùng và khóa ghi nếu kết quả trước chưa rõ. Không tự chạy lại lệnh. [Kết quả và giới hạn](../results/published/resume-20261215/REPORT.md). Đặt `false` để tắt.
 - `explicitSources: true` và `sourceClause: records` áp dụng khi câu đầu nêu danh sách nguồn giới hạn bằng tên tệp đơn giản và yêu cầu chỉ trả JSON. Hỗ trợ CSV, TSV, JSON, JSONL, NDJSON, TXT, LOG và MD. Các tên ở phần sau không mở rộng quyền đọc. Cơ chế này không bao quát mọi cách diễn đạt.
 - `reviewSources: retry` bỏ nhắc viết lại khi đã đọc đủ, lịch sử công cụ khớp và bản nháp JSON đạt điều kiện. Cũng giữ mảng hoặc đối tượng JSON sau một ngoại lệ tính toán Python thông thường và đúng một lần tính lại thành công có dữ liệu. Không bỏ lỗi khi chấm. Khi dsh báo hết token ở lượt đủ điều kiện, không tiếp tục nhắc kiểm. Cú pháp hợp lệ không bảo đảm nội dung đúng.
 - `bareJson: true` bỏ đúng một cặp dấu Markdown bao trọn mảng hoặc đối tượng JSON hợp lệ. Không sửa số, không trích câu trả lời từ lời bình, không áp dụng khi có lỗi hoặc lệnh bị từ chối.

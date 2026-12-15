@@ -39,7 +39,7 @@
 
 | Góp ý | Phần đã có trong mã | Giới hạn bằng chứng |
 |---|---|---|
-| 6, 8, 15, 21 | [Bản ghi bước phiên bản 1](../benchmarks/agent/trajectory.py) lưu chi phí, trạng thái lệnh và so tham số của bước đơn liên tiếp. Đọc lại ngoại tuyến không gọi model. | [295 phiên Web và bốn phiên mới](../results/published/trajectory-20261215/REPORT.md). Nếu áp trần 20.000 token ở cuối bước, 44/52 lượt bị ảnh hưởng vốn đạt. Chưa khôi phục được tác vụ, tính chi phí tiền hoặc tự giới hạn theo người dùng. |
+| 6, 8, 15, 21 | [Bản ghi bước phiên bản 1](../benchmarks/agent/trajectory.py) lưu chi phí, trạng thái lệnh và so tham số của bước đơn liên tiếp. Đọc lại ngoại tuyến không gọi model. | [295 phiên Web và bốn phiên mới](../results/published/trajectory-20261215/REPORT.md). Nếu áp trần 20.000 token ở cuối bước, 44/52 lượt bị ảnh hưởng vốn đạt. [Thử tiếp tục trong cùng phiên](../results/published/resume-20261215/REPORT.md) sau khi dừng và tải lại trang. Chưa thử khôi phục sau mất lịch sử, tính chi phí tiền hoặc tự giới hạn theo người dùng. |
 | 2, 8, 12 | [Định tuyến](../harness/guard/routes.py) theo bí danh, khóa tách biệt, giới hạn kích thước và số yêu cầu, khai báo khả năng, báo trường bị loại. Chỉ dự phòng trước khi gửi giữa dịch vụ cục bộ. | Đã kiểm thử giả lập, chưa thử cloud, chưa tính ngân sách tiền toàn tác vụ. |
 | 5 | [Kho đầu ra](../harness/guard/artifacts.py) theo tiến trình MCP, giới hạn dung lượng, thời hạn và tìm chuỗi. | Thử hai tiến trình với dữ liệu tổng hợp. Tắt trên Web dùng chung, không khôi phục phần bị cắt trước khi vào kho. |
 | 7, 16 | [Bộ kiểm tra sau sửa](../harness/guard/postedit.mjs) đọc kết quả của công cụ, giữ trạng thái chưa biết khi dữ liệu thiếu. | [22 lượt kiểm tệp](../results/published/edits-20261215/REPORT.md) trên CLI. [24 phiên Web](../results/published/web-edits-20261215/REPORT.md) đối chiếu phạm vi, tệp và câu trả lời trên 6 dự án tổng hợp. Chưa chạy mã do model sửa. |
@@ -268,6 +268,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
+
+**Giữ phạm vi qua thao tác dừng và tải lại trang.** [Guard 32](../harness/guard/resume.mjs) phân loại lại yêu cầu gốc khi người dùng chủ động tiếp tục. [Mười phiên Web và bảy phiên CLI](../results/published/resume-20261215/REPORT.md) cho thấy hai dự án chưa ghi đều làm xong và sáu dự án đã sửa không ghi thêm. Một câu trả lời sai định dạng sau bảy lượt đọc lại. Điểm đầy đủ của Web là 0/10 do mất bộ đếm bước hủy, kết quả cuối đạt 9/10. CLI đạt 7/7, tiết kiệm token nhưng tăng thời gian so với mốc trước. Cần kiểm chứng lại định dạng khi tiếp tục, tránh gọi tự kiểm chỉ vì đếm được nhiều lần đọc.
 
 [Guard 31](../results/published/typed-input-20261215/REPORT.md) · Mô tả rõ kiểu dữ liệu của Python không cải thiện độ đúng ở các phiên có dữ liệu trong bộ nhớ. Trong hai đề mới, chi phí tạo lệnh lớn hơn chi phí thực thi. Tắt `typedInput`. Với yêu cầu cấm công cụ và có giới hạn từ rõ, lần đầu đo được hai bản nháp CLI vượt trần. Cả hai chuyển từ trượt sang đạt với thêm 8.335 token và 10,352 giây sinh câu trả lời. Bật `wordLimit` cho nhóm này, chấp nhận chi phí sửa khi cần. Trong tám phiên Web bật cờ, không bản nào vượt giới hạn. Chưa kiểm chứng bước viết lại trên Web, cũng chưa biết tác dụng với các ngôn ngữ và cách tách từ khác.
 

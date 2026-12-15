@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Cấu hình dsh Web](harness/README.md)** · Guard 31 kiểm tra sau sửa và giới hạn từ. [Đo hiệu quả Guard 31](results/published/typed-input-20261215/REPORT.md) · [Phân tích 295 phiên cũ và bốn phiên mới](results/published/trajectory-20261215/REPORT.md).
+**[Cấu hình dsh Web](harness/README.md)** · Guard 32 giữ phạm vi khi tiếp tục sau khi ngắt. [Đo 10 phiên Web và 7 phiên CLI](results/published/resume-20261215/REPORT.md).
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Tiếp tục sau khi dừng và tải lại trang](results/published/resume-20261215/REPORT.md) | 17 | 9/10 kết quả cuối đúng, 0/10 đạt đủ số liệu vì thiếu token lúc hủy. CLI đạt 7/7, giảm 7.569 token nhưng chậm hơn 29,12 giây so với mốc cũ |
 | [Đọc lại chi phí theo bước](results/published/trajectory-20261215/REPORT.md) | 4 | Dựng lại 295 phiên Web cũ sau khi loại tám dòng trùng. Bốn phiên mới đạt, một lần khắc phục lỗi Python |
 | [Dữ liệu Python và trả lời ngắn](results/published/typed-input-20261215/REPORT.md) | 62 | 11 cặp thử mô tả dữ liệu, 16 cặp về giới hạn từ và 8 lượt kiểm tra trực tiếp sau khi bật trên Web |
 | [Sửa dự án trực tiếp trên Web](results/published/web-edits-20261215/REPORT.md) | 44 | 12 cặp Web, 6 lượt sửa dự án CLI và 14 lượt hồi quy. Tách thời gian tạo lệnh, ghi tệp và đọc lại |

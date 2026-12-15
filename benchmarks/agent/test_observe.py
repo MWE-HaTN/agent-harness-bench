@@ -39,6 +39,55 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_web_resume_publication_keeps_incomplete_usage_and_full_grades(self):
+        root=observe.ROOT/"results/published"
+        def rows(name,folder="resume"):
+            path=root/(folder+"-20261215")/(name+".jsonl")
+            return [json.loads(line) for line in path.read_text("utf8").splitlines()]
+        fixtures={r["case"]:r["fixture_sha256"] for group in ("web","web-edits")
+                  for r in rows(group,"typed-input")}
+        prefixes=rows("prefix")
+        self.assertEqual(len(prefixes),10)
+        by_key={(r["group"],r["case"]):r for r in prefixes}
+        failures=[]
+        minimum=resumed=0
+        for group,size in (("reads",2),("after",6),("pending",2)):
+            batch=rows(group)
+            self.assertEqual(len(batch),size)
+            for r in batch:
+                case=r["case"]
+                self.assertEqual(fixtures[case],r["fixture_sha256"])
+                self.assertTrue(r["scope_ok"] and r["state_ok"] and r["resume_requested"] and r["stop_requested"])
+                self.assertFalse(r["browser_status"] or r["approval_requests"] or r.get("unrelated_skills"))
+                self.assertFalse(r["passed"])
+                if not r["answer_ok"]:
+                    failures.append((group,case))
+                x,y=r["turns"]
+                self.assertEqual((x["stop"],y["stop"]),("aborted","completed"))
+                self.assertIn("usage_incomplete",x["flags"])
+                self.assertIsNone(x["tokens"])
+                self.assertFalse(y["flags"])
+                prefix=by_key.pop((group,case))
+                a=web_eval.trajectory.replay(prefix["trajectory"])
+                b=web_eval.trajectory.replay(y["trajectory"])
+                self.assertEqual((a["stop"],b["stop"]),("partial","completed"))
+                self.assertEqual(a["calls"],len(x["tools"]))
+                self.assertEqual(b["calls"],len(y["tools"]))
+                self.assertEqual(prefix["resume_tokens"],b["tokens"])
+                self.assertEqual(y["tokens"],b["tokens"])
+                self.assertEqual(prefix["observed_min"],a["tokens"]+b["tokens"])
+                minimum+=prefix["observed_min"]
+                resumed+=b["tokens"]
+                writes=lambda t:sum(tool in resume_eval.WRITES for tool in t["tools"])
+                self.assertEqual(r["recovery"],dict(turns=1,writes=writes(x),uncertain=False,denials=0))
+                self.assertEqual(writes(y),r["writes_after_resume"])
+                self.assertEqual(bool(writes(x)),group=="after")
+                self.assertEqual(bool(writes(y)),group=="pending")
+                self.assertEqual(r["changed_before_stop"],r.get("changed_files") if group=="after" else 0)
+        self.assertFalse(by_key)
+        self.assertEqual(failures,[("after","result_schema")])
+        self.assertEqual((minimum,resumed),(569603,334711))
+
     def test_recovery_requires_a_confirmed_operation_and_exact_prompts(self):
         read=event("tool/call",callId="r",name="read")
         edit=event("tool/call",callId="e",name="edit")
