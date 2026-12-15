@@ -52,12 +52,60 @@ class DailyBenchTests(unittest.TestCase):
 
     def test_python_payloads_are_counts_only(self):
         calls = [{"tool":"read","input":{}},
-                 {"tool":"run_python","input":{"code":"x=[1, 2,0xff,4]"}},
+                 {"tool":"mcp__agent_tools__run_python","input":{"code":"x=[1, 2,0xff,4]"}},
                  {"tool":"run_python","input":{"code":"print(42)"}},
                  {"tool":"run_python","input":{}}]
         self.assertEqual(runner.python_payloads(calls),[
             {"chars":len(calls[1]["input"]["code"]),"integer_run":4},
             {"chars":9,"integer_run":0},None])
+
+    def test_independent_source_aggregates_from_text_only(self):
+        import re
+        for name in cases.SOURCE_DATA:
+            prompt,files,grade,writes,skills = cases.build(name)
+            self.assertFalse(writes or skills)
+            (filename,text), = files.items()
+            self.assertIn(filename,prompt)
+            # Interpret data declarations only, never execute supplied source.
+            raw = text.split(" = ",1)[1].split(";",1)[0]
+            if name=="display_table":
+                frame = list(map(int,re.findall(r"\d+",raw)))
+                self.assertEqual(len(frame),384)
+                result = dict(lit=0,high=0,sum=0)
+                for y in range(16):
+                    row = frame[24*y:24*y+24]
+                    if y%2:
+                        row.reverse()
+                    for x,v in enumerate(row[1:-1],1):
+                        level = (v+3*x+7*y)&255
+                        result["lit"] += int(level>=96)
+                        result["high"] += int(level>=192)
+                        result["sum"] += level
+            elif name=="delay_buckets":
+                last = {}
+                result = dict(kept=0,late=0,peak=0)
+                for node,value,live in json.loads(raw):
+                    if not live:
+                        last.pop(node,None)
+                        continue
+                    if node in last:
+                        score = (2*value+last[node])//3
+                        result["kept"] += 1
+                        result["late"] += int(score>135)
+                        result["peak"] = max(result["peak"],score)
+                    last[node] = value
+            else:
+                result = dict(passed=0,total=0)
+                it = iter(json.loads(raw))
+                for block in zip(*[it]*8,strict=True):
+                    ordered = sorted(block,reverse=True)
+                    points = sum(ordered[1:6])//5
+                    result["passed"] += int(points>=55 and ordered[6]>=12)
+                    result["total"] += points
+            self.assertTrue(grade(json.dumps(result),None))
+            self.assertFalse(grade("{}",None))
+            self.assertFalse(grade("output "+json.dumps(result),None))
+            self.assertFalse(grade(json.dumps(result|{"more":1}),None))
 
     def test_unseen_line_streams(self):
         import csv

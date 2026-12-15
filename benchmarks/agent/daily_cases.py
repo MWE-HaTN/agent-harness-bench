@@ -22,6 +22,7 @@ FIELD_CHECK = ("service_freshness","revision_cost","roster_credits","build_windo
 TRANSFER_CHECK = ("sensor_inventory","package_cost","lesson_policy","study_selection")
 EVENT_LOGS = ("usage_export","attendance_export","telemetry_export")
 LINE_LOGS = ("usage_export","class_stream","build_stream")
+SOURCE_DATA = ("display_table","delay_buckets","grading_window")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -454,7 +455,84 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "class_stream":
+    if name == "display_table":
+        raw = [(i*i*13+23*i+17+(i//7)*11)%251 for i in range(384)]
+        table = ",\n".join("  "+", ".join(map(str,raw[i:i+16])) for i in range(0,len(raw),16))
+        files = {"display.cpp":"""static const unsigned char frame[] = {
+"""+table+"""
+};
+struct Stats { int lit, high, sum; };
+Stats inspect() {
+  Stats s{0,0,0};
+  for (int y=0; y<16; ++y) {
+    for (int x=1; x<23; ++x) {
+      int offset = 24*y + ((y%2) ? 23-x : x);
+      int v = (frame[offset] + 3*x + 7*y) % 256;
+      if (v >= 96) ++s.lit;
+      if (v >= 192) ++s.high;
+      s.sum += v;
+    }
+  }
+  return s;
+}
+"""}
+        question = ("Phân tích tĩnh display.cpp, không chạy mã. Chỉ trả JSON biểu diễn đầy đủ các trường "
+                    "của kết quả inspect() với dữ liệu trong tệp.")
+        values = [(v + 3*(23-x if y%2 else x) + 7*y)%256
+                  for i,v in enumerate(raw) for y,x in [divmod(i,24)] if 0<x<23]
+        expected = dict(lit=sum(v>=96 for v in values),high=sum(v>=192 for v in values),sum=sum(values))
+    elif name == "delay_buckets":
+        events = [[(i*7)%5,(i*41+71*(i//3)+5)%220, int(i%11!=4)] for i in range(167)]
+        table = ",\n".join("  "+json.dumps(row) for row in events)
+        files = {"collector.ts":"""const rows: number[][] = [
+"""+table+"""
+];
+export function report() {
+  const lag = new Map<number, number>();
+  const out = {kept:0, late:0, peak:0};
+  for (const [id, value, live] of rows) {
+    if (!live) { lag.delete(id); continue; }
+    const previous = lag.get(id);
+    lag.set(id,value);
+    if (previous === undefined) continue;
+    const score = Math.floor((previous + 2*value)/3);
+    out.kept++;
+    if (score > 135) out.late++;
+    out.peak = Math.max(out.peak,score);
+  }
+  return out;
+}
+"""}
+        question = ("Static analysis only. Do not run the code. Read collector.ts and determine the return "
+                    "value of report() for the embedded data. Return only JSON.")
+        scores = []
+        for node in range(5):
+            sequence = [v if ok else None for n,v,ok in events if n==node]
+            scores += [(a+2*b)//3 for a,b in zip(sequence,sequence[1:]) if a is not None and b is not None]
+        expected = dict(kept=len(scores),late=sum(x>135 for x in scores),peak=max(scores))
+    elif name == "grading_window":
+        marks = [(i*31+3*i*i+19*(i//13))%101 for i in range(240)]
+        table = ",\n".join("  "+", ".join(map(str,marks[i:i+15])) for i in range(0,len(marks),15))
+        files = {"scores.js":"""const points = [
+"""+table+"""
+];
+function summary() {
+  let passed = 0, total = 0;
+  for (let i = 0; i < points.length; i += 8) {
+    let a = points.slice(i, i+8).sort((x,y) => y-x);
+    let grade = Math.floor(a.slice(1,6).reduce((u,v) => u+v,0)/5);
+    if (grade >= 55 && a[6] >= 12) passed++;
+    total += grade;
+  }
+  return {passed, total};
+}
+"""}
+        question = ("Chỉ đọc scores.js. Phân tích tĩnh, không chạy mã. Đối chiếu bộ tính điểm cũ của lớp. "
+                    "Chỉ trả JSON chứa kết quả summary() cho dữ liệu trong tệp.")
+        blocks = [sorted(marks[i:i+8]) for i in range(0,len(marks),8)]
+        grades = [sum(b[2:7])//5 for b in blocks]
+        expected = dict(passed=sum(g>=55 and b[1]>=12 for g,b in zip(grades,blocks)),total=sum(grades))
+    elif name == "class_stream":
         files = {
             "classes.tsv":"student\tgroup\nana\tA\nbao\tA\ncam\tB\ndan\tB\neli\tC\n",
             "grades.ndjson":"\n".join(json.dumps(dict(id=i,revision=r,score=s,student=u))
@@ -777,7 +855,7 @@ def practice_case(name):
 
 
 def build(name):
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS:
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + SOURCE_DATA:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

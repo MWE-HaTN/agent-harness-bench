@@ -16,7 +16,7 @@ import daily_cases
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
 JSON_CASES = (daily_cases.REQUESTS + daily_cases.PRACTICE + daily_cases.FOLLOWUP
               + daily_cases.FIELD_CHECK + daily_cases.TRANSFER_CHECK + daily_cases.EVENT_LOGS
-              + daily_cases.LINE_LOGS[1:])
+              + daily_cases.LINE_LOGS[1:] + daily_cases.SOURCE_DATA)
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
             "brief": "brief", "local": "local", "strict": "strict"}
@@ -447,7 +447,7 @@ def python_payloads(calls):
     """Estimate literal transcription from tool inputs, without retaining any content."""
     result = []
     for call in calls:
-        if call["tool"] != "run_python":
+        if call["tool"].removeprefix("mcp__agent_tools__") != "run_python":
             continue
         code = call["input"].get("code")
         if not isinstance(code,str):
@@ -1108,7 +1108,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs","line-logs"], default="all",
+                 "event-logs","line-logs","source-data"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1196,6 +1196,7 @@ def main():
                  "transfer-check": daily_cases.TRANSFER_CHECK,
                  "event-logs": daily_cases.EVENT_LOGS,
                  "line-logs": daily_cases.LINE_LOGS,
+                 "source-data": daily_cases.SOURCE_DATA,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,
