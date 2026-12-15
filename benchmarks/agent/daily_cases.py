@@ -32,6 +32,7 @@ EDIT_HOLDOUT = ("result_schema","soc_retention")
 EDIT_TRANSFER = ("config_contract","keyword_migration")
 WORKLOADS = ("project_rename","stable_lesson","run_accounting")
 RECONCILIATION = ("collector_coverage","study_merge")
+DATA_JOINS = ("meter_rollup","source_audit")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -50,7 +51,7 @@ def request_case(name):
 
 def with_prefix(case, prefix):
     """Reproduce Web fixture naming without changing data, answers or grade."""
-    if case not in WEB_TASKS + REQUESTS + FOLLOWUP + FIELD_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
+    if case not in WEB_TASKS + REQUESTS + FOLLOWUP + FIELD_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER + DATA_JOINS or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
         raise ValueError("Expected a Web fixture and a safe synthetic filename prefix")
     prompt, files, grade, writes, skills = build(case)
     if writes or not all(k in prompt for k in files):
@@ -1077,6 +1078,54 @@ function summary() {
                     "Chỉ trả JSON với khóa A/ms và B/ms là hai tổng, lost và gained lần lượt là danh sách mã "
                     "bài từ đúng sang sai và từ sai sang đúng khi chuyển từ A sang B, sắp tăng dần.")
         expected = {"A/ms":250,"B/ms":210,"lost":["b"],"gained":["g"]}
+    elif name=="meter_rollup":
+        # Generate the ledger from the original billing events, then export out of order.
+        rates={"M":17,"S":5,"L":29}
+        void={4,13,28,35}
+        lines=[]
+        expected={"east":0,"west":0}
+        for i in range(1,42):
+            site=("west","east","east","west","east")[i%5]
+            plan=("S","L","M")[i%3]
+            count=(i*i*71+59*i+121)%857+1
+            lines.append(f"{i},12,{plan},{site},{count}")
+            if i%3!=0:
+                lines.append(f"{i},9,{plan},{site},{count+19}")
+            if i not in void:
+                expected[site]+=(count+99)//100*rates[plan]
+        lines.sort(key=lambda line:sum((j+1)*ord(c) for j,c in enumerate(line))%199)
+        files={"batches.csv":"id,rev,tier,site,units\n"+"\n".join(lines)+"\n",
+               "rates.json":json.dumps(rates),"void.txt":"\n".join(map(str,sorted(void)))+"\n"}
+        question=("Chỉ đọc batches.csv, rates.json và void.txt. Đối soát phí xử lý theo site. "
+                  "Loại các id bị hủy trong void.txt. Với mỗi id khác, chỉ tính bản có rev lớn nhất theo số. "
+                  "Mỗi lô trả tiền theo từng khối 100 units, khối lẻ tính đủ một khối. Đơn giá mỗi khối "
+                  "theo tier trong rates.json, đơn vị xu. Chỉ trả JSON ánh xạ từng site sang tổng số xu nguyên.")
+    elif name=="source_audit":
+        policy={"core":["os","app","dns"],"edge":["os","dns"]}
+        hosts=[]
+        reports=[]
+        expected={"core":0,"edge":0}
+        for i in range(1,22):
+            host=f"h{i:02}"
+            group="edge" if i%3==0 else "core"
+            enabled=int(i not in (4,12,18))
+            hosts.append(f"{host},{group},{enabled}")
+            for j,key in enumerate(("os","app","dns")):
+                active=(i+2*j)%7!=0
+                ok=(i*3+j)%5!=0
+                if enabled and key in policy[group] and not (active and ok):
+                    expected[group]+=1
+                reports.append(f"{host}\t{key}\t8\t{int(not ok)}")
+                if active:
+                    reports.append(f"{host}\t{key}\t11\t{int(ok)}")
+        reports=reports[1::2][::-1]+reports[::2]
+        files={"hosts.csv":"host,group,enabled\n"+"\n".join(hosts)+"\n",
+               "required.json":json.dumps(policy),
+               "health.tsv":"host\tsource\tday\tok\n"+"\n".join(reports)+"\n"}
+        question=("Chỉ đọc hosts.csv, required.json và health.tsv. Kiểm tra dữ liệu SOC ngày 11. "
+                  "Với mỗi nhóm, đếm số cặp máy và nguồn bắt buộc thiếu báo cáo ngày 11 hoặc có ok=0 ngày đó. "
+                  "Chỉ tính máy enabled=1, nguồn bắt buộc theo nhóm trong required.json. Chỉ trả JSON ánh xạ "
+                  "mỗi nhóm sang số cặp lỗi nguyên.")
     else:
         raise KeyError(name)
 
@@ -1313,7 +1362,7 @@ def build(name):
         return edit_transfer(name)
     if name=="project_rename":
         return project_rename()
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER + RECONCILIATION + WORKLOADS[1:]:
+    if name in DATA_JOINS + PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER + RECONCILIATION + WORKLOADS[1:]:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

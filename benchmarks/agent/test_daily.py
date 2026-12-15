@@ -10,6 +10,35 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_new_exports_reconcile_from_serialized_sources(self):
+        import csv
+        import math
+        from collections import Counter
+        for name in cases.DATA_JOINS:
+            _,files,grade,writes,skills=cases.build(name)
+            self.assertFalse(writes or skills)
+            expected=Counter()
+            if name=="meter_rollup":
+                rows=list(csv.DictReader(files["batches.csv"].splitlines()))
+                void=set(files["void.txt"].splitlines())
+                rates=json.loads(files["rates.json"])
+                for key in {r["id"] for r in rows}-void:
+                    item=max((r for r in rows if r["id"]==key),key=lambda r:int(r["rev"]))
+                    expected[item["site"]]+=rates[item["tier"]]*math.ceil(int(item["units"])/100)
+            else:
+                policy=json.loads(files["required.json"])
+                good={(r["host"],r["source"]) for r in csv.DictReader(files["health.tsv"].splitlines(),delimiter="\t")
+                      if r["day"]=="11" and r["ok"]=="1"}
+                for host in csv.DictReader(files["hosts.csv"].splitlines()):
+                    if host["enabled"]=="1":
+                        expected[host["group"]]+=len({(host["host"],k) for k in policy[host["group"]]}-good)
+            self.assertTrue(grade(json.dumps(expected),None))
+            self.assertFalse(grade("{}",None))
+            self.assertFalse(grade(json.dumps({k:float(v) for k,v in expected.items()}),None))
+            _,copies,check,_,_=cases.with_prefix(name,"trial-01234567-")
+            self.assertEqual(list(copies.values()),list(files.values()))
+            self.assertTrue(check(json.dumps(expected),None))
+
     def test_python_outcome_labels_require_linked_failure_and_never_export_text(self):
         def call(key):
             return dict(type="tool/call",data=dict(name="mcp__agent_tools__run_python",callId=key))

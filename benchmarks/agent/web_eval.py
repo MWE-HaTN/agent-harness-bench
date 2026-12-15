@@ -507,6 +507,8 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         if editing:
             guard["omittedUiChars"]=edit_metrics.pop("omittedUiChars")
             counts.update(edit_metrics,review_tokens=info["review_tokens"],**edit_steps(turn))
+        if name in daily_cases.DATA_JOINS:
+            counts["fixture_sha256"]=daily_eval.fixture_digest(question,{k:v.encode() for k,v in files.items()})
         if name=="sampling_lesson":
             counts["rubric_flags"]=daily_cases.sampling_diagnostics(answer)
         if brief:
@@ -559,12 +561,17 @@ def main():
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
+    parser.add_argument("--data-joins",action="store_true",help="Run only the two multi-file reconciliations")
     parser.add_argument("--transfer-files",action="store_true",help="Only check the additional static workloads")
     parser.add_argument("--all-static",action="store_true",help="Check static and transfer fixtures for exclusive access")
     parser.add_argument("--static-files",action="store_true",help="Only static files with a verified exclusive read list")
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.data_joins and (args.arm not in ("checked-edit","typed-input") or any((
+            args.edit_files,args.briefs,args.event_logs,args.transfer_files,args.all_static,
+            args.static_files,args.followup,args.field_check))):
+        parser.error("Use the data-joins suite separately")
     if args.omit_edit_links and not args.edit_files:
         parser.error("Require isolated edit tasks")
     if args.edit_files and (args.arm!="checked-edit" or any((args.briefs,args.followup,args.event_logs,
@@ -635,6 +642,8 @@ def main():
         (path.parent/"coverage.json").write_text(json.dumps(dict(eligible=names,skipped=[])),encoding="utf8")
     elif args.arm in daily_eval.SOURCE_ARMS:
         requested = daily_cases.REQUESTS + (daily_cases.FOLLOWUP if args.followup else ())
+        if args.data_joins:
+            requested = daily_cases.DATA_JOINS
         if args.field_check:
             requested += daily_cases.FIELD_CHECK
         if args.event_logs:
@@ -647,7 +656,7 @@ def main():
         coverage = dict(eligible=names,skipped=[name for name in requested if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")
         print(json.dumps(coverage),flush=True)
-        if not names:
+        if not names or (args.data_joins and coverage["skipped"]):
             raise RuntimeError("No source-restricted fixtures")
     for name in names:
         row = run(name,args.arm,seed,workspace,url,ready,log,rules)
