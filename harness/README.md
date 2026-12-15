@@ -140,12 +140,14 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
         fileFocus: true
         dailyFocus: legacy
         listedReads: direct
+        readWorker: true
+        readFirst: true
         log: C:/agent-harness-bench/harness/logs/web-guard.jsonl
 ```
 
 3. Đồng bộ luật bằng `python -X utf8 harness/skill_tools.py deploy` từ gốc repo. Dùng launcher hằng ngày hoặc chỉnh [file mẫu Windows](../configs/run-strata-mau.bat) cho đúng máy. Nếu máy chủ model và proxy đã chạy, mở thư mục dsh và chạy `pnpm dsh web --host 127.0.0.1 --port 3080`.
 
-   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=7` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision` và `listedReads` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
+   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=8` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `listedReads`, `readWorker` và `readFirst` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
 4. Chọn model local trong phiên mới và yêu cầu chạy phép tính vô hại bằng `run_python`. Kiểm tra giao diện có gọi công cụ và xem bản ghi `daily` ở `harness/logs/tool-calls.jsonl`.
 
 ### Chế độ gọn cho dữ liệu ngoại tuyến
@@ -156,6 +158,8 @@ Thay mục `agent-guard` cũ bằng `agent-guard-daily` ở trên, giữ chính 
 - Trong những lượt này, guard không nhắc viết lại chỉ vì đã gọi nhiều công cụ. Chính sách kết thúc cùng lượt. Đây là giới hạn theo loại công cụ, chưa giới hạn mọi đường dẫn trong cùng workspace theo tên file nêu trong câu hỏi. Xem [kết quả và giới hạn](../results/published/daily-20261215/REPORT.md).
 - Tùy chọn `listedReads: true` thu hẹp thêm lượt `read` khi người dùng yêu cầu rõ như “Offline. Chỉ đọc a.csv và b.md. So sánh.” Guard bỏ `glob`, kiểm tra đường dẫn thực của `read` và đòi `grep` chỉ rõ tệp. Chỉ áp dụng cho tên đơn giản ở gốc workspace có đuôi csv, tsv, json, txt, log, md. Câu chứa dấu hỏi, ký tự đại diện, đường dẫn con hoặc danh sách mơ hồ giữ chính sách cũ. Đây là bộ lọc bổ sung có giới hạn, không bảo đảm cách ly toàn bộ hệ thống tệp.
 - Với `listedReads: direct`, cùng điều kiện trên, guard chỉ giữ `grep` khi phát hiện từ chỉ tìm kiếm hoặc lọc nội dung. Đặt `listedReads: false` để tắt cả hai tùy chọn. Bài tìm kiếm hoặc lọc tệp rất lớn cần được kiểm tra riêng.
+- `readWorker: true` dùng lại tiến trình kiểm tra đường dẫn cho các lệnh `read` gần nhau trong cùng lượt có bộ lọc công cụ. Tiến trình đóng khi đổi lượt, kết thúc hoặc rảnh một giây. Mỗi đường dẫn được kiểm tra lại. Xem `readGuard` trong log để biết số lần kiểm tra, số tiến trình và thời gian chờ tính bằng ms. Tắt tùy chọn này để khởi động riêng từng lần như trước.
+- Cấu hình Web trên bật `readFirst: true` để trì hoãn Python đến lần đọc hoặc tìm kiếm thành công đầu tiên trên danh sách tệp rõ ràng. Nếu bỏ hai dòng `readWorker` và `readFirst`, cả hai tính năng đều tắt. Nhánh thử `listedReads: data` ẩn Python trong cả lượt nếu câu hỏi không nhắc Python, script hay code. Giữ `direct` để vẫn có thể tính toán sau khi đọc. Xem [báo cáo đo chi phí](../results/published/reads-20261215/REPORT.md).
 - Tùy chọn thử nghiệm `compactCatalog` mặc định tắt. Bản mã số 7 hỗ trợ giá trị `static` để rút gọn mô tả trùng khi phân tích tĩnh hoặc `true` cho cả sửa mã. Giữ mặc định cho công việc thường ngày. [Các lượt đối chứng](../results/published/catalog-20261215/REPORT.md) cho thấy giảm dung lượng danh sách chưa bảo đảm giảm chi phí cả phiên.
 - `legacy` tương ứng nhánh `scoped` trong báo cáo. Khi yêu cầu chỉ đọc bị phân loại nhầm sang chế độ xử lý dữ liệu, model có thể vẫn thấy công cụ ghi. Guard dùng thêm quy tắc `strict` ngay trước khi thực thi để chặn thao tác ngoài nhóm đọc trong trường hợp đó.
 - Khi tạo file dữ liệu mới, model đôi khi thử đọc file đầu ra trước khi ghi. Nếu lỗi duy nhất là chưa có file, sau đó ghi thành công cùng đường dẫn và trả đúng từ xác nhận người dùng đã yêu cầu, guard giữ ngưỡng 7 lần gọi. Lỗi khác hoặc bị từ chối quyền vẫn dùng ngưỡng kiểm tra bình thường. Đây là quyết định có nhắc viết lại hay không. Bộ chấm vẫn kiểm tra file và lỗi công cụ.

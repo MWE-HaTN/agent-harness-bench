@@ -12,6 +12,57 @@ UNSEEN = ("retention", "signals", "replication")
 PROJECTS = ("calibration", "seminar", "settlement")
 FIELD = ("counter", "sampling")
 TRACES = ("latency_review", "token_review")
+FRESH = ("coverage_report", "lab_attendance", "build_history")
+
+
+def fresh_case(name):
+    """Separate acceptance set, defined after freezing the read policy."""
+    if name == "coverage_report":
+        files = {
+            "assets.csv":"asset,group,enabled\na,core,1\nb,ops,1\nc,core,1\nd,ops,0\ne,edge,1\nf,ops,1\ng,core,1\n",
+            "events.tsv":"seq\tasset\tsource\tstate\n14\ta\tlog\tok\n17\ta\tedr\tok\n16\ta\tedr\tbad\n"
+                         "22\tb\tlog\tbad\n29\tc\tlog\tok\n30\tc\tedr\tbad\n23\tb\tlog\tok\n"
+                         "24\te\tlog\tbad\n25\tf\tlog\tok\n13\tg\tedr\tok\n",
+            "policy.json":'{"core":["edr","log"],"ops":["log"],"edge":["log"]}',
+            "leave.csv":"asset,until\nc,2026-12-14\ne,2026-12-13\n",
+        }
+        task = ("Báo cáo SOC ngày 2026-12-14. Xét tài sản enabled=1, bỏ qua tài sản được miễn đến hết ngày until. "
+                "policy.json quy định nguồn bắt buộc theo group. Trạng thái mỗi nguồn theo seq lớn nhất. "
+                "Chỉ trả đối tượng JSON ánh xạ mỗi tài sản thiếu nguồn hoặc nguồn không ok tới danh sách "
+                "tên nguồn bắt buộc còn thiếu hoặc không ok, theo thứ tự chữ cái.")
+        expected = {"e":["log"],"g":["log"]}
+    elif name == "lab_attendance":
+        files = {
+            "groups.csv":"user,team\nAda,C\nAn,B\nBo,B\nTam,A\nChi,C\nVy,A\nHoa,A\n",
+            "lab.tsv":"user\tlab\tpoints\nAda\tx\t6\nAn\tx\t5\nTam\ty\t8\nAda\ty\t9\nBo\ty\t9\n"
+                      "Tam\tx\t7\nAda\tx\t8\nVy\tx\t7\nVy\ty\t7\nChi\ty\t8\nChi\tx\t6\n"
+                      "An\tx\t9\nAn\ty\t10\nTam\ty\t6\n",
+            "rubric.json":'{"x":7,"y":8}',
+        }
+        task = ("Thống kê lớp học. Mỗi học viên phải đạt ngưỡng trong rubric cho từng bài, lấy điểm cao nhất "
+                "nếu nộp lại. Thiếu điểm tính là chưa đạt. Chỉ trả JSON ánh xạ từng team tới tỷ lệ học viên "
+                "đạt tất cả bài, tính theo phần trăm làm tròn đến số nguyên gần nhất.")
+        expected = {"A":33,"B":50,"C":50}
+    elif name == "build_history":
+        files = {
+            "modules.csv":"name,platform\nalpha,win\nalpha,linux\nbeta,win\nbeta,linux\ngamma,linux\n",
+            "runs.csv":"id,name,platform,ms,status\n12,alpha,win,4196,pass\n13,alpha,win,4458,pass\n"
+                       "14,alpha,win,2200,fail\n32,alpha,linux,8017,pass\n31,alpha,linux,8521,pass\n"
+                       "8,beta,win,3118,pass\n9,beta,win,4500,fail\n10,beta,win,4286,pass\n"
+                       "3,beta,linux,2000,pass\n14,gamma,linux,8500,pass\n11,gamma,linux,8000,pass\n",
+            "limits.json":'{"win":250,"linux":500}',
+        }
+        task = ("So thời gian build cho từng cặp name và platform trong modules. Lấy hai lần pass có id lớn "
+                "nhất của từng cặp, bỏ cặp không đủ hai lần. Nếu thời gian lần mới trừ lần trước lớn hơn "
+                "ngưỡng của platform trong limits.json, ghi nhận mức tăng đó. Chỉ trả JSON ánh xạ name/platform "
+                "của những cặp vượt ngưỡng tới mức tăng tính bằng ms.")
+        expected = {"alpha/win":262,"beta/win":1168}
+    else:
+        raise KeyError(name)
+    def grade(text, ws):
+        value = as_json(text)
+        return value == expected and all(type(v) is type(expected[k]) for k,v in value.items())
+    return "Offline. Chỉ đọc " + ", ".join(files) + ". " + task, files, grade, set(), set()
 
 
 def trace_case(name, prefix=""):
@@ -223,6 +274,8 @@ def lesson_ok(text):
 
 
 def build(name):
+    if name in FRESH:
+        return fresh_case(name)
     if name in TRACES:
         return trace_case(name)
     if name in FIELD:

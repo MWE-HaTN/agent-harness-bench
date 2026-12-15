@@ -138,7 +138,10 @@ export function apply(ctx, config = {}) {
       scope.readGuard ??= {checks:0, processes:0, ms:0}
       scope.readGuard.checks++
     }
-    if (scope?.hold && ['read','grep'].includes(exec.name)) scope.reads.add(exec.token ?? exec)
+    function forward() {
+      if (scope?.hold && ['read','grep'].includes(exec.name)) scope.reads.add(exec.token ?? exec)
+      return next()
+    }
     if (measure && config.readWorker === true) {
       let verdict
       try {
@@ -154,7 +157,7 @@ export function apply(ctx, config = {}) {
       try {
         if (checkInput() !== payload) return {kind:'deny', reason:'Yêu cầu đọc đã thay đổi.'}
       } catch { return {kind:'deny', reason:'Không xác minh được yêu cầu đọc.'} }
-      if (verdict.kind === 'allow') return next()
+      if (verdict.kind === 'allow') return forward()
       complex.add(exec.agent)
       scope.error = scope.denied = true
       return {kind:verdict.kind, reason:verdict.reason}
@@ -174,17 +177,19 @@ export function apply(ctx, config = {}) {
       return { kind: 'deny', reason: `Chặn: không chạy được bộ lọc đường dẫn (${r.error?.message ?? 'hết giờ'}); không cho công cụ file chạy khi chưa kiểm được.` }
     }
     if (r.status === 2) return { kind: 'deny', reason: (r.stderr || 'Chặn bởi bộ lọc đường dẫn').trim() }
+    if (r.status !== 0) {
+      return { kind: 'deny', reason: `Chặn: bộ lọc đường dẫn lỗi (mã ${r.status}): ${(r.stderr || '').trim().slice(0, 300)}` }
+    }
     const out = (r.stdout || '').trim()
     if (out) {
       try {
         const d = JSON.parse(out).hookSpecificOutput || {}
         if (d.permissionDecision === 'deny') return { kind: 'deny', reason: d.permissionDecisionReason || 'Chặn bởi bộ lọc đường dẫn' }
-        if (d.permissionDecision === 'ask') return { kind: 'ask', reason: d.permissionDecisionReason }
-      } catch { /* stdout không phải JSON: coi như không có quyết định */ }
+        if (d.permissionDecision === 'ask' && typeof d.permissionDecisionReason === 'string'
+            && d.permissionDecisionReason.trim()) return { kind: 'ask', reason: d.permissionDecisionReason }
+      } catch { /* Fall through to deny. Success is silent in the one-shot protocol. */ }
+      return {kind:'deny', reason:'Phản hồi bộ lọc không hợp lệ.'}
     }
-    if (r.status !== 0) {
-      return { kind: 'deny', reason: `Chặn: bộ lọc đường dẫn lỗi (mã ${r.status}): ${(r.stderr || '').trim().slice(0, 300)}` }
-    }
-    return next()
+    return forward()
   })
 }

@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Đo trên Qwen 4](results/published/catalog-20261215/REPORT.md)** · Giữ [Guard 6 trên dsh Web](results/published/listed-20261215/REPORT.md). Trong lần kiểm tra lại, rút gọn danh sách skill khi đọc mã giảm 15,9% token nhưng tăng 14,1% thời gian trên năm cặp cùng đúng. Tắt suy luận dài chỉ đạt 7/16. Xem điểm từng phiên và lý do chọn cấu hình trong báo cáo.
+**[Qwen 4 trên dsh Web](results/published/reads-20261215/REPORT.md)** · Guard 8 mở Python sau lần đọc thành công đầu tiên khi người dùng nêu rõ danh sách tệp ngoại tuyến. Trên năm phiên Web, điểm tăng từ 4/5 lên 5/5. Trên bốn cặp cùng đạt, thời gian giảm 48,75 → 47,66 giây và token giảm 56.226 → 46.038. Kết quả ở bộ lớn hơn vẫn có lỗi.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Quyền đọc và thời điểm dùng Python](results/published/reads-20261215/REPORT.md) | 101 | 86 phiên CLI, 15 phiên Web và phép đo riêng thời gian kiểm tra quyền |
 | [Danh sách skill và suy luận](results/published/catalog-20261215/REPORT.md) | 49 | Rút gọn mô tả, thử tắt suy luận, đo từng bước và kiểm tra lại trên bài mới |
 | [Giới hạn tệp](results/published/listed-20261215/REPORT.md) | 59 | Hai cách giới hạn tìm kiếm, thời gian sau lần gọi cuối và token đọc từ cache |
 | [Cách trình bày](results/published/format-20261215/REPORT.md) | 38 | Đúng định dạng, sửa file, dạy học và nghiên cứu |

@@ -236,9 +236,11 @@ test('Worker preserves ask and fails closed for malformed or incomplete replies'
   assert.deepEqual((await run({readWorker:true})).map(r=>r.kind??r),['ask','ok'])
   assert.deepEqual((await run({readWorker:true,python:join(dir,'absent.exe')})).map(r=>r.kind),['deny','deny'])
   const script=join(dir,'reply.py')
-  for(const reply of ['bad','[]','[{"index":0,"kind":"allow","reason":null}]',
+  for(const reply of ['bad','[]','{"hookSpecificOutput":{"permissionDecision":"ask"}}',
+    '{"id":"unexpected","kind":"allow","reason":null}', '[{"index":0,"kind":"allow","reason":null}]',
     '[{"index":1,"kind":"allow","reason":null},{"index":0,"kind":"allow","reason":null}]']){
     writeFileSync(script,"print("+JSON.stringify(reply)+")\n")
+    assert.deepEqual((await run({script})).map(r=>r.kind),['deny','deny'])
     assert.deepEqual((await run({script,readWorker:true})).map(r=>r.kind),['deny','deny'])
   }
 })
@@ -276,6 +278,10 @@ test('Calculation becomes available only after a successful read in the active l
   assert.equal(await check(old),true)
   claim(user)
   hooks['tools/result'](old,{isError:false})
+  assert.equal(allowsCalculation(),false)
+  const denied={...read(),arguments:{file_path:'unlisted.md'}}
+  assert.equal((await check(denied)).kind,'deny')
+  hooks['tools/result'](denied,{isError:false})
   assert.equal(allowsCalculation(),false)
   const failed=read()
   assert.equal(await check(failed),true)

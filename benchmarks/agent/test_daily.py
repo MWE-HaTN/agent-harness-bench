@@ -10,6 +10,19 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_fresh_fixtures_and_strict_answers(self):
+        for name, expected in (("coverage_report", {"e":["log"],"g":["log"]}),
+                               ("lab_attendance", {"A":33,"B":50,"C":50}),
+                               ("build_history", {"alpha/win":262,"beta/win":1168})):
+            question, files, grade, writes, skills = cases.build(name)
+            self.assertTrue(all(f in question for f in files))
+            self.assertFalse(writes or skills)
+            self.assertTrue(grade(json.dumps(expected),None))
+            self.assertFalse(grade("{}",None))
+            self.assertFalse(grade(json.dumps(expected)+" extra",None))
+            self.assertFalse(grade(json.dumps(dict(expected,extra=1)),None))
+            self.assertFalse(grade(json.dumps({k:str(v) for k,v in expected.items()}),None))
+
     def test_read_accounting_keeps_missing_data_and_early_calls_visible(self):
         info = runner.read_summary([{"calls":["run_python"]*3}, {"calls":["read","read","run_python"],
             "read_guard":{"checks":2,"processes":1,"ms":56}}, {"calls":["grep","run_python","read"]}])
@@ -49,6 +62,10 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(sample["missing_sessions"], 2)
         self.assertEqual(sample["steps_with_reasoning_block"], 1)
         self.assertEqual(sample["longest_recorded_step_ms"], 80)
+        self.assertEqual(sample["observed_model_ms"], 80)
+        self.assertEqual(sample["observed_output_tokens"], 5)
+        self.assertEqual(sample["observed_prompt_tokens"], 15)
+        self.assertIsNone(runner.generation_summary([{}])["observed_model_ms"])
         self.assertIsNone(runner.generation_summary([{}])["steps_with_reasoning_block"])
 
     def test_cache_counts_require_complete_consistent_steps(self):
@@ -119,6 +136,39 @@ class DailyBenchTests(unittest.TestCase):
         batch = records("reads", "batch", 12)
         self.assertEqual(runner.paired_summary(batch)["pairs"], 6)
         self.assertEqual(runner.paired_summary(records("reads","worker-pairs",6))["pairs"], 3)
+        full = cohort | set(cases.EXTENDED)
+        workflow = set(cases.UNSEEN + cases.TRACES)
+        web_trials = records("reads","web",15)
+        self.assertEqual({(r["arm"],r["case"]) for r in web_trials},
+                         {(a,c) for a in ("bounded","worker","staged") for c in workflow})
+        for r in web_trials:
+            self.assertEqual(r["revision"], 6 if r["arm"] == "bounded" else 8)
+            self.assertTrue(r["listed"] and r["state_ok"])
+            self.assertEqual(r["turn_seconds"], r["seconds"])
+            if r["revision"] == 8:
+                self.assertEqual(r["read_guard"]["checks"],r["tools"].count("read"))
+            if r["arm"] == "staged":
+                self.assertTrue(r["opened"])
+                self.assertEqual(r["tools"][0],"read")
+        for arm in ("worker", "staged", "data"):
+            trial = records("reads",arm,16)
+            self.assertEqual({r["case"] for r in trial},full)
+            self.assertEqual({r["arm"] for r in trial},{arm})
+            if arm != "worker":
+                pairs = records("reads",arm+"-pairs",10)
+                self.assertEqual({r["case"] for r in pairs},workflow)
+                self.assertEqual(runner.paired_summary(pairs)["pairs"],5)
+                trial += [r for r in pairs if r["arm"] == arm]
+            for r in trial:
+                if r["read_guard"]:
+                    self.assertEqual(r["read_guard"]["checks"], r["calls"].count("read"))
+                    self.assertTrue(0 < r["read_guard"]["processes"] <= r["read_guard"]["checks"])
+                self.assertEqual(r["read_first"], arm == "staged" and r["listed"])
+                self.assertEqual(r.get("data_only",False), arm == "data" and r["listed"])
+                if r["read_first"] and r["opened"]:
+                    self.assertEqual(runner.read_summary([r])["python_before_read_or_grep"],0)
+                if r.get("data_only"):
+                    self.assertTrue(set(r["calls"]) <= {"read","grep"})
         measurements = [json.loads(line) for line in (root / "reads-20261215/costs.jsonl").read_text().splitlines()]
         self.assertEqual(len(measurements), 36)
         self.assertEqual({(r["round"], r["arm"], r["count"]) for r in measurements},

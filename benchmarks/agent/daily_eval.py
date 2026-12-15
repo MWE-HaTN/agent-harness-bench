@@ -25,7 +25,8 @@ LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact":
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
-               "staged-ab": ["worker", "staged"], "data-ab": ["bounded", "data"]}
+               "staged-ab": ["worker", "staged"], "data-ab": ["bounded", "data"],
+               "web-policy-ab": ["bounded", "staged"]}
 
 
 def rule_versions(*, working=False):
@@ -285,6 +286,9 @@ def generation_summary(group):
     marked = [s for s in steps if type(s.get("reasoning_block")) is bool]
     return dict(recorded_sessions=len(complete), missing_sessions=len(group) - len(complete),
                 recorded_steps=len(steps), steps_with_block_metadata=len(marked),
+                observed_model_ms=sum(s["model_ms"] for s in steps) if steps else None,
+                observed_output_tokens=sum(s["output"] for s in steps) if steps else None,
+                observed_prompt_tokens=sum(s["prompt"] for s in steps) if steps else None,
                 steps_with_reasoning_block=sum(s["reasoning_block"] for s in marked) if marked else None,
                 longest_recorded_step_ms=max((s["model_ms"] for s in steps), default=None),
                 max_recorded_output_tokens=max((s["output"] for s in steps), default=None))
@@ -353,7 +357,7 @@ def progress(run_id):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER + daily_cases.EXTENDED
-        if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
+        if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
         with path.open(encoding="utf8", errors="replace") as stream:
@@ -486,7 +490,7 @@ def main():
     parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
-                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow"], default="all",
+                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -537,6 +541,7 @@ def main():
                  "named": ("soc", "evidence", "ledger", "rotation", "selection", "audit"),
                  "unseen": daily_cases.UNSEEN,
                  "workflow": daily_cases.UNSEEN + daily_cases.TRACES,
+                 "fresh": daily_cases.FRESH,
                  "catalog": ("refactor", "codec", "migration") + ARCHIVE,
                  "projects": daily_cases.PROJECTS,
                  "static-check": ("codec",) + ARCHIVE[::-1] + ("calibration", "seminar") + daily_cases.FIELD,
