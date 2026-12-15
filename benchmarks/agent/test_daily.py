@@ -10,6 +10,88 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_confirmations_require_the_changed_files_and_the_sorted_reply(self):
+        for name in cases.EDIT_CONFIRM:
+            with self.subTest(name=name),tempfile.TemporaryDirectory() as tmp:
+                ws=Path(tmp)
+                _,files,grade,writes,_=cases.build(name)
+                reply=json.dumps(sorted(writes))
+                for k,v in files.items():
+                    (ws/k).write_bytes(v.encode())
+                self.assertFalse(grade(reply,ws))
+                for k in writes:
+                    value=files[k]
+                    if name=="retry_budget":
+                        value=value.replace("30000","90000",1)
+                    elif k=="rows.py":
+                        value=value.replace("[id, grade, credits","[id, credits, grade")
+                    else:
+                        value=value.replace("'grade', 'credits'","'credits', 'grade'").replace(
+                            '"grade","credits"','"credits","grade"',1)
+                    (ws/k).write_bytes(value.encode())
+                self.assertTrue(grade(reply,ws))
+                self.assertFalse(grade(json.dumps(sorted(writes,reverse=True)),ws))
+                self.assertFalse(grade(None,ws))
+                for k in files:
+                    p=ws/k
+                    saved=p.read_bytes()
+                    p.write_bytes(b'{}')
+                    self.assertFalse(grade(reply,ws))
+                    p.write_bytes(saved)
+
+    def test_confirmations_match_only_completed_whole_reads_after_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ws=Path(tmp)
+            targets={"a.py","b.py"}
+            for file in targets:
+                (ws/file).write_bytes(b"x=1\ny=2\n")
+            def check(*batches):
+                events=[]
+                def event(t,**data):
+                    events.append(dict(type=t,time=len(events),data=dict(turn=1,**data)))
+                event("turn/start")
+                for i,batch in enumerate(batches):
+                    event("step/start",step=i)
+                    event("assistant/message",step=i,usage=dict(totalTokens=12))
+                    for key in batch:
+                        ident=str(len(events))
+                        args=dict(file_path="b.py" if key=="b" else "a.py")
+                        if key=="short":
+                            args["limit"]=1
+                        event("tool/call",step=i,callId=ident,arguments=json.dumps(args),
+                              name="apply_patch" if key=="patch" else "read")
+                        event("tool/result",step=i,message=dict(toolCallId=ident,isError=key=="error"))
+                    event("step/end",step=i)
+                event("turn/end",reason=dict(kind="completed"))
+                return runner.readback_evidence(events,ws,targets)
+            self.assertEqual(check(["patch"],["a","b"]),dict(required=2,observed=2,complete=True))
+            for key in ("short","error","b"):
+                self.assertFalse(check(["patch"],[key,"b"])["complete"])
+            self.assertFalse(check(["a","b"],["patch"])["complete"])
+            self.assertFalse(check(["patch","a"],["b"])["complete"])
+            self.assertFalse(check(["patch"],["a","b"],["patch"])["complete"])
+
+    def test_patch_effort_timing_is_distinct_from_the_response_signal(self):
+        calls=[[["apply_patch","ok"]],[["read","ok"]],[]]
+        trace=dict(version=1,stop="completed",steps=[
+            dict(ms=i,tokens=10,calls=ts,same_input=None) for i,ts in enumerate(calls)])
+        row=dict(trajectory=trace,arm="patch-step",route="edit",stop="completed",
+                 edit_check=dict(checked=2,invalid=0,unknown=0),steps=3,effort_coverage=True,
+                 sent_efforts=["high","none","high"],
+                 generations=[dict(reasoning_block=x) for x in (True,False,True)])
+        self.assertEqual(runner.patch_effort_audit(row),dict(requests=3,expected_off=1,sent_off=1,
+                         wrong_step=0,off_with_reasoning=0,high_without_reasoning=0))
+        shifted=runner.patch_effort_audit(dict(row,sent_efforts=["high","high","none"]))
+        self.assertEqual((shifted["wrong_step"],shifted["off_with_reasoning"],shifted["high_without_reasoning"]),(2,1,1))
+        self.assertEqual(runner.patch_effort_audit(dict(row,arm="patch-control"))["wrong_step"],1)
+        for change in (dict(steps=2),dict(trajectory=None),dict(edit_check={}),dict(stop="timeout"),
+                       dict(effort_coverage=False),dict(sent_efforts=["none"])):
+            self.assertIsNone(runner.patch_effort_audit(row|change))
+        self.assertEqual(runner.patch_effort_summary([{},row,dict(row,stop=None)])["unverified"],1)
+        calls[1]=[["edit","ok"]]
+        trace["steps"][1]["calls"]=calls[1]
+        self.assertIsNone(runner.patch_effort_audit(row))
+
     def test_patch_step_probes_only_the_local_temporary_profile(self):
         from state_eval import trial_efforts
         base=(Path(__file__).parent/"overlay-base.yml").read_text("utf8")
@@ -1434,10 +1516,15 @@ class DailyBenchTests(unittest.TestCase):
                   {"type": "turn/end"}]
         self.assertEqual(runner.cache_accounting(events),
                          dict(main_cache_read=22, main_input_excluding_cache_reads=25, main_total=58))
+        self.assertEqual(runner.cache_accounting(events,per_step=True)["step_cache_reads"],[None,22])
+        usage[0]["cacheReadTokens"]=0
+        self.assertEqual(runner.cache_accounting(events,per_step=True)["step_cache_reads"],[0,22])
+        self.assertFalse(runner.cache_accounting(events[:-1],per_step=True))
         self.assertFalse(runner.cache_accounting(events[:-1]))
         self.assertFalse(runner.cache_accounting(events[1:]))
         del usage[1]["cacheReadTokens"]
         self.assertFalse(runner.cache_accounting(events))
+        self.assertFalse(runner.cache_accounting(events,per_step=True))
 
     def test_named_file_guard_keeps_other_checks_and_rejects_link_targets(self):
         import runpy

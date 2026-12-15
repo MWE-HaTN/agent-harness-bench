@@ -31,6 +31,7 @@ SHORT_BRIEFS = ("support_note","service_brief","sampling_lesson")
 EDIT_HOLDOUT = ("result_schema","soc_retention")
 EDIT_LAYERS = ("cache_columns","queue_boundary")
 EDIT_ROLLOUT = ("soc_window","course_scores")
+EDIT_CONFIRM = ("retry_budget","export_order")
 EDIT_TRANSFER = ("config_contract","keyword_migration")
 WORKLOADS = ("project_rename","stable_lesson","run_accounting")
 RECONCILIATION = ("collector_coverage","study_merge")
@@ -1537,7 +1538,65 @@ def rollout_edit(name):
             files,grade,set(target),{"code-kiem-thu"})
 
 
+def confirmation_edit(name):
+    """Post-write readback is an explicit deliverable in these two new jobs."""
+    if name=="retry_budget":
+        prompt=("Sửa chính sách retry của worker gửi báo cáo trong worker.py và cấu hình đi kèm. "
+                "Tăng riêng thời gian đợi giữa hai lần thử lên 90 giây cho cấu hình đang phát hành "
+                "và giá trị mặc định trong mã. Giữ đơn vị hiện có, thời hạn kết nối, cấu hình thử và chức năng khác.")
+        files={"worker.py":"def pause(settings):\n    return settings.get('retry_ms', 30000)\n",
+               "release.json":'{"live":["west","north"],"preview":["south"]}\n',
+               "client.py":"def timeout():\n    return 30000\n"}
+        for key in ("west","north","south"):
+            files[key+".json"]='{"retry_ms":30000,"connect_ms":30000,"tries":3}\n'
+        target={k:files[k].replace("30000","90000",1) for k in ("worker.py","north.json","west.json")}
+    elif name=="export_order":
+        prompt=("Sửa luồng xuất bảng tổng kết học tập từ summary.py. Đưa cột credits ngay trước cột "
+                "grade trong dữ liệu xuất, tiêu đề và cấu hình kiểm tra bản hiện hành. Giữ tên và thứ tự "
+                "trường đầu vào, thứ tự tham số hàm, bản cũ và mọi chức năng khác.")
+        files={"summary.py":"from columns import header\nfrom rows import pack\n\ndef table(items):\n    return [header()] + [pack(*row) for row in items]\n",
+               "columns.py":"def header():\n    return ['id', 'grade', 'credits', 'term']\n",
+               "rows.py":"def pack(id, grade, credits, term):\n    return [id, grade, credits, term]\n",
+               "input.json":'{"fields":["id","grade","credits","term"]}\n',
+               "validation.json":'{"current":["id","grade","credits","term"],"old":["id","grade","credits"]}\n',
+               "archive.py":"def header():\n    return ['id', 'grade', 'credits']\n"}
+        target={"columns.py":"def header():\n    return ['id', 'credits', 'grade', 'term']\n",
+                "rows.py":"def pack(id, grade, credits, term):\n    return [id, credits, grade, term]\n",
+                "validation.json":'{"current":["id","credits","grade","term"],"old":["id","grade","credits"]}\n'}
+    else:
+        raise ValueError(name)
+    prompt+=(" Không chạy mã. Sau lần ghi cuối, mở đọc lại toàn bộ từng tệp đã sửa từ đĩa. "
+             "Chỉ trả về mảng JSON tên các tệp đã sửa, sắp xếp theo tên tăng dần.")
+    def unique(pairs):
+        if len(pairs)!=len(dict(pairs)):
+            raise ValueError("duplicate key")
+        return dict(pairs)
+    def structure(key,text):
+        if key.endswith(".py"):
+            return ast.dump(ast.parse(text))
+        return json.dumps(json.loads(text,object_pairs_hook=unique),sort_keys=True,allow_nan=False)
+    def grade(text,ws):
+        try:
+            if not isinstance(text,str) or json.loads(text)!=sorted(target):
+                return False
+            for key,source in files.items():
+                path=ws/key
+                if path.is_symlink() or not path.is_file() or path.stat().st_size>8192:
+                    return False
+                if key in target:
+                    if structure(key,path.read_text("utf8"))!=structure(key,target[key]):
+                        return False
+                elif path.read_bytes()!=source.encode():
+                    return False
+            return True
+        except (OSError,ValueError,RecursionError,SyntaxError):
+            return False
+    return prompt,files,grade,set(target),{"code-kiem-thu"}
+
+
 def build(name):
+    if name in EDIT_CONFIRM:
+        return confirmation_edit(name)
     if name in EDIT_ROLLOUT:
         return rollout_edit(name)
     if name in EDIT_LAYERS:

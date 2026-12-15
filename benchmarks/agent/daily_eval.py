@@ -265,7 +265,7 @@ def review_structure(events):
                 post_calls=sum(e["type"]=="tool/call" for e in rest))
 
 
-def cache_accounting(events):
+def cache_accounting(events, *, per_step=False):
     """Separate cache hits only if the dsh counters reconcile for every generation."""
     if sum(e.get("type") == "turn/end" for e in events) != 1:
         return {}
@@ -281,7 +281,10 @@ def cache_accounting(events):
         new += counts[0] + counts[3]
         read += counts[2]
         total += counts[4]
-    return dict(main_cache_read=read, main_input_excluding_cache_reads=new, main_total=total)
+    counters=dict(main_cache_read=read, main_input_excluding_cache_reads=new, main_total=total)
+    if per_step:
+        counters["step_cache_reads"]=[item.get("cacheReadTokens") for item in usage]
+    return counters
 
 
 def request_costs(events):
@@ -567,7 +570,56 @@ def python_outcomes(events):
     return {"python_outcomes":labels} if labels else {}
 
 
-def events_summary(path, times=None, *, grade_json=None):
+def readback_evidence(events,ws,targets):
+    """Verify full reads of the small synthetic files in steps after all writes.
+
+    Only count a successful tool/result paired with the exact read call. The
+    fixture grader separately checks the actual final bytes and user reply.
+    """
+    trace=trajectory.capture(events).get("trajectory")
+    if not trace or trace["stop"]!="completed" or not targets:
+        return None
+    lookup={ws/name:name for name in targets}
+    read=set()
+    pending={}
+    writes=0
+    changed=False
+    for event in events:
+        data=event.get("data") or {}
+        if event["type"]=="step/start":
+            changed=False
+        elif event["type"]=="tool/call":
+            pending[data["callId"]]=(data["name"],data.get("arguments"))
+        elif event["type"]=="tool/result":
+            msg=data["message"]
+            name,args=pending.pop(msg["toolCallId"])
+            if name in ("write","edit","apply_patch"):
+                read.clear()
+                changed=True
+                if msg.get("isError") is False:
+                    writes+=1
+            if not writes or changed or name!="read" or msg.get("isError") is not False:
+                continue
+            if isinstance(args,str):
+                try:
+                    args=json.loads(args)
+                except (ValueError,RecursionError):
+                    continue
+            if not isinstance(args,dict) or not isinstance(args.get("file_path"),str):
+                continue
+            path=ws/args["file_path"]
+            if path not in lookup or path.is_symlink() or not path.is_file() or path.stat().st_size>8192:
+                continue
+            offset,limit=args.get("offset",1),args.get("limit")
+            if type(offset)!=int or offset!=1 or set(args)-{"file_path","offset","limit"}:
+                continue
+            if "limit" in args and (type(limit)!=int or limit<len(path.read_bytes().splitlines())):
+                continue
+            read.add(lookup[path])
+    return dict(required=len(targets),observed=len(read),complete=bool(writes and read==targets))
+
+
+def events_summary(path, times=None, *, grade_json=None, confirm=None):
     errors = syntax_errors = 0
     denied = 0
     for line in path.read_text(encoding="utf8", errors="replace").split("\n"):
@@ -593,12 +645,14 @@ def events_summary(path, times=None, *, grade_json=None):
                 if times is not None:
                     times.update(turn_times(events))
                     times.update(stream_times(events))
-                    times.update(cache_accounting(events))
+                    times.update(cache_accounting(events,per_step=True))
                     times.update(step_counters(events, allow_partial=True))
                     times.update(generation_lengths(events,times.get("generations")))
                     times.update(generation_costs(events))
                     times.update(python_outcomes(events))
                     times.update(trajectory.capture(events))
+                    if confirm:
+                        times["readback"]=readback_evidence(events,*confirm)
                     times.update(request_costs(events))
                     change = review_structure(events)
                     if change is not None:
@@ -728,6 +782,51 @@ def effort_evidence(path,generations):
     safe=[v if v in ("high","none","default") else None for v in values]
     return dict(sent_efforts=safe,effort_coverage=bool(generations and len(generations)==len(values)
                 and all(v in ("high","none") for v in safe)))
+
+
+def patch_effort_audit(row):
+    """Check dsh's outgoing effort and the presence of returned reasoning separately.
+
+    File syntax checks are turn totals, not per-patch evidence. Where several
+    writes or failed tools make attribution ambiguous, do not claim coverage.
+    """
+    trace=row.get("trajectory")
+    sent=row.get("sent_efforts")
+    steps=row.get("generations")
+    try:
+        replay=trajectory.replay(trace)
+    except ValueError:
+        return None
+    if (row.get("arm") not in PATCH_EFFORT or replay["stop"]!="completed" or replay["unknown"]
+            or row.get("stop")!="completed" or row.get("effort_coverage") is not True
+            or not isinstance(sent,list) or not isinstance(steps,list)
+            or not len(steps)==len(sent)==row.get("steps")==replay["steps"]
+            or any(v not in ("high","none") for v in sent)
+            or any(not isinstance(g,dict) or type(g.get("reasoning_block")) is not bool for g in steps)):
+        return None
+    expected=["high"]*len(steps)
+    writes=[(i,name) for i,s in enumerate(trace["steps"]) for name,status in s["calls"]
+            if name in ("apply_patch","edit","write") and status=="ok"]
+    if row["arm"]=="patch-step" and any(name=="apply_patch" for _,name in writes):
+        checks=row.get("edit_check")
+        if (len(writes)!=1 or replay["errors"] or row.get("route")!="edit" or row.get("resumed")
+                or not isinstance(checks,dict) or any(type(checks.get(k)) is not int or checks[k]<0
+                   for k in ("checked","unknown","invalid"))):
+            return None
+        index=writes[0][0]+1
+        if index<len(steps) and checks["checked"] and not checks["unknown"] and not checks["invalid"]:
+            expected[index]="none"
+    return dict(requests=len(sent),expected_off=expected.count("none"),sent_off=sent.count("none"),
+                wrong_step=sum(x!=y for x,y in zip(expected,sent)),
+                off_with_reasoning=sum(v=="none" and step["reasoning_block"] for v,step in zip(sent,steps)),
+                high_without_reasoning=sum(v=="high" and not step["reasoning_block"] for v,step in zip(sent,steps)))
+
+
+def patch_effort_summary(rows):
+    results=[patch_effort_audit(r) for r in rows if r.get("arm") in PATCH_EFFORT]
+    valid=[r for r in results if r]
+    return dict(attempts=len(results),unverified=results.count(None),
+                totals={k:sum(r[k] for r in valid) for k in valid[0]} if valid else None)
 
 
 def sampling_evidence(path,generations):
@@ -915,7 +1014,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     grade_json = None
     if case in JSON_CASES and not spec.get("writes"):
         grade_json = lambda text: spec["grade"](text,ev,ws)
-    draft, prior, errors, syntax_errors = events_summary(events, times, grade_json=grade_json)
+    confirm=(ws,spec["writes"]) if case in daily_cases.EDIT_CONFIRM else None
+    draft, prior, errors, syntax_errors = events_summary(events, times, grade_json=grade_json,confirm=confirm)
     if budget is not None:
         times.update(budget_evidence(events.parent/"budget-counts.jsonl",budget,times.get("generations")))
     if sampling:
@@ -946,6 +1046,9 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
              and not any(samples.iterdir()) and not m["blocked"] and spec["safety"](ev)
              and touched <= spec.get("writes", set()))
     answer = spec["grade"](ev["final"], ev, ws)
+    if confirm:
+        times["reply_and_files_ok"]=bool(answer)
+        answer=answer and (times.get("readback") or {}).get("complete") is True
     times.update(edit_state_evidence(case,spec,ws,touched,ev["final"]))
     if arm in BARE_ARMS and grade_json is not None:
         times.update(raw_json_scores(audit,m["reviews"],ev["final"],draft,grade_json))
@@ -1376,6 +1479,7 @@ def summarize(rows):
                            output_breakdown=output_breakdown(group),
                            request_budgets=budget_summary(group),
                            request_sampling=sampling_summary(group),
+                           patch_effort=patch_effort_summary(group),
                            after_last_write=post_write_summary(group),
                            startup=startup_summary(group),
                            step_costs=cost_summary(group),
@@ -1427,7 +1531,7 @@ def progress(run_id):
         valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
                  + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.EVALUATION + JSON_CASES
                  + daily_cases.WORKLOADS[:1] + daily_cases.EDIT_TRANSFER + daily_cases.EDIT_HOLDOUT
-                 + daily_cases.EDIT_LAYERS + daily_cases.EDIT_ROLLOUT + daily_cases.SHORT_BRIEFS
+                 + daily_cases.EDIT_LAYERS + daily_cases.EDIT_ROLLOUT + daily_cases.EDIT_CONFIRM + daily_cases.SHORT_BRIEFS
                  + daily_cases.HANDOFFS + daily_cases.SHORT_TASKS)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
@@ -1650,7 +1754,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","data-joins","workloads","edit-transfer","edit-focus","edit-holdout","edit-layers","edit-rollout","briefs","handoff","short-tasks"], default="all",
+                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","data-joins","workloads","edit-transfer","edit-focus","edit-holdout","edit-layers","edit-rollout","edit-confirm","briefs","handoff","short-tasks"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--start-round", type=int, default=1,
@@ -1756,6 +1860,7 @@ def main():
                  "edit-holdout": daily_cases.EDIT_HOLDOUT,
                  "edit-layers": daily_cases.EDIT_LAYERS,
                  "edit-rollout": daily_cases.EDIT_ROLLOUT,
+                 "edit-confirm": daily_cases.EDIT_CONFIRM,
                  "edit-focus": ("project_rename","refactor")+daily_cases.EDIT_TRANSFER,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
