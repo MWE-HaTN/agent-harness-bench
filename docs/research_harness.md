@@ -268,6 +268,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
 
+[Guard 28](../results/published/edit-catalog-20261215/REPORT.md) · 4.005 → 1.981 ký tự danh mục. Sau hai vòng trên bốn đề sửa tệp, thời gian giảm 23,84 giây. Bỏ trọn đề dự án 14 tệp ở cả hai nhánh thì tăng 6,63 giây. Hai đề mới đều đạt và tăng 25,67 giây. Cộng 10 cặp, lệnh trùng tăng 5 → 10, token trừ đọc cache giảm 1,6%. Giữ danh mục đầy đủ.
+
 [Guard 27](../results/published/edits-20261215/REPORT.md) · Sáu cặp sửa mã CLI tăng 5/6 → 6/6. Thời gian 191,76 → 117,14 giây, 42 → 30 bước, tổng token 463.961 → 206.741. Cùng đạt ở năm cặp thì token sau khi trừ đọc cache tăng 35.971 → 43.624. Một bản nháp đúng bị bọc thêm nội dung khi đối chứng tự kiểm, cũng trong phiên đã có một lần gọi ngoài phạm vi bị từ chối. Bản thử giảm quyền và kiểm cú pháp sau sửa cùng lúc, chưa tách riêng hai hiệu ứng. Web thử ba bài chỉ đọc, chưa có bằng chứng sửa tệp trên Web.
 
 [Guard 26, 39 lượt chấm](../results/published/exclusive-20261215/REPORT.md) · Trong sáu cặp CLI có điều kiện nguồn độc quyền, thời gian giảm 319,52 → 242,92 giây và token giảm 195.211 → 171.389. Năm cặp không được cấp biến mới lại tăng 158,28 giây. Cả 11 cặp cùng đạt, đầu vào sau trừ đọc cache giảm 1.898 token nhưng đầu ra tăng 14.974 token. Web cùng đạt 4/5, bản thử mất 620,763 giây so với 264,806 giây. Ngay trên ba bài cùng đạt, bản thử vẫn chậm hơn 70,541 giây. Một lần lỗi đo CLI được tách riêng. Không bật chế độ này trên Web.

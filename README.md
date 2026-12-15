@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Guard 27 · Qwen 4](results/published/edits-20261215/REPORT.md)** · CLI đạt 14/14 so với 13/14, giảm 23,0% thời gian và 46,1% tổng token. Trừ đọc cache chỉ giảm 1,3%. Web chỉ đọc đạt 3/3.
+**[Guard 28 · Qwen 4](results/published/edit-catalog-20261215/REPORT.md)** · Hai nhánh đạt 10/10 cặp sửa mã. Danh mục ngắn tốn thêm 1,83 giây và tăng lệnh trùng từ 5 lên 10. Giữ Guard 27. Bài hằng ngày đạt 3/5.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Danh mục skill khi sửa mã](results/published/edit-catalog-20261215/REPORT.md) | 31 | 8 cặp lặp, 2 cặp trên đề mới về báo cáo và SOC, 2 cặp đối soát và 7 lượt hồi quy |
 | [Kiểm tra sau sửa](results/published/edits-20261215/REPORT.md) | 33 | 14 cặp CLI, 2 đề Claude và 3 phiên Web. Có 6 cặp sửa mã, hai đề mới lặp hai vòng và một bản nháp đúng bị sửa sai ở đối chứng |
 | [Văn bản khi giới hạn nguồn](results/published/exclusive-20261215/REPORT.md) | 39 | 11 cặp CLI, 7 lượt hồi quy, 5 cặp Web, một lỗi bộ đo ghi riêng và phép đo độ trễ theo bước |
 | [Phục hồi sau lỗi tính toán](results/published/recovered-20261215/REPORT.md) | 24 | 7 cặp CLI gồm hai đề mới, 7 lượt hồi quy, 3 phiên Web và 12 lượt tự kiểm lịch sử |

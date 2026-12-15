@@ -1083,6 +1083,26 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        targets={"project_rename":6,"refactor":2,"config_contract":3,"keyword_migration":4,
+                 "result_schema":7,"soc_retention":3}
+        for name,expected,rounds in (("edit-focus",("project_rename","refactor")+cases.EDIT_TRANSFER,2),
+                                     ("edit-holdout",cases.EDIT_HOLDOUT,1),("reconciliation",cases.RECONCILIATION,1)):
+            group=records("edit-catalog",name,2*len(expected)*rounds)
+            order=[(n,a,i+1) for i in range(rounds) for j,n in enumerate(expected)
+                   for a in (("checked-edit","lean-edit") if (i+j)%2==0 else ("lean-edit","checked-edit"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in group],order)
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(expected)*rounds)
+            self.assertEqual(len(set(r["fixture_sha256"] for r in group)),len(expected))
+            for row in group:
+                if row["case"] in targets:
+                    self.assertEqual(row["edit_check"],dict(checked=targets[row["case"]],invalid=0,unknown=0))
+                    self.assertEqual(row["max_catalog_trim"],2024 if row["arm"]=="lean-edit" else 0)
+                    self.assertEqual(row["startup"]["context_chars"]["skill-catalog"]+row["max_catalog_trim"],4005)
+                else:
+                    self.assertEqual(row["max_catalog_trim"],0)
+        for name,expected in (("daily",cases.NAMES),("archive",runner.ARCHIVE)):
+            group=records("edit-catalog",name,len(expected))
+            self.assertEqual([(r["case"],r["arm"]) for r in group],[(n,"lean-edit") for n in expected])
         coding = []
         for name,expected,rounds in (("workloads",cases.WORKLOADS,1),("daily",cases.NAMES,1),
                                      ("edit-transfer",cases.EDIT_TRANSFER,2),("reconciliation",cases.RECONCILIATION,1)):

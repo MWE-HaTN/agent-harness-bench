@@ -38,6 +38,24 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_briefs_have_no_inputs_or_tools_and_only_review_on_overflow(self):
+        for name in web_eval.BRIEFS:
+            _,files,_,writes,skills=web_eval.brief_task(name)
+            self.assertFalse(files or writes or skills)
+        with self.assertRaises(ValueError):
+            web_eval.brief_task("refactor")
+        row=dict(scope="text",triggered=False,n=0)
+        self.assertEqual(web_eval.brief_audit([row],"checked-edit",False),row)
+        valid=dict(row,lengthCheck=dict(words=12,max=12,language="en",over=False))
+        self.assertEqual(web_eval.brief_audit([valid],"word-limit",False),valid)
+        long=dict(row,triggered=True,lengthCheck=dict(words=13,max=12,language="en",over=True))
+        end={"selfCheck":"đã kiểm xong, cho dừng"}
+        self.assertEqual(web_eval.brief_audit([long,end],"word-limit",True),long)
+        for trace in ([valid,end],[long],[dict(long,n=1),end],[dict(long,scope="edit"),end],
+                      [dict(long,lengthCheck=valid["lengthCheck"]),end],[long,{}]):
+            with self.assertRaises(RuntimeError):
+                web_eval.brief_audit(trace,"word-limit",True)
+
     def test_review_guard_evidence_matches_actual_turn(self):
         audit = dict(focused=True,listed=True,exclusive=True,sourceReview="trajectory",triggered=True)
         end = dict(selfCheck="đã kiểm xong, cho dừng")

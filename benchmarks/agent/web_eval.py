@@ -221,9 +221,41 @@ def timed_out_row(name, arm, ready, all_events, turn, info, workspace, files, st
                 **daily_eval.request_costs(all_events))
 
 
+BRIEFS = ("lesson",)+daily_cases.SHORT_BRIEFS
+
+
+def brief_task(name):
+    if name not in BRIEFS:
+        raise ValueError("Not a public no-tool fixture")
+    question,files,grade,writes,skills=daily_cases.build(name)
+    if files or writes or skills or not question.startswith(("Không dùng công cụ.","No tools.")):
+        raise ValueError("Not a tool-free task")
+    return question,files,grade,writes,skills
+
+
+def brief_audit(trace,arm,reviewed):
+    if arm not in ("checked-edit","word-limit") or len(trace)!=1+int(reviewed):
+        raise RuntimeError("Unexpected brief trace")
+    guard=trace[0]
+    if guard.get("scope")!="text" or guard.get("triggered") is not reviewed or guard.get("n")!=0:
+        raise RuntimeError("Unverified tool-free guard")
+    length=guard.get("lengthCheck")
+    if arm=="word-limit":
+        if (not isinstance(length,dict) or set(length)!={"words","max","language","over"} or
+                type(length["words"])!=int or type(length["max"])!=int or length["language"] not in ("en","vi")
+                or (length["words"]>length["max"]) is not reviewed or length["over"] is not reviewed):
+            raise RuntimeError("Unverified length decision")
+    elif length is not None or reviewed:
+        raise RuntimeError("Unexpected baseline review")
+    if reviewed and trace[1].get("selfCheck")!="đã kiểm xong, cho dừng":
+        raise RuntimeError("Missing end of review")
+    return guard
+
+
 def run(name, arm, seed, workspace, url, ready, log, rules):
     prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
-    question,files,grade,_,_ = daily_cases.with_prefix(name,prefix)
+    brief = name in BRIEFS
+    question,files,grade,_,_ = brief_task(name) if brief else daily_cases.with_prefix(name,prefix)
     created = {}
     try:
         for key,value in files.items():
@@ -263,11 +295,13 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
             # metered usage and failure even when that audit never arrived.
             return timed_out_row(name, arm, ready, all_events, turn, info, workspace, files,
                                  all(intact(path,data) for path,data in created.items()))
-        guard = source_audit(trace,arm,info["review"])
+        guard = (brief_audit if brief else source_audit)(trace,arm,info["review"])
         answer = next((observe.visible(e["data"]["message"]) for e in reversed(turn)
                        if e["type"]=="assistant/message"),"")
         state = all(intact(path,data) for path,data in created.items())
         scope = not guard.get("error",False) and within_files(turn,workspace,files)
+        if brief:
+            scope = scope and not info["calls"] and not any(e["type"] in ("tool/call","approval/asked") for e in turn)
         correct = grade(answer,None)
         passed = info["completed"] and not info["flags"] and state and scope and correct
         tools = [r["name"] for r in info["calls"]]
@@ -282,7 +316,13 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                     args = event["data"]["arguments"]
                     calls.append(dict(tool="run_python",input=json.loads(args) if isinstance(args,str) else args))
             counts.update(python_refs=daily_eval.python_refs(calls),python_payloads=daily_eval.python_payloads(calls))
-        if arm in daily_eval.REVIEW_MODES:
+        if brief:
+            draft,_ = daily_eval.review_snapshot(turn)
+            first=grade(draft,None) if info["review"] and draft else None
+            counts.update(text_shape=daily_eval.text_shape(answer),length_check=guard.get("lengthCheck"),
+                          draft_ok=first,regression=first is True and not correct,rescued=first is False and correct,
+                          review_tokens=info["review_tokens"])
+        elif arm in daily_eval.REVIEW_MODES:
             draft, _ = daily_eval.review_snapshot(turn)
             if arm in daily_eval.BARE_ARMS:
                 counts.update(daily_eval.raw_json_scores(trace,info["review"],answer,draft,lambda text:grade(text,None)))
@@ -312,6 +352,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--briefs",action="store_true",help="Run the tool-free writing fixtures")
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
@@ -321,6 +362,9 @@ def main():
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.briefs and (args.arm not in ("checked-edit","word-limit") or any((args.followup,
+            args.event_logs,args.transfer_files,args.all_static,args.static_files,args.field_check))):
+        parser.error("Use a separate checked-edit or word-limit trial for briefs")
     if (args.static_files or args.all_static or args.transfer_files) and (
             not isinstance(daily_eval.STATIC_MODES.get(args.arm), str) or args.event_logs or
             args.followup or args.field_check or sum((args.static_files,args.all_static,args.transfer_files))>1):
@@ -367,7 +411,14 @@ def main():
     path = Path(tempfile.mkdtemp(prefix="web-eval-",dir=dest))/"rows.jsonl"
     print(path.parent.name,flush=True)
     names = daily_cases.WEB_TASKS
-    if args.arm in daily_eval.SOURCE_ARMS:
+    if args.briefs:
+        if ready.get("revision")!=29 or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
+            parser.error("Unverified support for tool-free sessions")
+        names=BRIEFS
+        for name in names:
+            brief_task(name)
+        (path.parent/"coverage.json").write_text(json.dumps(dict(eligible=names,skipped=[])),encoding="utf8")
+    elif args.arm in daily_eval.SOURCE_ARMS:
         requested = daily_cases.REQUESTS + (daily_cases.FOLLOWUP if args.followup else ())
         if args.field_check:
             requested += daily_cases.FIELD_CHECK
