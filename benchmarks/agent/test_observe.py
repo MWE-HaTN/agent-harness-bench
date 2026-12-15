@@ -104,6 +104,9 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(web_eval.eligible_requests("fresh",ready,names),list(names))
         prior = dict(ready,sourceClause="first")
         self.assertEqual(web_eval.eligible_requests("fresh",prior,names),list(names[1:]))
+        streams = cases.LINE_LOGS
+        self.assertEqual(web_eval.eligible_requests("fresh",ready,streams),list(streams))
+        self.assertEqual(web_eval.eligible_requests("fresh",prior,streams),[])
         with self.assertRaises(ValueError):
             web_eval.eligible_requests("fresh",dict(ready,revision=20),names)
 

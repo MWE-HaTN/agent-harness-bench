@@ -316,7 +316,7 @@ def main():
         if args.field_check:
             requested += daily_cases.FIELD_CHECK
         if args.event_logs:
-            requested = daily_cases.EVENT_LOGS
+            requested = tuple(dict.fromkeys(daily_cases.EVENT_LOGS + daily_cases.LINE_LOGS))
         names = eligible_requests(seed, ready, requested)
         coverage = dict(eligible=names,skipped=[name for name in requested if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")
