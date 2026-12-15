@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput } from './answer-check.mjs?output-v1'
-import { installFileFocus } from './file-focus.mjs?scope-v11'
+import { installFileFocus } from './file-focus.mjs?scope-v12'
 import { readWorker } from './read-worker.mjs'
 
 export const name = 'agent-guard'
@@ -47,7 +47,7 @@ export function apply(ctx, config = {}) {
       ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus,
       ['direct', 'data'].includes(config.listedReads) ? config.listedReads : config.listedReads === true,
       config.compactCatalog, config.readFirst === true, config.skipFileLinks === true, config.explicitSources === true,
-      config.textInput === true) : undefined
+      config.textInput === 'streams' ? 'streams' : config.textInput === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -102,6 +102,11 @@ export function apply(ctx, config = {}) {
   }
   ctx.on('tools/pre-execute', async (exec, next) => {
     const scope = focused?.get(exec.agent)
+    if (exec.name === 'mcp__agent_tools__run_python' && exec.arguments &&
+        Object.hasOwn(exec.arguments, '_turn_text')) {
+      if (scope) scope.denied = scope.error = true
+      return {kind:'deny', reason:'Tham số dữ liệu nội bộ không dành cho model.'}
+    }
     if ((scope?.scope || scope?.readFence) && (!scope.permitted.includes(exec.name) ||
         (scope.hold && exec.name === 'mcp__agent_tools__run_python'))) {
       scope.error = true

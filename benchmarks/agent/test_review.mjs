@@ -86,13 +86,13 @@ test('Delay read-only review, keep mixed-tool review', async () => {
 import { offlineFiles, taskScope } from '../../harness/guard/file-focus.mjs'
 import { readText } from '../../harness/guard/read-text.mjs'
 
-function textRig(files=['a.csv']) {
+function textRig(files=['a.csv'],streams=false) {
   let tool, live=true
   const name = 'mcp__agent_tools__run_python'
   const agent = {ctx:{tools:{get:()=>({name,execute:args=>args}),
     register(def){tool=def;return ()=>{tool=undefined}}}}}
   const state={files,permitted:[name]}
-  const cache=readText(agent,state,()=>live)
+  const cache=readText(agent,state,()=>live,streams)
   function read(file, value={}, options={}) {
     const exec={name:'read',token:{},agent,arguments:{file_path:file}}
     cache.start(exec)
@@ -123,6 +123,17 @@ test('Python receives only current, complete, authenticated read results',()=>{
   b.read('a.csv')
   b.read('a.csv')
   assert.equal(b.tool,undefined)
+})
+
+test('Read streams carry only cached inputs and reject model-provided snapshots',async()=>{
+  const r=textRig(['a.csv'],true)
+  r.read('a.csv')
+  const code="print(open('a.csv').read())"
+  assert.deepEqual(r.tool.execute({code},{agent:r.agent})._turn_text,{'a.csv':'Hà Nội'})
+  const {agent,hooks}=rig()
+  const decision=await hooks['tools/pre-execute']({agent,name:'mcp__agent_tools__run_python',
+    arguments:{code,_turn_text:{'a.csv':'x'}}},()=>assert.fail())
+  assert.equal(decision.kind,'deny')
 })
 
 test('Partial windows, stale results, other files and malformed text never reach Python',()=>{

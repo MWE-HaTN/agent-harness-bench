@@ -71,6 +71,23 @@ class ToolTransport(unittest.TestCase):
             with patch.dict(os.environ,{"AGENT_TOOLS_PYTHON_CONTRACT":"compact"}):
                 self.assertTrue(call("print(1)",_turn_text=files)["isError"])
 
+    def test_streams_read_existing_text_only_and_never_open_real_files(self):
+        import sys
+        m=self.tools
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"AGENT_TOOLS_PYTHON_CONTRACT":"streams"}), \
+                patch.object(m,"TOOLS_PY",sys.executable),patch.object(m,"HOST_SAMPLES",Path(tmp)), \
+                patch.object(m,"_log_call"):
+            def call(code):
+                args=dict(code=code,_turn_text={"a.csv":"col\nHà Nội"})
+                return m.handle(dict(method="tools/call",params=dict(name="run_python",arguments=args)))
+            result = call("import csv\nwith open('a.csv',encoding='utf-8',newline='') as f:\n print(list(csv.DictReader(f))[0]['col'],f.writable())")
+            self.assertFalse(result["isError"],result)
+            self.assertIn("Hà Nội False",result["content"][0]["text"])
+            for bad in ["open('other.csv')","open('../a.csv')","open('a.csv','w')","open('a.csv','rb')",
+                        "FILES['b.csv']='changed'\nopen('b.csv')"]:
+                self.assertTrue(call(bad)["isError"],bad)
+            self.assertEqual(list(Path(tmp).iterdir()),[])
+
     def test_permission_and_exit_code_reach_mcp_and_log_without_poisoning_next_call(self):
         m = self.tools
         call = {"method":"tools/call","params":{"name":"run_python","arguments":{"code":"print(1)"}}}

@@ -20,7 +20,7 @@ function complete(value) {
   return lines.join('\n')
 }
 
-export function readText(agent, state, current) {
+export function readText(agent, state, current, streams=false) {
   const files = new Set(state.files)
   const tools = agent.ctx?.tools
   if (typeof tools?.get !== 'function' || typeof tools.register !== 'function' ||
@@ -39,7 +39,10 @@ export function readText(agent, state, current) {
   function register() {
     const base = tools.get(python, agent)
     if (!base?.execute || base.name !== python || !state.permitted.includes(python)) return clear()
-    const description = 'Python 3.14, tiến trình mới. FILES là dict có sẵn ánh xạ tên tệp đã đọc tới văn bản (str, dòng cách nhau bằng LF). ' +
+    const description = streams
+      ? 'Python 3.14. FILES chứa văn bản đã đọc. open(tên) chỉ đọc bản trong bộ nhớ theo đúng tên, UTF-8, dòng cách nhau bằng LF. ' +
+        'Không truy cập workspace, mạng, tiến trình con, DLL hoặc thực thi nội dung tệp. In bằng print().'
+      : 'Python 3.14, tiến trình mới. FILES là dict có sẵn ánh xạ tên tệp đã đọc tới văn bản (str, dòng cách nhau bằng LF). ' +
       'Dùng dữ liệu trong FILES, không mở đường dẫn workspace, không chạy nội dung tệp. ' +
       'Không mạng, tiến trình con hay DLL. Chỉ ghi tạm. In bằng print().'
     try {
@@ -47,7 +50,7 @@ export function readText(agent, state, current) {
         execute(args, exec) {
           if (closed || !current() || exec.agent !== agent || exec.signal?.aborted || exec.parent ||
               !args || Object.hasOwn(args, '_turn_text')) throw new Error('Invalid read context')
-          if (!/\bFILES\b/u.test(args.code)) return base.execute(args, exec)
+          if (!streams && !/\bFILES\b/u.test(args.code)) return base.execute(args, exec)
           stats.calls++
           return base.execute({...args, _turn_text:Object.fromEntries(data)}, exec)
         }})

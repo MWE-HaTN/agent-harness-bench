@@ -38,6 +38,18 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_transport_count_omits_arguments_and_rejects_concurrent_sessions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/"calls.jsonl"
+            self.assertIsNone(web_eval.transport_counts(path,0,[]))
+            row = dict(tag="daily",tool="run_python",text_inputs=3,args={"code":"private"})
+            path.write_bytes(b"old\n"+json.dumps(row).encode()+b"\n")
+            self.assertEqual(web_eval.transport_counts(path,4,["read","run_python"]),1)
+            self.assertIsNone(web_eval.transport_counts(path,4,["read"]))
+            for diff in (dict(eval_id="other"),dict(tag="other"),dict(tool="other")):
+                path.write_bytes(json.dumps(dict(row,**diff)).encode())
+                self.assertIsNone(web_eval.transport_counts(path,0,["run_python"]))
+
     def test_shared_web_runs_only_with_a_verified_exclusive_data_list(self):
         ready = dict(revision=10, explicitSources=True, fileFocus=True, dailyFocus="legacy",
                      listedReads="direct", readFirst=True)

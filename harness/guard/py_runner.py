@@ -76,10 +76,29 @@ with open(code_path, "r", encoding="utf-8") as f:
     src = f.read()
 code_obj = compile(src, "<agent>", "exec")
 g = {"__name__": "__main__", "__builtins__": __builtins__}
-if sys.argv[4:] == ["--text-stdin"]:
+if sys.argv[4:] in (["--text-stdin"], ["--read-streams"]):
     import json
     # Transport only. Never concatenate file contents with executable code.
-    g["FILES"] = json.loads(sys.stdin.buffer.read(65537).decode("utf8"))
+    raw = sys.stdin.buffer.read(65537)
+    if len(raw) > 65536:
+        raise ValueError("Text input too large")
+    texts = json.loads(raw.decode("utf8"))
+    g["FILES"] = texts.copy()
+    if sys.argv[4] == "--read-streams":
+        import io
+
+        def text_open(file, mode="r", buffering=-1, encoding=None, errors=None, newline=None,
+                      closefd=True, opener=None):
+            # Only this script namespace has a virtual open. Never resolve a path,
+            # delegate to the real open or modify Python's builtins or audit hook.
+            if (type(file) is not str or file not in texts or mode not in ("r","rt","tr")
+                    or buffering != -1 or opener is not None or closefd is not True
+                    or errors not in (None,"strict") or (encoding or "utf-8").lower() not in ("utf-8","utf8")):
+                raise PermissionError("[rào chắn] chỉ đọc văn bản UTF-8 theo đúng tên có trong FILES")
+            buf = io.BufferedReader(io.BytesIO(texts[file].encode("utf8")))
+            return io.TextIOWrapper(buf, encoding="utf8", newline=newline)
+
+        g["open"] = text_open
 os.chdir(tmp)
 sys.addaudithook(hook)
 started = True

@@ -212,7 +212,7 @@ def _policy(code):
 
 
 def _text_input(files):
-    if (ENV("AGENT_TOOLS_PYTHON_CONTRACT") != "snapshot" or MODE != "host"
+    if (ENV("AGENT_TOOLS_PYTHON_CONTRACT") not in ("snapshot","streams") or MODE != "host"
             or type(files) is not dict or not 1 <= len(files) <= 16):
         raise ValueError("Invalid text input")
     for key, value in files.items():
@@ -243,7 +243,8 @@ def host_run_python(code, t, files=None):
         try:
             command = [TOOLS_PY, "-I", "-X", "utf8", str(GUARD / "py_runner.py"), str(cf), tmp, str(HOST_SAMPLES)]
             if payload is not None:
-                command.append("--text-stdin")
+                streams = ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "streams"
+                command.append("--read-streams" if streams else "--text-stdin")
                 LAST["text_inputs"] = len(files)
             rc, so, se = _host_run(command, stdin=payload, timeout=t, env_extra={"TEMP": tmp, "TMP": tmp}, cwd=tmp)
         except subprocess.TimeoutExpired:
@@ -815,7 +816,7 @@ def tool_description(name, default):
     if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "values":
         return ("Python 3.14 trên máy thật, tiến trình mới mỗi lần. Chỉ ghi tệp tạm tương đối. "
                 "Không mạng, tiến trình con, DLL hay thực thi mẫu.")
-    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") in ("compact","snapshot"):
+    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") in ("compact","snapshot","streams"):
         return ("Python 3.14 trên máy thật, mỗi lần là tiến trình mới. Không có quyền đọc thư mục làm việc. "
                 "Đầu vào là dữ liệu trong code hoặc mẫu chỉ đọc ở /samples/<sha256>. "
                 "Chỉ ghi tệp tạm tương đối. Không mạng, tiến trình con, DLL hay thực thi mẫu. In kết quả bằng print().")

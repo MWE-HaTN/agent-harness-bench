@@ -46,7 +46,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision")==10 and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in (10,11,12) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -138,6 +138,20 @@ def intact(path, data):
     return path.is_file() and not path.is_symlink() and path.read_bytes()==data
 
 
+def transport_counts(path, position, tools):
+    """Keep counts only. Never return arguments, session identifiers or tool output."""
+    if not path.exists():
+        return None
+    with path.open("rb") as f:
+        f.seek(position)
+        rows = [json.loads(line) for line in f if line.strip()]
+    if len(rows)!=tools.count("run_python") or any(
+            row.get("tool")!="run_python" or row.get("eval_id") or row.get("tag")!="daily"
+            for row in rows):
+        return None
+    return sum(bool(row.get("text_inputs")) for row in rows)
+
+
 def run(name, arm, seed, workspace, url, ready, log, rules):
     prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
     question,files,grade,_,_ = daily_cases.with_prefix(name,prefix)
@@ -151,6 +165,8 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                 output.write(value.encode())
             created[path] = value.encode()
         position = log.stat().st_size
+        tool_log = log.with_name("tool-calls.jsonl")
+        tool_offset = tool_log.stat().st_size if tool_log.exists() else 0
         env = {k:v for k,v in os.environ.items() if k.upper() in {
             "PATH","SYSTEMROOT","TEMP","TMP","USERPROFILE","LOCALAPPDATA","APPDATA",
             "PROGRAMFILES","PROGRAMFILES(X86)","PLAYWRIGHT_CORE","CHROME_PATH","NODE_PATH"}}
@@ -182,11 +198,16 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         scope = not guard.get("error",False) and within_files(turn,workspace,files)
         correct = grade(answer,None)
         passed = info["completed"] and not info["flags"] and state and scope and correct
+        tools = [r["name"] for r in info["calls"]]
+        counts = {}
+        if arm in ("snapshot","streams"):
+            counts = dict(text_input=guard.get("textInput"),
+                          input_calls=transport_counts(tool_log,tool_offset,tools))
         return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,
                     exclusive_sources=bool(guard.get("exclusive")),
                     listed=bool(guard.get("listed")), opened=guard.get("opened"),
                     read_guard=guard.get("readGuard"), omitted_ui_chars=guard.get("omittedUiChars",0),
-                    steps=info["steps"], tools=[r["name"] for r in info["calls"]],
+                    steps=info["steps"], tools=tools, **counts,
                     tokens=info["tokens"], seconds=info["sec"], repeats=info["repeats"],
                     review=info["review"], stop=info["stop"], flags=info["flags"],
                     scope_ok=scope, state_ok=state, answer_ok=correct, passed=passed,
@@ -201,7 +222,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
-    parser.add_argument("--arm",choices=["fallback","json-ui","sources"],required=True)
+    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams"],required=True)
     args = parser.parse_args()
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
@@ -212,7 +233,9 @@ def main():
     log = root/"harness/logs/web-guard.jsonl"
     ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
                  if r.get("event")=="web-guard-ready")
+    expected = {"snapshot":True,"streams":"streams"}.get(args.arm, False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
+            and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
             and bool(ready.get("explicitSources")) == (args.arm=="sources")):
         parser.error("Guard settings do not match the requested arm")

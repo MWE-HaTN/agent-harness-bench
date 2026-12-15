@@ -25,7 +25,7 @@ RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
                  "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
-                 "sources":"legacy", "snapshot":"legacy"}
+                 "sources":"legacy", "snapshot":"legacy", "streams":"legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
@@ -33,7 +33,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "web-policy-ab": ["bounded", "staged"], "contract-ab": ["staged", "contract"],
                "filename-ab": ["contract","longfiles"], "title-ab":["contract","fallback"],
                "values-ab": ["fallback","values"], "sources-ab": ["fallback","sources"],
-               "snapshot-ab": ["fallback","snapshot"]}
+               "snapshot-ab": ["fallback","snapshot"], "streams-ab": ["fallback","streams"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -331,7 +331,7 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
-    local_title = title_baseline or arm in ("fallback", "values", "sources", "snapshot")
+    local_title = title_baseline or arm in ("fallback", "values", "sources", "snapshot", "streams")
     policy = "contract" if local_title or arm == "longfiles" else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
@@ -341,15 +341,15 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
     if arm == "sources":
         guard["explicitSources"] = True
-    if arm == "snapshot":
-        guard["textInput"] = True
+    if arm in ("snapshot","streams"):
+        guard["textInput"] = True if arm=="snapshot" else "streams"
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
         return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
-        compact_python=arm if arm in ("values","snapshot") else policy == "contract" if policy in ("staged", "contract") else None,
+        compact_python=arm if arm in ("values","snapshot","streams") else policy == "contract" if policy in ("staged", "contract") else None,
         local_title=local_title)
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
@@ -357,7 +357,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = {}
-    if arm == "snapshot":
+    if arm in ("snapshot","streams"):
         times["text_input"] = next((r["textInput"] for r in audit if r.get("textInput")),None)
         times["input_calls"] = sum(1 for r in e.metrics.entries(e.metrics.LOGS/"tool-calls.jsonl", trace)
                                    if r.get("text_inputs"))
