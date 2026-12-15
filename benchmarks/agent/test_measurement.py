@@ -88,6 +88,26 @@ class ToolTransport(unittest.TestCase):
                 self.assertTrue(call(bad)["isError"],bad)
             self.assertEqual(list(Path(tmp).iterdir()),[])
 
+    def test_line_records_through_host_paths(self):
+        import sys, hashlib
+        m=self.tools
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"AGENT_TOOLS_PYTHON_CONTRACT":"paths"}), \
+                patch.object(m,"TOOLS_PY",sys.executable),patch.object(m,"HOST_SAMPLES",Path(tmp)), \
+                patch.object(m,"_log_call"):
+            def run(key):
+                blob='{"n":4}\n{"n":3}\n'
+                digest=hashlib.sha256((Path(tmp)/key).as_posix().encode()).hexdigest()
+                args=dict(code=f"import json\nprint(sum(json.loads(r)['n'] for r in open({key!r})))",
+                          _turn_text={"text":{key:blob},"aliases":{digest:key}})
+                return m.handle(dict(method="tools/call",params=dict(name="run_python",arguments=args)))
+            for key in ("batch-01.jsonl","notes.NDJSON"):
+                result=run(key)
+                self.assertFalse(result["isError"],result)
+                self.assertEqual(result["content"][0]["text"].strip(),"7")
+            for key in ("../other.jsonl","sub/path.ndjson","notes.ndjson.exe","notes.jsonl:stream"):
+                self.assertTrue(run(key)["isError"],key)
+            self.assertEqual(list(Path(tmp).iterdir()),[])
+
     def test_paths_only_match_previously_read_inputs(self):
         import sys, hashlib
         m=self.tools
