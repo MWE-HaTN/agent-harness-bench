@@ -214,6 +214,24 @@ test('Review selection is scoped to one clean calculation with a complete JSON d
   for (const flags of [{turn:3},{error:true},{denied:true},{textInput:{}},{textInput:{ready:true,count:3,calls:2}}])
     assert.notEqual(check(clean,flags),'clean')
   assert.notEqual(check(clean,{},5),'clean')
+  const jsonCheck=(events,calls,opts={})=>sourceReviewReason({session:{snapshotEvents:()=>events}},
+    {turn:2,files:['a.csv','b.csv','c.csv'],textInput:{ready:true,count:3,calls},...opts},3+calls,'json')
+  const afterRead=[start,user,...reads]
+  const calc=event('tool/call',{name:'mcp__agent_tools__run_python',callId:'two'})
+  const finish=event('tool/result',{message:{toolCallId:'two',isError:false}})
+  const series=[...afterRead,call,result,calc,finish]
+  assert.equal(jsonCheck([...afterRead,answer('[]')],0),'clean')
+  assert.equal(jsonCheck([...series,answer('{}')],2),'clean')
+  assert.equal(jsonCheck(clean,1),'clean')
+  assert.equal(jsonCheck([...afterRead,answer('4')],0),'format')
+  assert.equal(jsonCheck([...series,answer('report {}')],2),'format')
+  for (const tail of [[call,calc,result,finish],[call,result,call,result],[call,result,calc],
+    [call,result,calc,event('tool/result',{message:{toolCallId:'two',isError:true}})]])
+    assert.notEqual(jsonCheck([...afterRead,...tail,answer('{}')],2),'clean')
+  assert.notEqual(jsonCheck([...afterRead,answer('[]')],0,{denied:true}),'clean')
+  assert.notEqual(jsonCheck([...afterRead,answer('[]')],0,{error:true}),'clean')
+  assert.notEqual(jsonCheck([...afterRead,user,answer('[]')],0),'clean')
+  assert.notEqual(check([...afterRead,answer('[]')],{textInput:{ready:true,count:3,calls:0}},3),'clean')
 })
 
 test('Explicit source constraints with JSON output narrow discovery without adding messages', async () => {

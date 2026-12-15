@@ -12,7 +12,7 @@ import { appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v2'
+import { inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v3'
 import { installFileFocus } from './file-focus.mjs?scope-v13'
 import { readWorker } from './read-worker.mjs'
 
@@ -81,8 +81,8 @@ export function apply(ctx, config = {}) {
       // response on scoped turns unless the public format checker found a defect.
       let sourceAudit = {}
       if (state?.scope && state.turn === ev.turn && !targeted) {
-        const reason = config.reviewSources === true && state.exclusive && !config.contractReview
-          ? sourceReviewReason(agent, state, n) : undefined
+        const reason = [true,'json'].includes(config.reviewSources) && state.exclusive && !config.contractReview
+          ? sourceReviewReason(agent, state, n, config.reviewSources) : undefined
         sourceAudit = {scope:state.scope, listed:!!state.files, exclusive:state.exclusive, sourceReview:reason,
           catalogSaved:state.catalogSaved, readGuard:state.readGuard, omittedUiChars:state.omittedUiChars, textInput:state.textInput,
           dataOnly:state.dataOnly || undefined, readFirst:state.readFirst, opened:state.readFirst && !state.hold, error:state.error}

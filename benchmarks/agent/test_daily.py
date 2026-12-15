@@ -10,6 +10,31 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_calculation_history_only_scores_successful_complete_json_after_turn(self):
+        def call(i):
+            return dict(type="tool/call",data=dict(name="mcp__agent_tools__run_python",callId=i))
+        def output(i,text,failed=False):
+            return dict(type="tool/result",data=dict(message=dict(toolCallId=i,isError=failed,
+                                       content=[dict(type="text",text=text)])))
+        first = dict(type="turn/start")
+        end = dict(type="turn/end")
+        check = dict(type="user/message",data=dict(source=dict(kind="agent-guard")))
+        events = [first,call("x"),call("y"),output("y","[1]"),output("x","[]"),
+                  check,call("z"),output("z","not JSON"),call("a"),output("a","[]",True)]
+        seen = []
+        def grade(text):
+            seen.append(text)
+            return text=="[1]"
+        self.assertIsNone(runner.calculation_history(events,grade))
+        self.assertFalse(seen)
+        labels = runner.calculation_history(events+[end],grade)
+        self.assertEqual(seen,["[1]","[]"])
+        self.assertEqual(labels,[dict(review=False,result="other_json"),dict(review=False,result="matches"),
+                                 dict(review=True,result="not_json"),dict(review=True,result="error")])
+        self.assertIsNone(runner.calculation_history([first,call("b"),end],grade))
+        self.assertIsNone(runner.calculation_history([first,output("u","[]"),end],grade))
+        self.assertEqual(runner.calculation_history([first,end],grade),[])
+
     def test_python_sequences_distinguish_calls_from_steps_and_duplicates(self):
         py = "run_python"
         rows = [{"calls":[py,py,"read",py],"duplicates":0}, {"tools":[py,"read",py]},

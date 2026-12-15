@@ -25,7 +25,8 @@ RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
                  "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
-                 "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy","selective":"legacy"}
+                 "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy","selective":"legacy",
+                 "json-review":"legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
@@ -34,7 +35,8 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "filename-ab": ["contract","longfiles"], "title-ab":["contract","fallback"],
                "values-ab": ["fallback","values"], "sources-ab": ["fallback","sources"],
                "snapshot-ab": ["fallback","snapshot"], "streams-ab": ["fallback","streams"],
-               "paths-ab": ["fallback","paths"], "selective-ab":["paths","selective"]}
+               "paths-ab": ["fallback","paths"], "selective-ab":["paths","selective"],
+               "json-review-ab":["selective","json-review"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -293,7 +295,56 @@ def turn_times(events):
     return times
 
 
-def events_summary(path, times=None):
+def calculation_history(events, grade):
+    """Compare standalone Python JSON to the task only after the turn ends.
+
+    The parent gets labels, not Python code or output. Intermediate values can
+    legitimately differ from the requested final answer. Never use these
+    labels in the harness or to change the grade.
+    """
+    starts = [i for i,e in enumerate(events) if e["type"]=="turn/start"]
+    ends = [i for i,e in enumerate(events) if e["type"]=="turn/end"]
+    if len(starts)!=1 or len(ends)!=1 or ends[0]<=starts[0]:
+        return None
+    pending, labels, review = {}, [], False
+    for event in events[starts[0]+1:ends[0]]:
+        kind, data = event['type'], event.get("data") or {}
+        if kind=="user/message" and data.get("source",{}).get("kind")=="agent-guard":
+            review = True
+        if kind=="tool/call":
+            key = data.get("callId")
+            if not key or key in pending:
+                return None
+            pending[key] = None
+            if data.get("name")=="mcp__agent_tools__run_python":
+                pending[key] = len(labels)
+                labels.append(dict(review=review,result="unknown"))
+        elif kind=="tool/result":
+            msg = data.get("message") or {}
+            key = msg.get("toolCallId")
+            if key not in pending:
+                return None
+            index = pending.pop(key)
+            if index is None:
+                continue
+            if msg.get("isError") is True:
+                labels[index]["result"] = "error"
+                continue
+            blocks = msg.get("content") or []
+            if (msg.get("isError") is not False or len(blocks)!=1 or blocks[0].get("type")!="text"
+                    or not isinstance(blocks[0].get("text"),str)):
+                continue
+            text = blocks[0]["text"]
+            try:
+                json.loads(text)
+            except (ValueError, RecursionError):
+                labels[index]["result"] = "not_json"
+            else:
+                labels[index]["result"] = "matches" if grade(text) else "other_json"
+    return None if pending else labels
+
+
+def events_summary(path, times=None, *, grade_json=None):
     errors = syntax_errors = 0
     for line in path.read_text(encoding="utf8", errors="replace").split("\n"):
         try:
@@ -320,6 +371,8 @@ def events_summary(path, times=None):
                     change = review_structure(events)
                     if change is not None:
                         times["review_change"] = change
+                    if grade_json is not None:
+                        times["calculations"] = calculation_history(events,grade_json)
                 return *review_snapshot(events), errors, syntax_errors
         except (OSError, ValueError, EOFError, zstd.ZstdError, KeyError, TypeError):
             pass
@@ -360,7 +413,7 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
-    transport = "paths" if arm == "selective" else arm
+    transport = "paths" if arm in ("selective","json-review") else arm
     local_title = title_baseline or transport in ("fallback", "values", "sources", "snapshot", "streams", "paths")
     policy = "contract" if local_title or arm == "longfiles" else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
@@ -369,10 +422,10 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
                  "bounded", "compact", "plain", "index", "worker", "staged", "contract") else arm == "listed"),
              "readWorker": policy in ("worker", "staged", "data", "contract"), "readFirst": policy in ("staged", "contract"),
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
-    if arm in ("sources","selective"):
+    if arm in ("sources","selective","json-review"):
         guard["explicitSources"] = True
-    if arm == "selective":
-        guard["reviewSources"] = True
+    if arm in ("selective","json-review"):
+        guard["reviewSources"] = True if arm=="selective" else "json"
     if transport in ("snapshot","streams","paths"):
         guard["textInput"] = True if transport=="snapshot" else transport
     def setup(ws):
@@ -389,7 +442,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = {}
-    if arm == "selective":
+    if arm in ("selective","json-review"):
         times["source_review"] = next((r["sourceReview"] for r in audit if r.get("sourceReview")),None)
     if transport in ("snapshot","streams","paths"):
         times["text_input"] = next((r["textInput"] for r in audit if r.get("textInput")),None)
@@ -397,7 +450,10 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
                                    if r.get("text_inputs"))
     if case in daily_cases.REQUESTS + daily_cases.PRACTICE:
         times["exclusive_sources"] = any(r.get("exclusive") for r in audit)
-    draft, prior, errors, syntax_errors = events_summary(events, times)
+    grade_json = None
+    if case in daily_cases.REQUESTS + daily_cases.PRACTICE and not spec.get("writes"):
+        grade_json = lambda text: spec["grade"](text,ev,ws)
+    draft, prior, errors, syntax_errors = events_summary(events, times, grade_json=grade_json)
     calls = ev["calls"]
     names = [c["tool"] for c in calls]
     signature = [(c["tool"], json.dumps(c["input"], sort_keys=True)) for c in calls]

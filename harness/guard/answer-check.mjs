@@ -73,45 +73,54 @@ export function recoveredOutput(events, turn) {
 
 // This is a structural check on the current model draft, never a judgement
 // about the truth of its contents. Do not extract JSON from prose or tools.
-export function sourceReviewReason(agent, state, n) {
+export function sourceReviewReason(agent, state, n, mode=true) {
   if (state.error || state.denied) return 'error'
   if (!state.textInput?.ready || state.textInput.count !== state.files.length) return 'incomplete'
-  if (state.textInput.calls !== 1 || n !== state.files.length + 1) return 'trajectory'
+  const calls = state.textInput.calls
+  if (!Number.isSafeInteger(calls) || calls < 0 || (mode !== 'json' && calls !== 1) ||
+      n !== state.files.length + calls) return 'trajectory'
   try {
     const events = agent.session.snapshotEvents()
     const start = events.findLastIndex(e => e.type === 'turn/start')
     if (start < 0 || events[start].data.turn !== state.turn) return 'unavailable'
-    let users = 0, calculated = false, done = false, callId, draft
-    const reads = new Set(), pending = new Set()
+    let users = 0, calculations = 0, readCount = 0, draft
+    const seen = new Set(), pending = new Set()
     for (let i=start+1; i<events.length; i++) {
       const {type, data} = events[i]
       if (type === 'turn/end' || (data?.turn !== undefined && data.turn !== state.turn)) return 'unavailable'
-      if (type === 'user/message' && data.source?.kind === 'user') users++
+      if (type === 'user/message' && data.source?.kind === 'user') {
+        if (seen.size) return 'unavailable'
+        users++
+      }
       if (type === 'tool/call') {
-        if (calculated || !data.callId || reads.has(data.callId)) return 'trajectory'
+        if (!data.callId || seen.has(data.callId)) return 'trajectory'
+        draft = undefined
         if (data.name === 'mcp__agent_tools__run_python') {
-          if (reads.size !== state.files.length || pending.size) return 'trajectory'
-          calculated = true
-          callId = data.callId
+          if (readCount !== state.files.length || pending.size) return 'trajectory'
+          calculations++
         } else if (data.name === 'read') {
-          reads.add(data.callId)
-          pending.add(data.callId)
+          if (calculations) return 'trajectory'
+          readCount++
         } else return 'trajectory'
+        seen.add(data.callId)
+        pending.add(data.callId)
       }
       if (type === 'tool/result') {
         if (data.message.isError !== false) return 'error'
-        if (calculated) {
-          if (!callId || done || data.message.toolCallId !== callId) return 'trajectory'
-          done = true
-        } else if (!pending.delete(data.message.toolCallId)) return 'trajectory'
+        if (!pending.delete(data.message.toolCallId)) return 'trajectory'
       }
-      if (type === 'assistant/message' && done) draft = data.message
+      if (type === 'assistant/message' && !pending.size && seen.size === n) draft = data.message
     }
+    if (pending.size || readCount !== state.files.length || calculations !== calls) return 'trajectory'
     if (users !== 1 || !draft) return 'unavailable'
     const blocks = draft.content.filter(b => b.type !== 'reasoning')
     if (blocks.length !== 1 || blocks[0].type !== 'text' ||
         typeof blocks[0].text !== 'string' || blocks[0].text.length > 65536) return 'format'
-    try { JSON.parse(blocks[0].text) } catch { return 'format' }
+    try {
+      const value = JSON.parse(blocks[0].text)
+      // Keep reviewing ambiguous scalar output on the newly eligible paths.
+      if (calls !== 1 && (value === null || typeof value !== 'object')) return 'format'
+    } catch { return 'format' }
     return 'clean'
   } catch { return 'unavailable' }
 }
