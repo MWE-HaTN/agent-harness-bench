@@ -57,6 +57,36 @@ class DailyBenchTests(unittest.TestCase):
         events[3]["data"]["message"]["isError"]=True
         self.assertFalse(runner.edit_review_evidence(events))
 
+    def test_multi_domain_edits_preserve_other_keys_and_exceptions(self):
+        for name in cases.EDIT_HOLDOUT:
+            with self.subTest(name=name),tempfile.TemporaryDirectory() as tmp:
+                ws=Path(tmp)
+                _,files,grade,writes,_=cases.build(name)
+                answer=json.dumps(sorted(writes))
+                for filename,content in files.items():
+                    (ws/filename).write_text(content,encoding="utf8")
+                self.assertFalse(grade(answer,ws))
+                if name=="result_schema":
+                    self.assertEqual(len(writes),7)
+                    for filename in writes:
+                        text=files[filename]
+                        if filename=="aggregate.py":
+                            new=text.replace("'tokens'","'total_tokens'",1)
+                        elif filename.endswith(".py"):
+                            new=text.replace("'tokens'","'total_tokens'")
+                        else:
+                            new=text.replace('"tokens"','"total_tokens"',1)
+                        (ws/filename).write_text(new,encoding="utf8")
+                    extra="raw_columns.json"
+                else:
+                    self.assertEqual(writes,{"north.json","west.json","policy.py"})
+                    for filename in writes:
+                        (ws/filename).write_text(files[filename].replace("14","30",1),encoding="utf8")
+                    extra="east.json"
+                self.assertTrue(grade(answer,ws))
+                (ws/extra).write_text("{}",encoding="utf8")
+                self.assertFalse(grade(answer,ws))
+
     def test_edits_require_correct_state_and_manifest(self):
         for name in cases.EDIT_TRANSFER:
             with self.subTest(name=name),tempfile.TemporaryDirectory() as tmp:

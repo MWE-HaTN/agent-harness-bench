@@ -26,6 +26,7 @@ SOURCE_DATA = ("display_table","delay_buckets","grading_window")
 SOURCE_CHECK = ("capacity_plan","latency_rollup")
 WEB_STATIC = SOURCE_DATA + SOURCE_CHECK
 SOURCE_TRANSFER = ("uptime_dashboard","exam_appeals","research_trials")
+EDIT_HOLDOUT = ("result_schema","soc_retention")
 EDIT_TRANSFER = ("config_contract","keyword_migration")
 WORKLOADS = ("project_rename","stable_lesson","run_accounting")
 RECONCILIATION = ("collector_coverage","study_merge")
@@ -1118,6 +1119,43 @@ def edit_transfer(name):
         old,new="limit","max_rows"
         prompt=("Đổi tên tham số limit của hàm render trong panel.py thành max_rows trên toàn dự án. "
                 "Chỉ đổi tham số này và những chỗ dùng nó, giữ nguyên tên biến khác và hành vi. ")
+    elif name=="result_schema":
+        templates={
+            "aggregate.py":"def group(runs):\n    return {'@value': sum(r['tokens'] for r in runs), 'n': len(runs)}\n",
+            "report.py":"from aggregate import group\n\ndef line(data):\n    return group(data)['@value']\n",
+            "chart.py":"def point(summary):\n    return (summary['n'], summary.get('@value', 0))\n",
+            "emit.py":"from chart import point\nfrom aggregate import group\n\ndef emit(rows):\n    return point(group(rows))\n",
+            "daily.py":"from aggregate import group as summarize\n\ndef export(rows):\n    return dict(tokens=summarize(rows)['@value'])\n",
+            "merge.py":"def merge(a, b):\n    return {'n': a['n']+b['n'], '@value': a['@value']+b['@value']}\n",
+            "pipeline.py":"from aggregate import group\nfrom merge import merge\n\ndef both(x, y):\n    return merge(group(x),group(y))\n",
+            "raw.json":'[{"tokens": 8}, {"tokens": 20}]\n',
+            "summary.json":'{"@value": 28, "n": 2}\n',
+            "columns.json":'{"field": "@value", "caption": "tokens", "unit": "tokens"}\n',
+            "raw_columns.json":'{"field": "tokens", "caption": "tokens", "unit": "tokens"}\n',
+            "billing.py":"def tokens(row):\n    return row['tokens']\n",
+        }
+        old,new="tokens","total_tokens"
+        prompt=("Sửa hợp đồng dữ liệu tổng hợp của aggregate.py. Đổi khóa tokens thành total_tokens "
+                "trên bản tổng hợp, các hàm tạo và tiêu thụ bản tổng hợp, mẫu summary.json và trường field "
+                "trong columns.json. Giữ nguyên dữ liệu thô, đầu ra công khai của daily.export, nhãn hiển thị, "
+                "đơn vị và mọi logic khác. ")
+    elif name=="soc_retention":
+        templates={
+            "policy.py":"DAYS = {'alerts': @value, 'audit': 14}\n",
+            "settings.py":"from policy import DAYS\n\ndef default_days():\n    return DAYS['alerts']\n",
+            "example.py":"DAYS = {'alerts': 14, 'audit': 14}\n",
+            "regions.json":'{"active": ["east", "north", "west"], "retired": ["central", "test"]}\n',
+            "north.json":'{"alerts": {"days": @value}, "audit": {"days": 14}, "locked": false}\n',
+            "west.json":'{"alerts": {"days": @value}, "audit": {"days": 10}, "locked": false}\n',
+            "east.json":'{"alerts": {"days": 14}, "audit": {"days": 14}, "locked": true}\n',
+            "central.json":'{"alerts": {"days": 14}, "audit": {"days": 14}, "locked": false}\n',
+            "test.json":'{"alerts": {"days": 14}, "audit": {"days": 14}, "locked": false}\n',
+            "archive.py":"def read(row):\n    return row.get('days', 14)\n",
+        }
+        old,new="14","30"
+        prompt=("Sửa thời hạn lưu cảnh báo SOC trong policy.py và các cấu hình vùng đang hoạt động "
+                "theo regions.json thành 30 ngày. Các vùng khóa cấu hình được miễn. Chỉ thay giá trị "
+                "số ngày của alerts, giữ nguyên cấu hình còn lại. ")
     else:
         raise ValueError(name)
     prompt+="Không chạy mã. Chỉ trả về mảng JSON chứa tên các tệp đã sửa, sắp xếp tăng dần."
@@ -1191,7 +1229,7 @@ def project_rename():
 
 
 def build(name):
-    if name in EDIT_TRANSFER:
+    if name in EDIT_TRANSFER + EDIT_HOLDOUT:
         return edit_transfer(name)
     if name=="project_rename":
         return project_rename()
