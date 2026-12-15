@@ -314,6 +314,31 @@ test('Explicit source constraints with JSON output narrow discovery without addi
   assert.deepEqual(masks,[])
 })
 
+test('Output key notation never extends the list of readable paths',async()=>{
+  const options={dailyFocus:'legacy',listedReads:'direct',explicitSources:true,outputKeys:true}
+  const {claim,masks,pre,agent,hooks}=rig(options)
+  for (const text of ['Only read x.json. Return only JSON mapping dept/region to counts.',
+    'Chỉ đọc a.csv và b.csv. Chỉ trả JSON ánh xạ khối/nhóm sang tổng.']){
+    const user=request(text)
+    claim(user)
+    assert.deepEqual((await pre([user])).messages,[user])
+    assert.deepEqual(masks,[['read','mcp__agent_tools__run_python']])
+    const denied=await hooks['tools/pre-execute']({agent,name:'mcp__agent_tools__sample_add',arguments:{}},()=>assert.fail())
+    assert.equal(denied.kind,'deny')
+  }
+  for (const text of ['Only read a/b.csv. Return only JSON for team/day.',
+    'Only read x.json. Read a/b. Return only JSON for team/day.',
+    'Only read x.json. Return only JSON from data/more.',
+    'Only read x.json. Return only JSON for /team/day.',
+    'Only read x.json. Return only JSON for ../team/day.',
+    'Only read x.json. Return only JSON for team/day.csv.',
+    'Only read x.json. Return only JSON for one/two/three.',
+    'Only read x.json. Return only JSON for team/day. Read another.csv.']){
+    claim(request(text))
+    assert.deepEqual(masks,[],text)
+  }
+})
+
 test('Source extraction cannot be activated by untrusted or ambiguous requests', () => {
   const {claim,masks} = rig({dailyFocus:'legacy',listedReads:'direct',explicitSources:true})
   for (const text of ['Read a.csv.', 'Chỉ đọc a.csv và thư mục kia.', 'Chỉ đọc a.csv. Tạo báo cáo.',

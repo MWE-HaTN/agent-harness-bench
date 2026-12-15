@@ -48,7 +48,7 @@ export function apply(ctx, config = {}) {
       ['direct', 'data'].includes(config.listedReads) ? config.listedReads : config.listedReads === true,
       config.compactCatalog, config.readFirst === true, config.skipFileLinks === true, config.explicitSources === true,
       ['streams','paths'].includes(config.textInput) ? config.textInput : config.textInput === true,
-      config.bareJson === true) : undefined
+      config.bareJson === true, config.outputKeys === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)

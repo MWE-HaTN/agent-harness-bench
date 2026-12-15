@@ -103,7 +103,7 @@ function readList(message, intro = /(?:chỉ đọc|only read|read only)\s+/iu) 
 
 // A direct, exclusive list of local data sources can stand on its own.
 // Preserve the normal catalog for discovery, mixed work and ambiguous text.
-function explicitInputs(message) {
+function explicitInputs(message, outputKeys=false) {
   if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
       message.content[0].type !== 'text') return
   const text = message.content[0].text
@@ -113,6 +113,18 @@ function explicitInputs(message) {
   if (/\b(?:write|save|send|create|upload|download|delete|update|modify|edit|patch|append|rename|move|copy)\b/iu.test(text)) return
   const intro = /^\s*(?:chỉ (?:đọc|(?:sử dụng|dùng)(?: dữ liệu)? (?:trong|từ))|dựa (?:duy nhất|hoàn toàn) vào|read only|only read|use only(?: data from)?|based only on)\s+/iu
   if (!intro.test(text) || !jsonOutput(text)) return
+  if (outputKeys) {
+    // A slash between two identifiers in the final JSON output specification
+    // can describe a key. Only the preceding literal input list grants reads.
+    const end = text.match(/(?:^|[.!?]\s+)(?:chỉ (?:trả(?: về| lời)?|xuất|in)|(?:return|output|respond with) only)\s+json\b[^.!?\r\n]*[.!]?\s*$/iu)
+    if (end && !/\b(?:read|open|load|from|use|path|folder|file|directory|include|fetch)\b|đọc|mở |nạp |từ |dùng |tệp|đường dẫn/iu.test(end[0])) {
+      const clause = end[0].replace(/(?<![\p{L}\p{N}_./\\-])[\p{L}_][\p{L}\p{N}_-]*\/[\p{L}_][\p{L}\p{N}_-]*(?![\p{L}\p{N}_/\\-])/gu, 'key')
+      if (clause !== end[0]) {
+        const parsed = text.slice(0,end.index)+clause
+        return readList({content:[{text:parsed}]},intro)
+      }
+    }
+  }
   return readList(message, intro)
 }
 // Omit only redundant discovery prose. Keep names, catalog metadata,
@@ -150,7 +162,8 @@ function jsonOutput(text) {
 }
 
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
-                                 skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false) {
+                                 skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false,
+                                 outputKeys = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -170,7 +183,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (agent.model?.current()?.provider !== 'strata-local') return
     const original = daily ? taskScope(message, daily) : undefined
     const exclusive = !original && daily && listedReads === 'direct' && explicitSources
-      ? explicitInputs(message) : undefined
+      ? explicitInputs(message, outputKeys) : undefined
     const scope = exclusive ? 'read' : original
     if (!scope && !offlineFiles(message)) return
     const tools = agent.ctx?.tools

@@ -454,6 +454,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["textInput"] = True if transport=="snapshot" else transport
     if arm in BARE_ARMS:
         guard["bareJson"] = True
+    if arm=="combined":
+        guard["outputKeys"] = True
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)

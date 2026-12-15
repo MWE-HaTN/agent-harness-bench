@@ -12,6 +12,7 @@ export function apply(ctx, config = {}) {
       appendFileSync(options.log, JSON.stringify({t:new Date().toISOString(), event:'web-guard-ready',
         revision: 17, fileFocus: options.fileFocus === true, dailyFocus: options.dailyFocus,
         bareJson: options.bareJson === true,
+        outputKeys: options.outputKeys === true,
         reviewSources: options.reviewSources === 'json' ? 'json' : options.reviewSources === true,
         textInput: ['streams','paths'].includes(options.textInput) ? options.textInput : options.textInput === true,
         explicitSources: options.explicitSources === true,

@@ -62,7 +62,8 @@ const hooks = {}
 const tools = {getAll:()=>["read","write","glob","skill","mcp__agent_tools__run_python"].map(name=>({name})),
   restrict:()=>()=>{}}
 const agent = {ctx:{tools},session:{},model:{current:()=>({provider:"strata-local"})}}
-const active = installFileFocus({on:(n,fn)=>{hooks[n]=fn}},"inline","legacy","direct",false,true,false,true)
+const active = installFileFocus({on:(n,fn)=>{hooks[n]=fn}},"inline","legacy","direct",false,true,false,true,
+                                false,false,process.argv[1]==="1")
 const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
   const message = {source:{kind:"user"},content:[{type:"text",text}]}
   hooks["agent/inbox/claimed"]({agent,message,turn:1})
@@ -73,7 +74,8 @@ const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
 })
 process.stdout.write(JSON.stringify(matches))
 """
-    run = subprocess.run(["node","--input-type=module","-e",check],input=json.dumps(requests).encode(),
+    run = subprocess.run(["node","--input-type=module","-e",check,"1" if ready.get("outputKeys") else "0"],
+                         input=json.dumps(requests).encode(),
                          cwd=observe.ROOT,capture_output=True,check=True,timeout=15)
     checks = json.loads(run.stdout)
     if not isinstance(checks,list) or len(checks)!=len(requests) or not all(type(v) is bool for v in checks):
@@ -268,6 +270,7 @@ def main():
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
             and ready.get("reviewSources",False) == review_mode
             and bool(ready.get("bareJson")) == (args.arm in daily_eval.BARE_ARMS)
+            and bool(ready.get("outputKeys")) == (args.arm=="combined")
             and bool(ready.get("explicitSources")) == (args.arm in daily_eval.SOURCE_ARMS)):
         parser.error("Guard settings do not match the requested arm")
     rules = (root/"harness/SYSTEM.md").read_text(encoding="utf8").strip()
