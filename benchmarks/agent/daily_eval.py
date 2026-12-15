@@ -24,14 +24,15 @@ SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
-                 "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy"}
+                 "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
+                 "sources":"legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
                "staged-ab": ["worker", "staged"], "data-ab": ["bounded", "data"],
                "web-policy-ab": ["bounded", "staged"], "contract-ab": ["staged", "contract"],
                "filename-ab": ["contract","longfiles"], "title-ab":["contract","fallback"],
-               "values-ab": ["fallback","values"]}
+               "values-ab": ["fallback","values"], "sources-ab": ["fallback","sources"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -329,13 +330,16 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
-    policy = "contract" if title_baseline or arm in ("longfiles","fallback","values") else arm
+    local_title = title_baseline or arm in ("fallback", "values", "sources")
+    policy = "contract" if local_title or arm == "longfiles" else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
              "listedReads": ("data" if arm == "data" else "direct" if policy in (
                  "bounded", "compact", "plain", "index", "worker", "staged", "contract") else arm == "listed"),
              "readWorker": policy in ("worker", "staged", "data", "contract"), "readFirst": policy in ("staged", "contract"),
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
+    if arm == "sources":
+        guard["explicitSources"] = True
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
@@ -343,13 +347,15 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
         compact_python="values" if arm=="values" else policy == "contract" if policy in ("staged", "contract") else None,
-        local_title=title_baseline or arm in ("fallback","values"))
+        local_title=local_title)
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
     m = e.metrics.measure(ev, trace, None, status_text)
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = {}
+    if case in daily_cases.REQUESTS:
+        times["exclusive_sources"] = any(r.get("exclusive") for r in audit)
     draft, prior, errors, syntax_errors = events_summary(events, times)
     calls = ev["calls"]
     names = [c["tool"] for c in calls]
@@ -494,6 +500,19 @@ def approval_summary(group):
                 passed_with_request=sum(r["passed"] for r in requests) if measured else None)
 
 
+def review_summary(group):
+    reviewed = [r for r in group if r.get("reviews")]
+    paired = [r for r in reviewed if type(r.get("draft_ok")) is bool and type(r.get("answer_ok")) is bool
+              and r.get("stop")=="completed" and r.get("status")==0 and not r.get("malformed")]
+    tokens = [r.get("review_tokens") for r in reviewed]
+    return dict(sessions=len(reviewed), comparable=len(paired), unknown=len(reviewed)-len(paired),
+                preserved=sum(r["draft_ok"] and r["answer_ok"] for r in paired),
+                lost=sum(r["draft_ok"] and not r["answer_ok"] for r in paired),
+                recovered=sum(not r["draft_ok"] and r["answer_ok"] for r in paired),
+                wrong_twice=sum(not r["draft_ok"] and not r["answer_ok"] for r in paired),
+                tokens=sum(tokens) if all(type(t) is int and t>=0 for t in tokens) else None)
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -512,6 +531,7 @@ def summarize(rows):
                            step_costs=cost_summary(group),
                            outcomes=outcome_summary(group),
                            approvals=approval_summary(group),
+                           review_outcomes=review_summary(group),
                            reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),

@@ -85,10 +85,10 @@ const scopedTools = {
 
 // Match only a complete, explicit list of simple workspace file names.
 // Never infer the boundary from a document, a directory or an example.
-function readList(message) {
+function readList(message, intro = /(?:chỉ đọc|only read|read only)\s+/iu) {
   const text = message.content[0].text
   if (/[*?\[\]\\/]|thư mục|đệ quy|liệt kê tệp|tìm (?:file|tệp)|\b(?:glob|directory|folder|recursive|discover)\b/iu.test(text)) return
-  const parts = text.split(/(?:chỉ đọc|only read|read only)\s+/iu)
+  const parts = text.split(intro)
   if (parts.length !== 2) return
   const list = parts[1].split(/\.(?=\s|$)/u, 1)[0]
   const files = list.split(/(?:\s*,\s*(?:(?:và|and)\s+)?|\s+(?:và|and)\s+)/iu)
@@ -99,6 +99,20 @@ function readList(message) {
   return files
 }
 
+// A direct, exclusive list of local data sources can stand on its own.
+// Preserve the normal catalog for discovery, mixed work and ambiguous text.
+function explicitInputs(message) {
+  if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
+      message.content[0].type !== 'text') return
+  const text = message.content[0].text
+  if (text.length > 2400 || /[\x60$@<>]|https?:|www\./iu.test(text)) return
+  if (/\b(?:api|online|web|browser|internet|network|search|git|shell|powershell|terminal|npm|plugin|skill|subagent|run|execute|script|python|sql|excel|command|tools?)\b/iu.test(text)) return
+  if (/tra cứu|tìm kiếm|trình duyệt|mạng|công cụ|chạy |gửi |đăng |sửa |tạo |cập nhật |xóa |xoá |lưu (?:vào|ra|tệp|file)|ghi (?:vào|ra|đè|tệp|file)|viết (?:vào|ra|tệp|file)/iu.test(text)) return
+  if (/\b(?:write|save|send|create|upload|download|delete|update|modify|edit|patch|append|rename|move|copy)\b/iu.test(text)) return
+  const intro = /^\s*(?:chỉ (?:đọc|(?:sử dụng|dùng)(?: dữ liệu)? (?:trong|từ))|dựa (?:duy nhất|hoàn toàn) vào|read only|only read|use only(?: data from)?|based only on)\s+/iu
+  if (!intro.test(text) || !jsonOutput(text)) return
+  return readList(message, intro)
+}
 // Omit only redundant discovery prose. Keep names, catalog metadata,
 // tool definitions, direct invocations and loaded skill instructions intact.
 function compactCatalog(messages, state) {
@@ -134,7 +148,7 @@ function jsonOutput(text) {
 }
 
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
-                                 skipFileLinks = false) {
+                                 skipFileLinks = false, explicitSources = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -151,12 +165,15 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (message?.source?.kind !== 'user') return
     release(agent)
     if (agent.model?.current()?.provider !== 'strata-local') return
-    const scope = daily ? taskScope(message, daily) : undefined
+    const original = daily ? taskScope(message, daily) : undefined
+    const exclusive = !original && daily && listedReads === 'direct' && explicitSources
+      ? explicitInputs(message) : undefined
+    const scope = exclusive ? 'read' : original
     if (!scope && !offlineFiles(message)) return
     const tools = agent.ctx?.tools
     if (!tools?.restrict || !tools.getAll) return
     const direct = (mode === 'direct' || mode === 'inline') && namedInputs(message)
-    const files = listedReads && scope === 'read' ? readList(message) : undefined
+    const files = exclusive ?? (listedReads && scope === 'read' ? readList(message) : undefined)
     const dataOnly = !!files && listedReads === 'data' &&
       !/\b(?:python|run_python|script|code)\b/iu.test(message.content[0].text)
     const skipSearch = files && (listedReads === 'direct' || listedReads === 'data') &&
@@ -172,6 +189,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
     const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, dataOnly, catalogSaved:0}
+    if (exclusive) state.exclusive = true
     if (skipFileLinks && (scope === 'read' || scope === 'text') && jsonOutput(message.content[0].text)) {
       state.jsonOnly = true
     }

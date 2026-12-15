@@ -69,7 +69,7 @@ class DailyBenchTests(unittest.TestCase):
 
     def test_web_filenames_change_only_names_and_all_references(self):
         prefix = "trial-a2b34567-"
-        for case in cases.WEB_TASKS:
+        for case in cases.WEB_TASKS + cases.REQUESTS:
             question,files,_,writes,skills = cases.build(case)
             other,prefixed,_,new_writes,new_skills = cases.with_prefix(case,prefix)
             self.assertEqual(other.replace(prefix,""),question)
@@ -713,6 +713,15 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual((stats["missing_usage"], stats["timeouts"], stats["observed_tokens"]), (1,1,40))
         self.assertEqual((stats["longest_same_tool"], stats["slowest_seconds"]), (2,180))
         self.assertEqual(runner.longest_streak([]), 0)
+
+    def test_review_summary_separates_missing_and_unfinished_drafts(self):
+        rows = [dict(reviews=1,draft_ok=x,answer_ok=y,review_tokens=11,status=0,stop="completed")
+                for x in (True,False) for y in (True,False)]
+        rows.extend([dict(rows[0],draft_ok=None), dict(rows[0],status="timeout",review_tokens=None),
+                     dict(rows[0],reviews=0)])
+        self.assertEqual(runner.review_summary(rows),dict(sessions=6,comparable=4,unknown=2,preserved=1,
+                         lost=1,recovered=1,wrong_twice=1,tokens=None))
+        self.assertEqual(runner.review_summary(rows[:4])["tokens"],44)
 
     def test_review_uses_last_visible_message_before_steer(self):
         def answer(value, count):

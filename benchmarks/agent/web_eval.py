@@ -135,7 +135,8 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         with log.open("rb") as stream:
             stream.seek(position)
             trace = [json.loads(line) for line in stream if line.strip()]
-        if len(trace)!=1 or not trace[0].get("focused"):
+        if (len(trace)!=1 or not trace[0].get("focused") or
+                (arm=="sources" and not (trace[0].get("exclusive") and trace[0].get("listed")))):
             raise RuntimeError("Cannot isolate guard telemetry for this session")
         guard = trace[0]
         answer = next((observe.visible(e["data"]["message"]) for e in reversed(turn)
@@ -145,6 +146,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         correct = grade(answer,None)
         passed = info["completed"] and not info["flags"] and state and scope and correct
         return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,
+                    exclusive_sources=bool(guard.get("exclusive")),
                     listed=bool(guard.get("listed")), opened=guard.get("opened"),
                     read_guard=guard.get("readGuard"), omitted_ui_chars=guard.get("omittedUiChars",0),
                     steps=info["steps"], tools=[r["name"] for r in info["calls"]],
@@ -162,7 +164,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
-    parser.add_argument("--arm",choices=["fallback","json-ui"],required=True)
+    parser.add_argument("--arm",choices=["fallback","json-ui","sources"],required=True)
     args = parser.parse_args()
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
@@ -174,7 +176,8 @@ def main():
     ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
                  if r.get("event")=="web-guard-ready")
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
-            and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")):
+            and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
+            and bool(ready.get("explicitSources")) == (args.arm=="sources")):
         parser.error("Guard settings do not match the requested arm")
     rules = (root/"harness/SYSTEM.md").read_text(encoding="utf8").strip()
     if rules != (observe.SESSIONS.parent/"AGENTS.md").read_text(encoding="utf8").strip():
@@ -183,7 +186,7 @@ def main():
     dest.mkdir(parents=True,exist_ok=True)
     path = Path(tempfile.mkdtemp(prefix="web-eval-",dir=dest))/"rows.jsonl"
     print(path.parent.name,flush=True)
-    for name in daily_cases.WEB_TASKS:
+    for name in (daily_cases.REQUESTS if args.arm=="sources" else daily_cases.WEB_TASKS):
         row = run(name,args.arm,seed,workspace,url,ready,log,rules)
         with path.open("a",encoding="utf8") as output:
             output.write(json.dumps(row)+"\n")

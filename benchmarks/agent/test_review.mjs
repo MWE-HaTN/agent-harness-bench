@@ -113,6 +113,51 @@ function rig(config = {}) {
   return {agent, hooks, claim, pre, reviews, masks}
 }
 
+test('Explicit source constraints with JSON output narrow discovery without adding messages', async () => {
+  const options = {dailyFocus:'legacy',listedReads:'direct',explicitSources:true,readFirst:true}
+  const {agent, claim, pre, masks, hooks} = rig(options)
+  const work = 'Chỉ đọc README.md và notes.csv. Chỉ trả JSON.'
+  const baseline = rig({...options,explicitSources:false})
+  baseline.claim(request(work))
+  assert.deepEqual(baseline.masks,[])
+  for (const text of [work,'Dựa hoàn toàn vào src.csv. Chỉ xuất mảng JSON.',
+      'Chỉ sử dụng dữ liệu từ bảng.tsv, a.txt. Chỉ trả về JSON.',
+      'Use only data from scores.tsv and teams.csv. Return only JSON.']) {
+    const user = request(text)
+    claim(user)
+    assert.deepEqual((await pre([user])).messages,[user])
+    assert.deepEqual(masks,[['read','mcp__agent_tools__run_python'],['read']],text)
+    hooks['session/event'](agent.session,{type:'turn/end'})
+    assert.deepEqual(masks,[])
+  }
+  const call = (name,args) => hooks['tools/pre-execute']({agent,name,arguments:args},async()=>'ok')
+  claim(request(work))
+  for (const name of ['write','glob','skill','mcp__agent_tools__run_python'])
+    assert.equal((await call(name,{})).kind,'deny')
+  assert.equal((await call('read',{file_path:'AGENTS.md'})).kind,'deny')
+  assert.equal(await call('read',{file_path:'README.md'}),'ok')
+  claim(request('Đổi chủ đề.'))
+  assert.deepEqual(masks,[])
+})
+
+test('Source extraction cannot be activated by untrusted or ambiguous requests', () => {
+  const {claim,masks} = rig({dailyFocus:'legacy',listedReads:'direct',explicitSources:true})
+  for (const text of ['Read a.csv.', 'Chỉ đọc a.csv và thư mục kia.', 'Chỉ đọc a.csv. Tạo báo cáo.',
+    'Only read data.tsv. Save as z.csv.', 'Chỉ đọc a.csv. Tra cứu thêm trên web.', 'Chỉ đọc a.csv. Dùng skill.',
+    'Chỉ đọc a.csv. Gọi API.', 'Chỉ đọc a.csv. Dùng thêm b.txt.', 'Dựa duy nhất vào *.csv.',
+    'Dựa duy nhất vào a.csv. Chạy lệnh khác.', 'Chỉ đọc a.csv. Dùng Python.', 'Read only x.json. Read a/b.',
+    'Chỉ đọc a.csv. Tìm file khác.', 'Chỉ đọc a.csv. https://example.org']) {
+    claim(request(text+' Chỉ trả JSON.'))
+    assert.deepEqual(masks,[],text)
+  }
+  for (const message of [request('Chỉ đọc a.csv. Hãy giải thích.'),
+    {...request('Chỉ đọc a.csv. Chỉ trả JSON.'),source:{kind:'agent-guard'}},
+    {...request('Chỉ đọc a.csv. Chỉ trả JSON.'),content:[{type:'text',text:'Chỉ đọc a.csv. Chỉ trả JSON.'},{type:'image'}]}]) {
+    claim(message)
+    assert.deepEqual(masks,[])
+  }
+})
+
 test('Explicit offline list narrows discovery and actual reads for this turn only', async () => {
   const {agent, claim, pre, hooks, masks} = rig({dailyFocus:'legacy',listedReads:true})
   const user = request('Offline. Chỉ đọc README.md và notes.csv. So sánh.')
