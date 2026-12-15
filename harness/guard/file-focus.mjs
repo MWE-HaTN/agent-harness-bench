@@ -263,7 +263,9 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (verify && scope==='edit') state.edits={checked:0,invalid:0,unknown:0}
     if (exclusive) state.exclusive = true
     if (bareJson && message.id && (exclusive || staticJson)) state.requestId = message.id
-    if (skipFileLinks && (scope === 'read' || scope === 'text') && jsonOutput(message.content[0].text)) {
+    const hideLinks = skipFileLinks === 'edit' ? scope === 'edit' && !!state.edits
+      : skipFileLinks === true && (scope === 'read' || scope === 'text')
+    if (hideLinks && jsonOutput(message.content[0].text)) {
       state.jsonOnly = true
     }
     const compute = 'mcp__agent_tools__run_python'

@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { checkLength, inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v6'
-import { installFileFocus } from './file-focus.mjs?scope-v28'
+import { installFileFocus } from './file-focus.mjs?scope-v30'
 import { inspectEdits } from './postedit.mjs'
 import { readWorker } from './read-worker.mjs'
 
@@ -47,7 +47,7 @@ export function apply(ctx, config = {}) {
     ? installFileFocus(ctx, config.fileMode ?? 'inline',
       ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus,
       ['direct', 'data'].includes(config.listedReads) ? config.listedReads : config.listedReads === true,
-      config.compactCatalog, config.readFirst === true, config.skipFileLinks === true, config.explicitSources === true,
+      config.compactCatalog, config.readFirst === true, config.skipFileLinks === 'edit' ? 'edit' : config.skipFileLinks === true, config.explicitSources === true,
       ['streams','paths'].includes(config.textInput) ? config.textInput : config.textInput === true,
       config.bareJson === true, config.outputKeys === true,
       ['first','records'].includes(config.sourceClause) ? config.sourceClause : config.sourceClause === true,
@@ -114,7 +114,7 @@ export function apply(ctx, config = {}) {
       if (edits && !targeted) {
         const valid=edits.checked>0 && !edits.invalid && !edits.unknown && !state.error && !state.denied &&
           !state.mutations?.size
-        sourceAudit={edits,scope:state.scope,catalogSaved:state.catalogSaved,maxCatalogTrim:state.maxCatalogTrim ?? 0}
+        sourceAudit={edits,scope:state.scope,omittedUiChars:state.omittedUiChars,catalogSaved:state.catalogSaved,maxCatalogTrim:state.maxCatalogTrim ?? 0}
         if (valid || (!edits.invalid && n<minTools)) {
           note({triggered:false,n,limit:minTools,focused:true,...sourceAudit})
           return

@@ -98,7 +98,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in range(10,30) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,31) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -291,7 +291,7 @@ EDIT_TASKS = ("refactor","project_rename")+daily_cases.EDIT_TRANSFER+daily_cases
 def edit_preflight(names,ready):
     """Only submit known synthetic projects to a guard that restricts these prompts to edits."""
     if not (ready.get("verifyEdits") and ready.get("fileFocus") and ready.get("dailyFocus")=="legacy"
-            and ready.get("revision")==29 and names and set(names)<=set(EDIT_TASKS)):
+            and ready.get("revision") in (29,30) and names and set(names)<=set(EDIT_TASKS)):
         raise ValueError("Expected verified edit support")
     questions=[]
     for name in names:
@@ -389,7 +389,8 @@ def edit_outcome(ws,name,turn,trace,reviewed,answer):
     correct=bool(after is not None and grade(answer,ws))
     evidence=dict(isolated=True,fixture_sha256=daily_eval.fixture_digest(question,before),
                   changed_files=len(changed),expected_changes=len(writes),edit_check=guard.get("edits"),
-                  verified_edit_guard=verified,unrelated_skills=unrelated,**daily_eval.repeat_reads(calls))
+                  verified_edit_guard=verified,unrelated_skills=unrelated,
+                  omittedUiChars=guard.get("omittedUiChars",0),**daily_eval.repeat_reads(calls))
     return scope and not unrelated,state,correct,evidence
 
 
@@ -467,6 +468,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                     calls.append(dict(tool="run_python",input=json.loads(args) if isinstance(args,str) else args))
             counts.update(python_refs=daily_eval.python_refs(calls),python_payloads=daily_eval.python_payloads(calls))
         if editing:
+            guard["omittedUiChars"]=edit_metrics.pop("omittedUiChars")
             counts.update(edit_metrics,review_tokens=info["review_tokens"])
         if name=="sampling_lesson":
             counts["rubric_flags"]=daily_cases.sampling_diagnostics(answer)
@@ -514,6 +516,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--omit-edit-links",action="store_true",help="Require the Web JSON edit policy")
     parser.add_argument("--edit-files",action="store_true",help="Edit synthetic projects in separate temporary workspaces")
     parser.add_argument("--briefs",action="store_true",help="Run the tool-free writing fixtures")
     parser.add_argument("--workspace",required=True,type=Path)
@@ -525,6 +528,8 @@ def main():
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.omit_edit_links and not args.edit_files:
+        parser.error("Require isolated edit tasks")
     if args.edit_files and (args.arm!="checked-edit" or any((args.briefs,args.followup,args.event_logs,
             args.transfer_files,args.all_static,args.static_files,args.field_check))):
         parser.error("Run editing separately with the checked-edit policy")
@@ -552,17 +557,18 @@ def main():
     review_mode = daily_eval.REVIEW_MODES.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
             and ready.get("staticText",False) == daily_eval.STATIC_MODES.get(args.arm,False)
-            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26,27,28,29))
-            and (args.arm!="recovered" or ready.get("revision") in (25,26,27,28,29))
-            and (args.arm!="one-source" or ready.get("revision") in (26,27,28,29))
+            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26,27,28,29,30))
+            and (args.arm!="recovered" or ready.get("revision") in (25,26,27,28,29,30))
+            and (args.arm!="one-source" or ready.get("revision") in (26,27,28,29,30))
             and bool(ready.get("wordLimit")) == (args.arm=="word-limit")
-            and (args.arm!="word-limit" or ready.get("revision")==29)
+            and (args.arm!="word-limit" or ready.get("revision") in (29,30))
             and bool(ready.get("verifyEdits")) == (args.arm in ("checked-edit","lean-edit","word-limit"))
-            and (args.arm not in ("checked-edit","lean-edit","word-limit") or ready.get("revision") in (27,28,29))
-            and (args.arm!="lean-edit" or ready.get("revision") in (28,29))
+            and (args.arm not in ("checked-edit","lean-edit","word-limit") or ready.get("revision") in (27,28,29,30))
+            and (args.arm!="lean-edit" or ready.get("revision") in (28,29,30))
             and (ready.get("compactCatalog") or False)==("edit" if args.arm=="lean-edit" else False)
             and ready.get("textInput",False) == expected
-            and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
+            and ready.get("skipFileLinks",False)==("edit" if args.omit_edit_links else args.arm=="json-ui")
+            and (not args.omit_edit_links or ready.get("revision")==30)
             and ready.get("reviewSources",False) == review_mode
             and bool(ready.get("bareJson")) == (args.arm in daily_eval.BARE_ARMS)
             and bool(ready.get("outputKeys")) == (args.arm=="combined")
@@ -582,7 +588,7 @@ def main():
         edit_preflight(names,ready)
         (path.parent/"coverage.json").write_text(json.dumps(dict(eligible=names,skipped=[])),encoding="utf8")
     elif args.briefs:
-        if ready.get("revision")!=29 or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
+        if ready.get("revision") not in (29,30) or ready.get("dailyFocus")!="legacy" or not ready.get("fileFocus"):
             parser.error("Unverified support for tool-free sessions")
         names=BRIEFS
         for name in names:
@@ -606,6 +612,8 @@ def main():
             raise RuntimeError("No source-restricted fixtures")
     for name in names:
         row = run(name,args.arm,seed,workspace,url,ready,log,rules)
+        if args.omit_edit_links:
+            row["arm"]="edit-ui"
         with path.open("a",encoding="utf8") as output:
             output.write(json.dumps(row)+"\n")
         print(json.dumps(row),flush=True)

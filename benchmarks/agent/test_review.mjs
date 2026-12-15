@@ -835,6 +835,28 @@ test('Worker preserves ask and fails closed for malformed or incomplete replies'
   }
 })
 
+test('Web edit UI omission requires a verified, JSON-only edit and keeps the tool mask',async()=>{
+  const link={name:'ui:deliverable-file-references',text:'UI output'}
+  const policy={name:'policy',text:'required'}
+  const all=[link,policy]
+  for (const [question,remove] of [
+    ['Sửa giá trong data.py. Không chạy mã. Chỉ trả mảng JSON.',true],
+    ['Sửa giá trong data.py. Không chạy mã. Chỉ trả về mảng JSON có liên kết.',false],
+    ['Sửa giá trong data.py. Không chạy mã. Trả lời ngắn.',false],
+    ['Offline. Chỉ đọc data.csv. Chỉ trả mảng JSON.',false],
+    ['Không dùng công cụ. Chỉ trả mảng JSON.',false],
+  ]) {
+    const flags={dailyFocus:'legacy',verifyEdits:true}
+    const base=rig(flags)
+    const trial=rig({...flags,skipFileLinks:'edit'})
+    base.claim(request(question))
+    trial.claim(request(question))
+    const result=await trial.hooks['system-prompt/assemble']({}, {session:trial.agent.session},async()=>({sections:all}))
+    assert.deepEqual(result.sections, remove?[policy]:all,question)
+    assert.deepEqual(trial.masks,base.masks)
+  }
+})
+
 test('JSON-only read sessions omit only the optional Web file-link guide', async () => {
   const {agent,hooks,claim,pre,masks}=rig({dailyFocus:'legacy',listedReads:'direct',readFirst:true,skipFileLinks:true})
   const user=request('Offline. Chỉ đọc items.csv. Chỉ trả về một đối tượng JSON.')

@@ -57,7 +57,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "one-source-ab":["static-json","one-source"],"checked-edit-ab":["static-json","checked-edit"],
                "lean-edit-ab":["checked-edit","lean-edit"],
                "word-limit-ab":["checked-edit","word-limit"]}
-WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
+WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"], ["checked-edit","edit-ui"]]
 
 
 def rule_versions(*, working=False, scope=False):
@@ -1177,6 +1177,11 @@ def web_pairs(rows):
     before, after = groups.values()
     if before.keys() != after.keys():
         raise ValueError("Unpaired Web trials")
+    for key in before:
+        digest=before[key].get("fixture_sha256")
+        if digest is not None or after[key].get("fixture_sha256") is not None:
+            if not isinstance(digest,str) or not re.fullmatch("[0-9a-f]{64}",digest) or digest!=after[key].get("fixture_sha256"):
+                raise ValueError("Missing or mismatched Web fixture hash")
     common = [key for key in before if before[key]["passed"] and after[key]["passed"]]
     def totals(g):
         subset = list(g)
