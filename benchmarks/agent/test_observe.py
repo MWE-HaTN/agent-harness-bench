@@ -109,6 +109,12 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,revision=24,staticText="single"),names),
                          list(names[2:]))
         self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,revision=25),names),list(names[2:]))
+        extra = web_eval.daily_cases.SOURCE_TRANSFER
+        for mode in ("exclusive","json"):
+            policy = dict(ready,revision=26,staticText=mode)
+            self.assertEqual(web_eval.eligible_requests("fresh",policy,names+extra),list(names[2:]+extra[:2]))
+        with self.assertRaises(ValueError):
+            web_eval.eligible_requests("fresh",dict(ready,revision=25,staticText="exclusive"),names)
         with self.assertRaises(ValueError):
             web_eval.eligible_requests("fresh",dict(ready,staticText="single"),names)
         self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,staticText=True),names),[])

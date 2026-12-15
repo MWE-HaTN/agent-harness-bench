@@ -59,13 +59,14 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in range(10,26) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,27) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
     static = ready.get("staticText",False)
-    if (static not in (True,False,"json","single") or static and (ready["revision"]<22 or ready.get("textInput")!="paths")
-            or static=="json" and ready["revision"]<23 or static=="single" and ready["revision"]<24):
+    if (static not in (True,False,"json","single","exclusive") or static and (ready["revision"]<22 or ready.get("textInput")!="paths")
+            or static=="json" and ready["revision"]<23 or static=="single" and ready["revision"]<24
+            or static=="exclusive" and ready["revision"]<26):
         raise ValueError("Unexpected static text policy")
     requests = []
     mode = ready.get("sourceClause", False)
@@ -250,7 +251,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         if arm in daily_eval.REVIEW_MODES or arm in ("snapshot","streams","paths"):
             counts = dict(text_input=guard.get("textInput"),
                           input_calls=transport_counts(tool_log,tool_offset,tools))
-        if arm in ("static-json","single","recovered"):
+        if isinstance(daily_eval.STATIC_MODES.get(arm), str):
             calls = []
             for event in turn:
                 if event["type"]=="tool/call" and event["data"]["name"]=="mcp__agent_tools__run_python":
@@ -289,12 +290,15 @@ def main():
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
+    parser.add_argument("--all-static",action="store_true",help="Check static and transfer fixtures for exclusive access")
     parser.add_argument("--static-files",action="store_true",help="Only static files with a verified exclusive read list")
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
-    if args.static_files and (args.arm not in ("static-json","single","recovered") or args.event_logs or args.followup or args.field_check):
-        parser.error("Static files require a separate static-json, single or recovered trial")
+    if (args.static_files or args.all_static) and (
+            not isinstance(daily_eval.STATIC_MODES.get(args.arm), str) or args.event_logs or
+            args.followup or args.field_check or (args.static_files and args.all_static)):
+        parser.error("Static files require a separate trial with static JSON support")
     if args.event_logs and (args.followup or args.field_check):
         parser.error("Run event exports separately")
     if (args.followup or args.field_check or args.event_logs) and args.arm not in daily_eval.SOURCE_ARMS:
@@ -311,9 +315,10 @@ def main():
     expected = {"snapshot":True,"streams":"streams","paths":"paths",**dict.fromkeys(daily_eval.REVIEW_MODES,"paths")}.get(args.arm, False)
     review_mode = daily_eval.REVIEW_MODES.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
-            and ready.get("staticText",False) == {"source-text":True,"static-json":"json","single":"single","recovered":"json"}.get(args.arm,False)
-            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25))
-            and (args.arm!="recovered" or ready.get("revision")==25)
+            and ready.get("staticText",False) == daily_eval.STATIC_MODES.get(args.arm,False)
+            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26))
+            and (args.arm!="recovered" or ready.get("revision") in (25,26))
+            and (args.arm!="one-source" or ready.get("revision")==26)
             and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
             and ready.get("reviewSources",False) == review_mode
@@ -336,8 +341,8 @@ def main():
             requested += daily_cases.FIELD_CHECK
         if args.event_logs:
             requested = tuple(dict.fromkeys(daily_cases.EVENT_LOGS + daily_cases.LINE_LOGS))
-        if args.static_files:
-            requested = daily_cases.WEB_STATIC
+        if args.static_files or args.all_static:
+            requested = daily_cases.WEB_STATIC + (daily_cases.SOURCE_TRANSFER if args.all_static else ())
         names = eligible_requests(seed, ready, requested)
         coverage = dict(eligible=names,skipped=[name for name in requested if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")

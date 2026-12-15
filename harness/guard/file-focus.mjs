@@ -225,7 +225,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const original = daily ? taskScope(message, daily) : undefined
     const sourceNames = staticText && original === 'static' && textInput === 'paths'
       ? singleSource(message.content[0].text) : undefined
-    const staticJson = ['json','single'].includes(staticText) && sourceNames && jsonOutput(message.content[0].text)
+    const staticJson = ['json','single','exclusive'].includes(staticText) && sourceNames && jsonOutput(message.content[0].text)
     // A request for bare JSON affects only the output. Change tool scope
     // only when the user separately gives an exclusive source list.
     const soleSource = staticJson && explicitSources && sourceClause === 'records' &&
@@ -261,7 +261,9 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
       state.jsonOnly = true
     }
     const compute = 'mcp__agent_tools__run_python'
-    state.singleText = staticText === 'single' && !!sourceNames
+    // A filename alone does not establish an exclusive source boundary.
+    state.singleText = (staticText === 'single' && !!sourceNames) ||
+      (staticText === 'exclusive' && !!soleSource && readFirst === true)
     if (sourceNames && scope === 'static' && allow.includes(compute)) {
       state.snapshot = readText(agent, state, () => active.get(agent) === state, 'paths', sourceNames)
     }

@@ -260,6 +260,38 @@ test('Static JSON delivery requires a bare answer request, not a change of permi
   }
 })
 
+test('Exclusive text requires a sole source, static request and read-first policy',()=>{
+  for(const first of [true,false]){
+    const hooks={},session={},name='mcp__agent_tools__run_python'
+    const agent={session,model:{current:()=>({provider:'strata-local'})},ctx:{tools:{
+      getAll:()=>['read','glob','skill',name].map(name=>({name})),restrict:()=>()=>{},
+      get:()=>({name,execute:args=>args}),register:()=>()=>{},
+    }}}
+    const active=installFileFocus({on:(n,fn)=>{hooks[n]=fn}},'inline','legacy','direct',
+      false,first,false,true,'paths',true,false,'records','exclusive')
+    for(const [text,eligible] of [
+      ['Only read a.ts. Static analysis. Do not run. Return only JSON.',true],
+      ['Chỉ đọc a.ts. Phân tích tĩnh, không chạy. Chỉ trả JSON.',true],
+      ['Static analysis of a.ts. Do not run. Return only JSON.',false],
+      ['Only read a.ts. Static analysis. Do not run. Explain JSON.',false],
+      ['Only read a.csv. Return only JSON.',false],
+      ['Only read a.ts, b.ts. Static analysis. Do not run. Return only JSON.',false],
+    ]){
+      hooks['agent/inbox/claimed']({agent,message:request(text),turn:1})
+      const state=active.get(agent)
+      assert.equal(!!state?.singleText,first && eligible,text)
+      if(state?.singleText){
+        assert.equal(state.exclusive,true)
+        assert.equal(state.readFirst,true)
+        assert.deepEqual(state.files,['a.ts'])
+        assert.deepEqual(state.permitted,['read',name])
+        assert.equal(state.textInput.ready,false)
+      }
+      hooks['session/event'](session,{type:'turn/end'})
+    }
+  }
+})
+
 test('A direct text variable is advertised only with one complete, opted-in path input',()=>{
   for (const [names,enabled,exposed] of [[['a.ts'],true,true],[['a.ts'],false,false],[['a.csv','b.csv'],true,false]]) {
     const r=textRig(names,'paths',enabled)
