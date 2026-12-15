@@ -10,6 +10,20 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_python_outcome_labels_require_linked_failure_and_never_export_text(self):
+        def call(key):
+            return dict(type="tool/call",data=dict(name="mcp__agent_tools__run_python",callId=key))
+        def result(key,failed=True,exc="KeyError"):
+            text=f"[stderr]\nTraceback (most recent call last):\n{exc}: private path\n"
+            return dict(type="tool/result",data=dict(message=dict(toolCallId=key,isError=failed,
+                        content=[dict(type="text",text=text)])))
+        events=[call("a"),call("b"),result("b"),result("a",False),result("foreign"),
+                call("c"),result("c",exc="PrivateException"),call("d")]
+        self.assertEqual(runner.python_outcomes(events),{"python_outcomes":["ok","KeyError","error","unknown"]})
+        self.assertEqual(runner.python_outcomes(events+[call("c")]),{})
+        self.assertEqual(runner.python_outcomes(events+[result("a")]),{})
+        self.assertEqual(runner.python_outcomes([result("foreign")]),{})
+
     def test_public_fixture_hash_checks_inputs_and_skips_rules(self):
         original=runner.fixture_digest("read",{"x":b"1","AGENTS.md":b"a","y":b"2"})
         self.assertEqual(original,runner.fixture_digest("read",{"y":b"2","x":b"1"}))

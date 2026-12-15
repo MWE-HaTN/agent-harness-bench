@@ -156,6 +156,35 @@ function textRig(files=['a.csv'],streams=false,singleText=false) {
   return {cache,agent,state,read,expire:()=>{live=false},get tool(){return tool}}
 }
 
+test('Typed Python contract only describes an installed in-memory path adapter',()=>{
+  for(const mode of [false,'streams','paths']){
+    const a=textRig(['a.csv','b.md'],mode)
+    a.state.typedInput=true
+    a.read('a.csv',{path:join(process.cwd(),'a.csv')})
+    assert.equal(a.tool,undefined)
+    a.read('b.md',{path:join(process.cwd(),'b.md')})
+    const typed=mode==='paths'
+    assert.equal(a.state.textInput.typed===true,typed)
+    assert.equal(a.tool.description.includes('dict[str, str]'),typed)
+    assert.doesNotMatch(a.tool.description,/Hà Nội|a\.csv|b\.md/)
+    if(typed){
+      const {tool,agent}=a
+      const args=Object.freeze({code:'print(len(FILES))'})
+      const payload=tool.execute(args,{agent})
+      assert.deepEqual(payload._turn_text.text,{'a.csv':'Hà Nội','b.md':'Hà Nội'})
+      assert.equal(payload.code,args.code)
+      a.cache.clear()
+      assert.throws(()=>tool.execute(args,{agent}))
+    }
+  }
+  for (const single of [true,false]){
+    const a=textRig(['a.csv'],'paths',single)
+    a.state.typedInput=single
+    a.read('a.csv',{path:join(process.cwd(),'a.csv')})
+    assert.equal(a.tool.description.includes('dict[str, str]'),false)
+  }
+})
+
 test('Python receives only current, complete, authenticated read results',()=>{
   const a = textRig(['a.csv','b.md']), b=textRig()
   a.read('b.md')

@@ -49,7 +49,12 @@ export function readText(agent, state, current, streams=false, names=state.files
   function register() {
     const base = tools.get(python, agent)
     if (!base?.execute || base.name !== python || !state.permitted.includes(python)) return clear()
-    const description = single
+    const typed = paths && !single && state.typedInput === true
+    const description = typed
+      ? 'Python 3.14, mỗi lần gọi là một tiến trình mới. FILES: dict[str, str] có sẵn, khóa là tên tệp, ' +
+        'giá trị là toàn bộ văn bản đã đọc (LF). open(tên hoặc đường dẫn đã đọc) chỉ đọc bản UTF-8 trong bộ nhớ. ' +
+        'Không truy cập workspace, mạng, tiến trình con, DLL hoặc thực thi nội dung tệp. In bằng print().'
+      : single
       ? 'Python 3.14. SOURCE_TEXT là biến str có sẵn chứa toàn bộ văn bản vừa đọc, ngắt dòng LF. ' +
         'FILES và open(tên) chỉ đọc bản trong bộ nhớ. Không truy cập workspace, mạng, tiến trình con, DLL ' +
         'hoặc thực thi nội dung tệp. In bằng print().'
@@ -69,6 +74,7 @@ export function readText(agent, state, current, streams=false, names=state.files
           stats.calls++
           return base.execute({...args, _turn_text:payload()}, exec)
         }})
+      if (typed) stats.typed = true
       stats.ready = true
     } catch {
       stats.unavailable = true

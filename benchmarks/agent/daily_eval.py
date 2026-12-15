@@ -34,6 +34,10 @@ BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-t
 CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records","static-json":"records","single":"records",
                 "recovered":"records","one-source":"records","checked-edit":"records","lean-edit":"records","word-limit":"records"}
 STATIC_MODES = {"source-text":True,"static-json":"json","single":"single","recovered":"json","one-source":"exclusive","checked-edit":"json","lean-edit":"json","word-limit":"json"}
+# Inherit the deployed policy. Only the in-memory Python description differs.
+for modes in (REVIEW_MODES,CLAUSE_MODES,STATIC_MODES):
+    modes["typed-input"]=modes["checked-edit"]
+BARE_ARMS.add("typed-input")
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -56,7 +60,8 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "single-ab":["static-json","single"],"recovered-ab":["static-json","recovered"],
                "one-source-ab":["static-json","one-source"],"checked-edit-ab":["static-json","checked-edit"],
                "lean-edit-ab":["checked-edit","lean-edit"],
-               "word-limit-ab":["checked-edit","word-limit"]}
+               "word-limit-ab":["checked-edit","word-limit"],
+               "typed-input-ab":["checked-edit","typed-input"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"], ["checked-edit","edit-ui"]]
 
 
@@ -460,6 +465,49 @@ def calculation_history(events, grade):
     return None if pending else labels
 
 
+def python_outcomes(events):
+    """Diagnostic labels only. A string printed by a tool cannot establish failure."""
+    pending={}
+    labels=[]
+    for event in events:
+        kind=event.get("type")
+        data=event.get("data") or {}
+        if kind=="tool/call" and data.get("name")=="mcp__agent_tools__run_python":
+            key=data.get("callId")
+            if not isinstance(key,str) or not key or key in pending:
+                return {}
+            pending[key]=len(labels)
+            labels.append("unknown")
+        elif kind=="tool/result":
+            message=data.get("message") or {}
+            key=message.get("toolCallId")
+            if not isinstance(key,str) or key not in pending:
+                continue
+            index=pending[key]
+            if index is None:
+                return {}
+            pending[key]=None
+            if message.get("isError") is False:
+                labels[index]="ok"
+            elif message.get("isError") is True:
+                labels[index]="error"
+                blocks=message.get("content")
+                if not isinstance(blocks,list) or len(blocks)!=1 or not isinstance(blocks[0],dict):
+                    continue
+                text=blocks[0].get("text")
+                if not isinstance(text,str) or blocks[0].get("type")!="text":
+                    continue
+                # Never export exception messages, paths or user-defined class names.
+                if "[stderr]" in text and "Traceback (most recent call last):" in text:
+                    match=re.match(r"^(KeyError|IndexError|AttributeError|ValueError|TypeError|NameError|"
+                                   r"ModuleNotFoundError|ImportError|UnicodeDecodeError|ZeroDivisionError|"
+                                   r"FileNotFoundError|PermissionError|OverflowError|AssertionError)(?::|$)",
+                                   text.rstrip().rsplit("\n",1)[-1])
+                    if match:
+                        labels[index]=match[1]
+    return {"python_outcomes":labels} if labels else {}
+
+
 def events_summary(path, times=None, *, grade_json=None):
     errors = syntax_errors = 0
     denied = 0
@@ -489,6 +537,7 @@ def events_summary(path, times=None, *, grade_json=None):
                     times.update(cache_accounting(events))
                     times.update(step_counters(events, allow_partial=True))
                     times.update(generation_costs(events))
+                    times.update(python_outcomes(events))
                     times.update(request_costs(events))
                     change = review_structure(events)
                     if change is not None:
@@ -607,8 +656,10 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["outputKeys"] = True
     if arm in CLAUSE_MODES:
         guard["sourceClause"] = CLAUSE_MODES[arm]
-    if arm in ("checked-edit","lean-edit","word-limit"):
+    if arm in ("checked-edit","lean-edit","word-limit","typed-input"):
         guard["verifyEdits"] = True
+        if arm=="typed-input":
+            guard["typedInput"] = True
         if arm=="word-limit":
             guard["wordLimit"]=True
         if arm=="lean-edit":
@@ -633,7 +684,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         times["rubric_flags"]=daily_cases.sampling_diagnostics(ev["final"] or "")
     if not spec["tools"]:
         times["text_shape"]=text_shape(ev["final"] or "")
-    if arm in ("checked-edit","lean-edit","word-limit"):
+    if arm in ("checked-edit","lean-edit","word-limit","typed-input"):
         if arm=="word-limit":
             times["length_check"]=next((r["lengthCheck"] for r in audit if r.get("lengthCheck")),None)
         times["max_catalog_trim"]=max((r.get("maxCatalogTrim",0) for r in audit),default=0)

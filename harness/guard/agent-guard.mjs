@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { checkLength, inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v6'
-import { installFileFocus } from './file-focus.mjs?scope-v30'
+import { installFileFocus } from './file-focus.mjs?scope-v31'
 import { inspectEdits } from './postedit.mjs'
 import { readWorker } from './read-worker.mjs'
 
@@ -52,7 +52,8 @@ export function apply(ctx, config = {}) {
       config.bareJson === true, config.outputKeys === true,
       ['first','records'].includes(config.sourceClause) ? config.sourceClause : config.sourceClause === true,
       ['json','single','exclusive'].includes(config.staticText) ? config.staticText : config.staticText === true,
-      config.verifyEdits===true ? (name,result)=>inspectEdits(config.python || 'python',name,result) : undefined) : undefined
+      config.verifyEdits===true ? (name,result)=>inspectEdits(config.python || 'python',name,result) : undefined,
+      config.typedInput===true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)

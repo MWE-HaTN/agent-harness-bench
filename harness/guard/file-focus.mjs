@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { jsonStream } from './json-stream.mjs?stream-v17'
-import { readText } from './read-text.mjs?mode=24'
+import { readText } from './read-text.mjs?mode=31'
 
 // Narrow inherited tools only for user-requested offline data-file work.
 const guidance = 'Trong lượt này, đọc trực tiếp các tệp đã nêu, có thể đọc song song. ' +
@@ -209,7 +209,8 @@ function singleSource(text) {
 
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
                                  skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false,
-                                 outputKeys = false, sourceClause = false, staticText = false, verify = undefined) {
+                                 outputKeys = false, sourceClause = false, staticText = false, verify = undefined,
+                                 typedInput = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -269,6 +270,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
       state.jsonOnly = true
     }
     const compute = 'mcp__agent_tools__run_python'
+    state.typedInput = typedInput === true
     // A filename alone does not establish an exclusive source boundary.
     state.singleText = (staticText === 'single' && !!sourceNames) ||
       (staticText === 'exclusive' && !!soleSource && readFirst === true)
