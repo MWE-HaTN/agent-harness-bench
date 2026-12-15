@@ -1,7 +1,7 @@
 """One additional arm only, using the original six fixtures and the frozen sampler runner."""
 import argparse
 import json
-import time
+import arm_watch
 import sampler_grid
 from pathlib import Path
 from sampler_grid import ROOT, sha, prepare, run
@@ -36,15 +36,19 @@ def main():
         prepare(args.config,args.folder,plan["model"],"screen",["R2"])
     verify(args.folder,args.config)
     if args.mode=="run":
-        guard=args.folder/"watchdog.log"
         def guarded_completion(*values,**options):
-            if ((args.folder/"watchdog.stop").exists() or time.time()-guard.stat().st_mtime>90
-                    or json.loads(guard.read_bytes().splitlines()[-1])["status"]!="ok"):
-                raise RuntimeError("Watchdog stop between requests")
+            arm_watch.check(args.folder,"R2")
             return original(*values,**options)
+        def guarded_trial(*values,**options):
+            row,text=original_trial(*values,**options)
+            arm_watch.record(args.folder,"R2",row["ttft_s"])
+            return row,text
+        original_trial=sampler_grid.trial
+        sampler_grid.trial=guarded_trial
         original=sampler_grid.completion
         sampler_grid.completion=guarded_completion
         run(args.config,args.folder,"R2")
+        arm_watch.check(args.folder,"R2")
         verify(args.folder,args.config)
 
 
