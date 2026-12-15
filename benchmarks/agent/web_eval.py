@@ -65,7 +65,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in range(10,27) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,28) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -342,9 +342,10 @@ def main():
     review_mode = daily_eval.REVIEW_MODES.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
             and ready.get("staticText",False) == daily_eval.STATIC_MODES.get(args.arm,False)
-            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26))
-            and (args.arm!="recovered" or ready.get("revision") in (25,26))
-            and (args.arm!="one-source" or ready.get("revision")==26)
+            and (args.arm!="source-text" or ready.get("revision") in (22,23,24,25,26,27))
+            and (args.arm!="recovered" or ready.get("revision") in (25,26,27))
+            and (args.arm!="one-source" or ready.get("revision") in (26,27))
+            and bool(ready.get("verifyEdits")) == (args.arm=="checked-edit")
             and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
             and ready.get("reviewSources",False) == review_mode

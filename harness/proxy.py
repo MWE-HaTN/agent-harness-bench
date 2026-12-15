@@ -290,6 +290,75 @@ def calls_since_user(msgs: list) -> list:
     return names[::-1]
 
 
+PROGRESS_LOOPS = False
+
+
+def repetition(messages):
+    """Count identical completed steps only. Unknown linkage keeps the old policy."""
+    # A batch of parallel calls is one observation, never a chain of retries.
+    history=[]
+    pending={}
+    batch=[]
+    seen=set()
+    start=next((i for i in range(len(messages)-1,-1,-1)
+                if isinstance(messages[i],dict) and messages[i].get("role")=="user"),-1)
+    for msg in messages[start+1:]:
+        if not isinstance(msg,dict):
+            return None
+        role=msg.get("role")
+        if role=="assistant":
+            calls=msg.get("tool_calls")
+            if pending or not isinstance(calls,list) or not calls:
+                return None
+            for call in calls:
+                if not isinstance(call,dict):
+                    return None
+                ident=call.get("id")
+                fn=call.get("function")
+                if not isinstance(ident,str) or not ident or ident in seen or not isinstance(fn,dict):
+                    return None
+                args=fn.get("arguments")
+                name=fn.get("name")
+                if isinstance(args,str):
+                    try:
+                        args=json.loads(args)
+                    except (ValueError,RecursionError):
+                        return None
+                if not isinstance(args,dict) or not isinstance(name,str):
+                    return None
+                seen.add(ident)
+                pending[ident]=(name,json.dumps(args,sort_keys=True,separators=(",",":")))
+        elif role=="tool":
+            ident=msg.get("tool_call_id")
+            if not isinstance(ident,str) or ident not in pending or "content" not in msg:
+                return None
+            name,args=pending.pop(ident)
+            content=json.dumps(msg["content"],sort_keys=True,separators=(",",":"))
+            digest=hashlib.sha256(content.encode()).digest()
+            # Avoid trusting error-looking words in a document.
+            error=msg.get("is_error") is True or msg.get("status")=="error"
+            batch.append((name,args,digest,error))
+            if not pending:
+                history.append(sorted(batch))
+                batch=[]
+        else:
+            return None
+    if pending or not history:
+        return None
+    latest=history[-1]
+    unchanged=same_error=0
+    for step in reversed(history):
+        if step!=latest:
+            break
+        unchanged+=1
+    if len(latest)==1 and latest[0][3]:
+        for step in reversed(history):
+            if len(step)!=1 or step[0][0]!=latest[0][0] or step[0][2:]!=latest[0][2:]:
+                break
+            same_error+=1
+    return max(unchanged,same_error)
+
+
 def loop_guard(req: dict) -> str | None:
     msgs = req.get("messages") or []
     calls = calls_since_user(msgs)
@@ -307,6 +376,17 @@ def loop_guard(req: dict) -> str | None:
             else:
                 last["content"] = (c or "") + "\n\n" + text
         return f"force-answer:time{age:.0f}s"
+    if PROGRESS_LOOPS and len(calls)<LOOP_TOTAL:
+        if len(calls)<3:
+            return None
+        count=repetition(msgs)
+        if count is not None:
+            if count>=6:
+                req["tool_choice"]="none"
+                return "force-answer:unchanged"
+            if count>=3:
+                return "repeated-steps:"+str(count)
+            return None
     if len(calls) < LOOP_NUDGE:
         return None
     fams = [tool_family(c) for c in calls]
@@ -752,6 +832,7 @@ def format_response(model, content, usage, stream):
 
 
 class Proxy(BaseHTTPRequestHandler):
+    router = None
     usage_log = None
     protocol_version = "HTTP/1.1"
     upstream = ("127.0.0.1", 8087)
@@ -817,11 +898,25 @@ class Proxy(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def _send(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        if self.router:
+            if self.command!="POST" or self.path!="/v1/chat/completions":
+                return self.send_error(404)
+            try:
+                lengths=self.headers.get_all("Content-Length") or []
+                if len(lengths)!=1 or self.headers.get("Transfer-Encoding"):
+                    raise ValueError
+                n=int(lengths[0])
+                self.router.authorize(self.headers.get("Authorization"),n)
+            except PermissionError:
+                return self.send_error(403)
+            except ValueError:
+                return self.send_error(400)
+        else:
+            n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n) if n else b""
         line = tag = ban = None
         if self.command == "POST" and body:
-            if self.usage:
+            if self.usage and not self.router:
                 repair = format_request(body, self.usage.row["eval_id"])
                 if repair:
                     return self._format(*repair)
@@ -829,9 +924,23 @@ class Proxy(BaseHTTPRequestHandler):
             if line:
                 with _log_lock, LOG.open("a", encoding="utf-8") as f:
                     f.write(line + "\n")
-        conn = http.client.HTTPConnection(*self.upstream, timeout=7200)
-        hdrs = {k: v for k, v in self.headers.items() if k.lower() not in HOP and k.lower() not in ("content-length", "host")}
-        hdrs["Host"] = f"{self.upstream[0]}:{self.upstream[1]}"
+        if self.router:
+            try:
+                conn,body,hdrs,audit = self.router.connect(body)
+            except (ValueError,TypeError,RecursionError):
+                return self.send_error(400,"Route or budget rejected")
+            except OSError:
+                return self.send_error(502,"Provider unavailable")
+            with _log_lock, LOG.open("a",encoding="utf-8") as log:
+                log.write(json.dumps(audit)+"\n")
+            if "reasoning_effort" in audit["omitted"]:
+                tag=None
+            if {"logit_bias","script_filter"}.intersection(audit["omitted"]):
+                ban=None
+        else:
+            conn = http.client.HTTPConnection(*self.upstream, timeout=7200)
+            hdrs = {k: v for k, v in self.headers.items() if k.lower() not in HOP and k.lower() not in ("content-length", "host")}
+            hdrs["Host"] = f"{self.upstream[0]}:{self.upstream[1]}"
         if self.usage:
             self.usage.row["reader"] = self.headers.get("X-Harness-Reader") == "1"
             hdrs = {k: v for k, v in hdrs.items() if k.lower() != "x-harness-reader"}
@@ -840,7 +949,10 @@ class Proxy(BaseHTTPRequestHandler):
         try:
             conn.request(self.command, self.path, body=body or None, headers=hdrs)
             r = conn.getresponse()
-        except OSError as e:
+        except (OSError,http.client.HTTPException) as e:
+            conn.close()
+            if self.router:
+                return self.send_error(502,"Provider request failed")
             msg = json.dumps({"error": f"proxy: không kết nối được Strata ở cổng {self.upstream[1]}: {e}"}).encode()
             self.send_response(502)
             self.send_header("Content-Type", "application/json")
@@ -848,12 +960,19 @@ class Proxy(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(msg)
             return
+        if self.router and 300<=r.status<400:
+            conn.close()
+            return self.send_error(502,"Provider redirect denied")
         self.send_response(r.status, r.reason)
+        if self.router:
+            self.send_header("X-Harness-Provider",audit["provider"])
+            if audit["omitted"]:
+                self.send_header("X-Harness-Omitted",",".join(audit["omitted"]))
         if self.usage:
             self.usage.row["status"] = r.status
         length = r.getheader("Content-Length")
         ctype = (r.getheader("Content-Type") or "").lower()
-        rescue_on = ((RESCUE or WARN_TOKENS) and self.command == "POST" and r.status == 200
+        rescue_on = (not self.router and (RESCUE or WARN_TOKENS) and self.command == "POST" and r.status == 200
                      and self.path.split("?")[0].endswith("/chat/completions"))
         whole = None
         if rescue_on and length is not None and "json" in ctype:   # không stream: đọc hết, sửa, gửi độ dài mới
@@ -861,6 +980,8 @@ class Proxy(BaseHTTPRequestHandler):
             length = str(len(whole))
         sr = StreamRescue(self.path) if rescue_on and length is None and "event-stream" in ctype else None
         for k, v in r.getheaders():
+            if self.router and k.lower() not in ("content-type","cache-control","retry-after","content-encoding"):
+                continue
             if k.lower() not in HOP and k.lower() not in ("content-length", "server", "date"):
                 self.send_header(k, v)
         if tag:
@@ -923,6 +1044,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--listen", type=int, default=8088)
     ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--routes", type=Path, help="Optional versioned provider registry for chat completions")
+    ap.add_argument("--allow-remote-provider", action="store_true", help="Permit explicitly configured HTTPS routes")
     ap.add_argument("--upstream", default="http://127.0.0.1:8087")
     ap.add_argument("--usage-log", type=Path, help="Ghi thống kê cho các yêu cầu /eval/<id>/v1")
     ap.add_argument("--explain", nargs="+", help="chỉ in mức sẽ chọn cho các câu hỏi này rồi thoát")
@@ -937,6 +1060,7 @@ def main():
     ap.add_argument("--lang-reminder", action="store_true", help="thêm câu nhắc ngôn ngữ trả lời vào system prompt")
     ap.add_argument("--log", default=str(LOG), help="file nhật ký")
     ap.add_argument("--no-loop-guard", action="store_true", help="tắt phát hiện vòng lặp công cụ của agent")
+    ap.add_argument("--progress-loops", action="store_true", help="Detect repeated completed calls and identical structured errors")
     ap.add_argument("--loop-time", type=int, default=LOOP_TIME, help="giây; lượt agent chạy quá lâu thì buộc trả lời (0 = tắt)")
     ap.add_argument("--loop-thresholds", default=f"{LOOP_NUDGE},{LOOP_FORCE},{LOOP_TOTAL}",
                     help="nhắc từ N lần liên tiếp, buộc trả lời từ M lần liên tiếp hoặc T lần tổng: N,M,T")
@@ -947,6 +1071,7 @@ def main():
     globals()["LOOP_GUARD"] = not a.no_loop_guard
     globals()["LOOP_NUDGE"], globals()["LOOP_FORCE"], globals()["LOOP_TOTAL"] = (int(x) for x in a.loop_thresholds.split(","))
     globals()["LOOP_TIME"] = a.loop_time
+    globals()["PROGRESS_LOOPS"] = a.progress_loops
     globals()["BASALT_SF"] = a.basalt_script_filter
     if not a.no_cjk_ban:
         try:
@@ -961,10 +1086,19 @@ def main():
         for q in a.explain:
             print(choose(q, 0, False), "<-", q[:80].replace("\n", " "))
         return
+    if a.routes:
+        if a.host not in ("127.0.0.1","::1"):
+            ap.error("Provider registry requires loopback")
+        from guard.routes import Router
+        Proxy.router = Router(a.routes,a.allow_remote_provider)
     u = urlsplit(a.upstream)
     Proxy.upstream = (u.hostname, u.port or 80)
     Proxy.usage_log = a.usage_log
     srv = QuietServer((a.host, a.listen), Proxy)
+    if Proxy.router:
+        print(f"Local router · {len(Proxy.router.routes)} routes · {Proxy.router.digest[:12]}",flush=True)
+        srv.serve_forever()
+        return
     print(f"[auto-thinking] {a.host}:{a.listen} -> {a.upstream} · nhật ký {LOG} · cấm chữ Hán: "
           f"{', '.join(f'{k} {len(v)}' for k, v in SCRIPT_IDS.items()) if SCRIPT_IDS else 'tắt'} · nhắc ngôn ngữ: "
           f"{'bật' if LANG_REMINDER else 'tắt'}", flush=True)

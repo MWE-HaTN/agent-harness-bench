@@ -1114,3 +1114,34 @@ test('Self-check is deferred for short offline work, but retained for errors or 
     assert.equal(reviews.length,expected)
   }
 })
+
+import {inspectEdits} from '../../harness/guard/postedit.mjs'
+
+test('An explicit Python no-run edit can narrow scope without requiring offline wording',()=>{
+  const prompt=request('Rename a function in app.py. Do not run it.')
+  assert.equal(taskScope(prompt,'legacy'),undefined)
+  assert.equal(taskScope(prompt,'legacy',true),'edit')
+  for(const text of ['Do not edit app.py. Do not run it.', 'Inspect credit.py. Do not run it.',
+      'Rename a function in app.py.', 'Read only app.py. Rename a function. Do not run it.',
+      'Edit app.py and use a shell. Do not run it.', 'Rename a function in app.ts. Do not run it.']){
+    assert.notEqual(taskScope(request(text),'legacy',true),'edit')
+  }
+})
+
+test('Post-edit verification never executes code or opens the supplied path',()=>{
+  const ok={path:'unused.py',after:'raise SystemExit(4)'}
+  const invalid={path:'bad.py',after:'def missing('}
+  const check=(op,value)=>inspectEdits('python',op,{value,isError:false})
+  assert.deepEqual(check('write',ok),{checked:1,invalid:0,unknown:0})
+  assert.deepEqual(check('edit',invalid),{checked:1,invalid:1,unknown:0})
+  const operations=[ok,invalid,{path:'a.json',after:'{"x":1,"x":2}'}].map(change=>({
+    kind:'update',status:'completed',changes:[change]}))
+  const patch={phase:'commit',cancelled:false,operations}
+  assert.deepEqual(check('apply_patch',patch),{checked:3,invalid:2,unknown:0})
+  assert.equal(check('apply_patch',{...patch,cancelled:true}).unknown,1)
+  assert.equal(check('write',{path:'test.js',after:'x'}).unknown,1)
+  assert.equal(check('write',{path:'file.py',after:'x'.repeat(600000)}).unknown,1)
+  assert.equal(inspectEdits('python','edit',{value:ok,isError:true}).unknown,1)
+  assert.equal(inspectEdits('missing-python-binary','edit',{value:ok,isError:false}).unknown,1)
+  assert.equal(check('read',ok),undefined)
+})

@@ -41,7 +41,7 @@ function namedInputs(message) {
 
 // Interpret scope only from a single direct user instruction, never from a
 // document, a tool response, a skill or a model-generated continuation.
-export function taskScope(message, policy = true) {
+export function taskScope(message, policy = true, verifyEdits = false) {
   if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
       message.content[0].type !== 'text') return
   const text = message.content[0].text.normalize('NFC').toLowerCase()
@@ -55,7 +55,10 @@ export function taskScope(message, policy = true) {
   const readonly = /chỉ đọc|không ghi (?:file|tệp)|read[- ]only|do not write/.test(text)
   const staticOnly = /phân tích tĩnh|static analysis/.test(text) && /không chạy|do not (?:execute|run)/.test(text)
   if (staticOnly && /\.(?:js|ps1|py|ts|txt|log|vbs|java|c|cpp|go|rs)\b/.test(text)) return 'static'
-  if (!local) return
+  // Opt in only to a narrower tool set for an explicit, no-run edit.
+  if (!local && !(verifyEdits && !readonly && /\.py\b/u.test(text) &&
+      /^\s*(?:please\s+|hãy\s+)?(?:đổi tên|sửa|refactor|rename|edit)\s/u.test(text) &&
+      !/(?:không (?:đổi tên|sửa|ghi)|do not (?:edit|write|rename)|read[- ]only)/u.test(text))) return
   if (readonly) {
     // A bare verb can also occur in a noun or relative clause. Prefer read-only
     // on ambiguous instructions. Preserve explicit, separate output requests.
@@ -204,7 +207,7 @@ function singleSource(text) {
 
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
                                  skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false,
-                                 outputKeys = false, sourceClause = false, staticText = false) {
+                                 outputKeys = false, sourceClause = false, staticText = false, verify = undefined) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -222,7 +225,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (message?.source?.kind !== 'user') return
     release(agent)
     if (agent.model?.current()?.provider !== 'strata-local') return
-    const original = daily ? taskScope(message, daily) : undefined
+    const original = daily ? taskScope(message, daily, !!verify) : undefined
     const sourceNames = staticText && original === 'static' && textInput === 'paths'
       ? singleSource(message.content[0].text) : undefined
     const staticJson = ['json','single','exclusive'].includes(staticText) && sourceNames && jsonOutput(message.content[0].text)
@@ -255,6 +258,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
     const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, dataOnly, catalogSaved:0}
+    if (verify && scope==='edit') state.edits={checked:0,invalid:0,unknown:0}
     if (exclusive) state.exclusive = true
     if (bareJson && message.id && (exclusive || staticJson)) state.requestId = message.id
     if (skipFileLinks && (scope === 'read' || scope === 'text') && jsonOutput(message.content[0].text)) {
@@ -334,6 +338,10 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
   ctx.on('tools/result', (exec, result) => {
     const state = active.get(exec.agent)
     if (state && result.isError) state.error = true
+    if (state?.edits && state.mutations?.delete(exec.token ?? exec)) {
+      const counts=verify(exec.name,result)
+      if (counts) for(const key of Object.keys(state.edits)) state.edits[key]+=counts[key]
+    }
     // A completion from a previous turn must not lift the current restriction.
     if (state?.hold && state.reads.delete(exec.token ?? exec) && !result.isError && !exec.signal?.aborted) {
       state.hold()

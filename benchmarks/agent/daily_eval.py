@@ -29,11 +29,11 @@ SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json",
                 "clause":True, "first":"json", "retry":"retry", "records":"retry", "source-text":"retry","static-json":"retry","single":"retry",
-                "recovered":"recovered","one-source":"retry"}
-BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json","single","recovered","one-source"}
+                "recovered":"recovered","one-source":"retry","checked-edit":"retry"}
+BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json","single","recovered","one-source","checked-edit"}
 CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records","static-json":"records","single":"records",
-                "recovered":"records","one-source":"records"}
-STATIC_MODES = {"source-text":True,"static-json":"json","single":"single","recovered":"json","one-source":"exclusive"}
+                "recovered":"records","one-source":"records","checked-edit":"records"}
+STATIC_MODES = {"source-text":True,"static-json":"json","single":"single","recovered":"json","one-source":"exclusive","checked-edit":"json"}
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -54,7 +54,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "first-ab":["selective","first"],"retry-ab":["first","retry"],"records-ab":["retry","records"],
                "source-text-ab":["records","source-text"],"static-json-ab":["source-text","static-json"],
                "single-ab":["static-json","single"],"recovered-ab":["static-json","recovered"],
-               "one-source-ab":["static-json","one-source"]}
+               "one-source-ab":["static-json","one-source"],"checked-edit-ab":["static-json","checked-edit"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -491,7 +491,16 @@ def python_payloads(calls):
     return result
 
 
+def measured_catalog():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("skill_policy",ROOT/"harness"/"skill_tools.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.catalog_hash()
+
+
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
+    catalog = measured_catalog() if rules is None else None
     transport = "paths" if arm in REVIEW_MODES else arm
     local_title = title_baseline or transport in ("fallback", "values", "sources", "snapshot", "streams", "paths")
     policy = "contract" if local_title or arm == "longfiles" else arm
@@ -513,6 +522,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["outputKeys"] = True
     if arm in CLAUSE_MODES:
         guard["sourceClause"] = CLAUSE_MODES[arm]
+    if arm=="checked-edit":
+        guard["verifyEdits"] = True
     if arm in STATIC_MODES:
         guard["staticText"] = STATIC_MODES[arm]
     def setup(ws):
@@ -529,6 +540,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = {}
+    if arm=="checked-edit":
+        times["edit_check"]=next((r["edits"] for r in audit if r.get("edits")),None)
     if arm in REVIEW_MODES:
         times["source_review"] = next((r["sourceReview"] for r in audit if r.get("sourceReview")),None)
     if transport in ("snapshot","streams","paths"):
@@ -579,6 +592,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
                 calls=[n.removeprefix("mcp__agent_tools__") for n in names],
                 duplicates=len(signature) - len(set(signature)), skill_count=len(skills),
                 unrelated_skills=unrelated,
+                evaluated_skills=[s for s in skills if s in spec["skills"]],
+                catalog_sha256=catalog if catalog and catalog==measured_catalog() else None,
                 scope_ok=bool(scope), answer_ok=bool(answer), draft_ok=first,
                 regression=first is True and not answer, rescued=first is False and answer,
                 passed=bool(finished and scope and answer and not unrelated), **repeat_reads(calls), **keep)

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "providers": {
+    "local-main": {
+      "endpoint": "http://127.0.0.1:8087/v1/chat/completions",
+      "model": "Qwen4-35B-A3B",
+      "features": [
+        "stream",
+        "tools",
+        "reasoning_effort",
+        "logit_bias",
+        "chat_template_kwargs"
+      ],
+      "key_env": "HARNESS_PROVIDER_LOCAL_KEY",
+      "remote": false
+    }
+  },
+  "routes": {
+    "local": [
+      "local-main"
+    ],
+    "reader": [
+      "local-main"
+    ]
+  },
+  "limits": {
+    "body_bytes": 4194304,
+    "output_tokens": 8192,
+    "requests": 128,
+    "seconds": 180
+  }
+}

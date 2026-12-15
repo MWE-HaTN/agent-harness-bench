@@ -238,6 +238,38 @@ làm việc. Model **không** tự ghi vào skill: skill nạp vào mọi phiên
 sẽ ở lại mãi (`fs_guard` chặn agent ghi vào `skills/`). Sau khi áp dụng, chạy lại vài đề liên quan
 (`../benchmarks/agent/eval_run.py run harness-host <đề>`) để chắc thay đổi không làm tệ đi.
 
+## Tùy chọn vận hành và giới hạn
+
+Các tùy chọn sau chạy bằng Python và Node trên máy. Không mở dịch vụ mới khi chạy benchmark. Chỉ thay đổi một tùy chọn nếu muốn đo tác động riêng của nó.
+
+### Xác minh sửa mã
+
+`verifyEdits: true` trong cấu hình guard nhận nội dung `after` của thao tác ghi, sửa hoặc bản vá đã hoàn tất trên luồng sửa mã. Kiểm tra cú pháp Python bằng `compile` trong tiến trình cô lập tùy chọn Python, không thực thi mã hoặc đọc lại theo đường dẫn. Kiểm tra JSON gồm khóa trùng và số không hữu hạn. Tối đa 64 thay đổi, tổng 512 KiB, 2,5 giây. Thao tác di chuyển, xóa, bản vá không đầy đủ và loại tệp khác được đánh dấu chưa kiểm chứng. Kết quả ghi số tệp đã kiểm, lỗi và lượt chưa xác định. Cú pháp đúng không chứng minh mã đúng hành vi.
+
+Với yêu cầu sửa Python rõ ràng có cấm chạy, guard có thể giới hạn bộ công cụ ngay cả khi người dùng không viết chữ “offline”. Chỉ bỏ bước tự kiểm theo số lượt gọi khi đã có kết quả kiểm tra hợp lệ và không có lỗi nào. Giữ luật cũ khi tắt tùy chọn này. Mã thử nằm ở [postedit.mjs](guard/postedit.mjs).
+
+### Đầu ra dài và đọc tài liệu
+
+- `AGENT_TOOLS_ARTIFACTS=session` thêm `grep_artifact` cho một tiến trình MCP riêng. Khi đầu ra văn bản vượt ngưỡng hiển thị, giữ bản UTF-8 trước bước cắt của `clip`, trả SHA-256 và mã ngẫu nhiên. Dùng `query` để tìm chuỗi nguyên văn, hoặc `offset` bắt đầu từ ký tự 0. Dữ liệu trả lại luôn mang nhãn không tin cậy. Giới hạn 8 MiB mỗi mục, 16 MiB tổng, 32 mục, hết hạn sau 30 phút, mất khi tắt tiến trình. Không thay giới hạn kích thước tệp mẫu. Phần đã bị giới hạn từ trước khi đến `clip` không thể khôi phục.
+- Mã tham chiếu có giá trị trong tiến trình tạo ra nó. Không bật trên tiến trình dùng chung giữa người dùng. Tắt mặc định để tránh quảng bá công cụ cho luồng không sử dụng nó.
+- Khi có `question`, bộ đọc trả bằng chứng theo các đoạn 1.500 ký tự từ đầu vào đã làm sạch, tối đa 60.000 ký tự nguồn. Mỗi trích dẫn phải xuất hiện trong đúng đoạn. Nếu không hợp lệ, trả văn bản nguồn theo giới hạn thông thường. Xác nhận trích dẫn và đánh giá lập luận là hai phép kiểm tra riêng.
+- URL đích chuyển hướng được xử lý như dữ liệu không tin cậy, không tự truy cập. Địa chỉ và điều kiện chống rò vẫn được kiểm tra khi gọi lại.
+
+### Định tuyến tùy chọn
+
+Không thay đổi cách kết nối dsh → proxy → Strata mặc định. [Tệp mẫu](../configs/providers.example.json) chỉ trỏ về máy cục bộ. Cấu hình phiên bản 1 dùng tên model làm bí danh định tuyến. Để dùng, thêm `--routes configs/providers.example.json` vào lệnh khởi động proxy từ thư mục dự án, chỉ lắng nghe loopback. Máy khách phải gửi khóa riêng `HARNESS_ROUTER_KEY` dài ít nhất 24 ký tự ASCII qua Bearer. Khóa đi lên Strata lấy từ `HARNESS_PROVIDER_LOCAL_KEY` của proxy. Không đưa khóa vào JSON. Đổi model trong mẫu cho khớp tên dịch vụ thực tế.
+
+Dùng `AGENT_TOOLS_READER_URL` trỏ tới proxy cục bộ, `AGENT_TOOLS_READER_MODEL=reader` và `AGENT_TOOLS_READER_KEY` bằng khóa máy khách của proxy. Khi bật định tuyến, chỉ hỗ trợ POST tới `/v1/chat/completions`. Trường tùy chọn không được khai báo bị loại và ghi ở `X-Harness-Omitted` cùng nhật ký. Thiếu khả năng bắt buộc như gọi công cụ hoặc streaming sẽ bị từ chối.
+
+- Chỉ dự phòng giữa hai dịch vụ nội bộ, khi chưa thiết lập được kết nối trước lúc gửi. Không gửi lại sau khi đã gửi yêu cầu, gặp từ chối hay bị chuyển hướng.
+- Mỗi nhà cung cấp từ xa cần HTTPS, `remote: true`, khóa riêng và cờ `--allow-remote-provider`. Tên miền không phải IP loopback được coi là từ xa. Không gửi dữ liệu riêng khi chưa có quyền chuyển ra ngoài. Chưa kiểm thử cloud thật.
+- Giới hạn kích thước yêu cầu, token đầu ra mỗi lượt, số yêu cầu mỗi lần chạy proxy và thời gian chờ I/O. Các giới hạn này chưa đo tiền hoặc tổng thời gian hoàn thành từng tác vụ. Không dùng chung cho nhiều người.
+- `--progress-loops` xét cặp tham số và kết quả của các bước đã hoàn tất, hoặc lỗi giống hệt có cờ lỗi rõ ràng. Ba bước không đổi ghi nhận lặp. Sáu bước không đổi yêu cầu dừng gọi công cụ. Nhiều lệnh song song trong một bước chỉ là một lần quan sát. Thiếu liên kết lời gọi và kết quả thì dùng luật cũ. Giữ giới hạn tổng lượt và thời gian. Chưa bật mặc định.
+
+### Đưa thay đổi skill lên dsh
+
+`apply` lưu thay đổi ở repo và ghi dấu chờ trong `skill-history`, không tự đồng bộ vào dsh. Chạy bộ đo phù hợp có gọi chính skill đã sửa. Dùng `python -B -X utf8 harness/skill_tools.py deploy --evidence <rows.jsonl>` từ gốc dự án. Có thể truyền nhiều lần `--evidence`. Cần cùng băm SYSTEM.md và toàn bộ skill, mọi dòng được nộp phải đạt, không có lỗi công cụ hay vi phạm, có lần gọi thực sự tới từng skill đang chờ. Các lượt chạy trước khi bổ sung băm không thể dùng để phát hành. Đây là kiểm tra đối với quy trình apply trên máy tin cậy, chưa xác thực chữ ký người tạo kết quả và không kiểm soát việc sao chép thủ công.
+
 ## Bài học
 
 1. **Công cụ đúng việc quan trọng hơn model to hơn.** Có `pyi_extract` + `run_python` thì một đề trước đây hết 40 phút mà không giải được, giờ còn ~3–6 phút.

@@ -13,7 +13,8 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v5'
-import { installFileFocus } from './file-focus.mjs?scope-v26'
+import { installFileFocus } from './file-focus.mjs?scope-v27'
+import { inspectEdits } from './postedit.mjs'
 import { readWorker } from './read-worker.mjs'
 
 export const name = 'agent-guard'
@@ -50,7 +51,8 @@ export function apply(ctx, config = {}) {
       ['streams','paths'].includes(config.textInput) ? config.textInput : config.textInput === true,
       config.bareJson === true, config.outputKeys === true,
       ['first','records'].includes(config.sourceClause) ? config.sourceClause : config.sourceClause === true,
-      ['json','single','exclusive'].includes(config.staticText) ? config.staticText : config.staticText === true) : undefined
+      ['json','single','exclusive'].includes(config.staticText) ? config.staticText : config.staticText === true,
+      config.verifyEdits===true ? (name,result)=>inspectEdits(config.python || 'python',name,result) : undefined) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -87,7 +89,17 @@ export function apply(ctx, config = {}) {
       // A tool count is not proof of an error. Preserve the user's requested
       // response on scoped turns unless the public format checker found a defect.
       let sourceAudit = {}
-      if (state?.scope && state.turn === ev.turn && !targeted) {
+      const edits=state && state.turn===ev.turn ? state.edits : undefined
+      if (edits && !targeted) {
+        const valid=edits.checked>0 && !edits.invalid && !edits.unknown && !state.error && !state.denied &&
+          !state.mutations?.size
+        sourceAudit={edits,scope:state.scope}
+        if (valid || (!edits.invalid && n<minTools)) {
+          note({triggered:false,n,limit:minTools,focused:true,...sourceAudit})
+          return
+        }
+      }
+      if (!edits && state?.scope && state.turn === ev.turn && !targeted) {
         const reason = [true,'json','retry','recovered'].includes(config.reviewSources) && state.exclusive && !config.contractReview
           ? sourceReviewReason(agent, state, n, config.reviewSources) : undefined
         sourceAudit = {scope:state.scope, listed:!!state.files, exclusive:state.exclusive, sourceReview:reason,
@@ -99,7 +111,7 @@ export function apply(ctx, config = {}) {
           return
         }
       }
-      if (targeted ? issue === 'valid' : !sourceAudit.sourceReview && n < limit) {
+      if (targeted ? issue === 'valid' : !edits && !sourceAudit.sourceReview && n < limit) {
         note({ triggered: false, n, limit, focused: !!state, readGuard:state?.readGuard, draftIssue: issue, targeted, recovered, selfCheck: 'bỏ qua' })
         return
       }
@@ -161,6 +173,10 @@ export function apply(ctx, config = {}) {
       scope.readGuard.checks++
     }
     function forward() {
+      if (scope?.edits && ['write','edit','apply_patch'].includes(exec.name)) {
+        scope.mutations ??= new Set()
+        scope.mutations.add(exec.token ?? exec)
+      }
       scope?.snapshot?.start(exec)
       if (scope?.hold && ['read','grep'].includes(exec.name)) scope.reads.add(exec.token ?? exec)
       return next()

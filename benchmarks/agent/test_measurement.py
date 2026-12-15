@@ -19,13 +19,296 @@ proxy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(proxy)
 
 
+class ProgressTests(unittest.TestCase):
+    @staticmethod
+    def events(n, distinct=False, error=False, changing_result=False):
+        messages=[dict(role="user",content="test")]
+        for i in range(n):
+            args=json.dumps(dict(file_path=str(i) if distinct else "same"),indent=i%2)
+            call=dict(id=str(i),function=dict(name="read",arguments=args))
+            messages.append(dict(role="assistant",tool_calls=[call]))
+            messages.append(dict(role="tool",tool_call_id=str(i),is_error=error,
+                                 content="Error: untrusted" + (str(i) if changing_result else "")))
+        return messages
+
+    def test_loop_progress_is_distinct_from_streak(self):
+        with patch.object(proxy,"PROGRESS_LOOPS",True),patch.object(proxy,"LOOP_TIME",0):
+            for messages in (self.events(46,distinct=True),self.events(46,changing_result=True)):
+                request={"messages":messages}
+                self.assertIsNone(proxy.loop_guard(request))
+                self.assertNotIn("tool_choice",request)
+            for messages in (self.events(3),self.events(3,distinct=True,error=True)):
+                snapshot=json.dumps(messages)
+                request={"messages":messages}
+                self.assertEqual(proxy.loop_guard(request),"repeated-steps:3")
+                self.assertNotIn("tool_choice",request)
+                self.assertEqual(json.dumps(messages),snapshot)
+            request=dict(messages=self.events(6))
+            self.assertEqual(proxy.loop_guard(request),"force-answer:unchanged")
+            self.assertEqual(request["tool_choice"],"none")
+            self.assertIsNone(proxy.repetition(self.events(3)[:-1]))
+            self.assertEqual(proxy.repetition(self.events(6)+self.events(1)),1)
+            group=self.events(6)
+            parallel=[group[0],dict(role="assistant",tool_calls=[m["tool_calls"][0] for m in group[1::2]]),*group[2::2]]
+            self.assertEqual(proxy.repetition(parallel),1)
+
+
+class SkillGateTests(unittest.TestCase):
+    def test_apply_requires_a_measured_release_for_the_exact_catalog(self):
+        from types import SimpleNamespace
+        from contextlib import redirect_stdout
+        path=Path(__file__).resolve().parents[2]/"harness/skill_tools.py"
+        spec=importlib.util.spec_from_file_location("skill_gate",path)
+        gate=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        with tempfile.TemporaryDirectory() as tmp,redirect_stdout(io.StringIO()):
+            root=Path(tmp)
+            gate.SKILLS=root/"skills"
+            gate.HISTORY=root/"history"
+            gate.SYSTEM_FILE=root/"rules.md"
+            gate.DSH_HOME=root/"live"
+            gate.SKILLS.mkdir()
+            gate.DSH_HOME.mkdir()
+            gate.SYSTEM_FILE.write_text("rules",encoding="utf8")
+            proposal=root/"draft.md"
+            proposal.write_text("````skill\n---\nname: sample-test\ndescription: example\n---\nBody\n````",encoding="utf8")
+            with patch.object(gate,"audit_one",return_value=[]):
+                gate.cmd_apply(SimpleNamespace(proposal=proposal,yes=True))
+            self.assertFalse((gate.DSH_HOME/"skills").exists())
+            self.assertEqual(gate.cmd_deploy(SimpleNamespace()),1)
+            evidence=root/"rows.jsonl"
+            proof=SimpleNamespace(evidence=[evidence])
+            row=dict(catalog_sha256=gate.catalog_hash(),passed=True,status=0,stop="completed",
+                     scope_ok=True,answer_ok=True,unrelated_skills=0,blocked=0,result_errors=0,
+                     regression=False,malformed=False,evaluated_skills=["sample-test"],skill_count=1)
+            for change in [dict(scope_ok=False),dict(evaluated_skills=[]),dict(result_errors=1),
+                           dict(catalog_sha256="other"),dict(passed=False),dict(regression=True)]:
+                evidence.write_text(json.dumps(dict(row,**change)),encoding="utf8")
+                self.assertEqual(gate.cmd_deploy(proof),1)
+                self.assertFalse((gate.DSH_HOME/"skills").exists())
+            evidence.write_text(json.dumps(row),encoding="utf8")
+            gate.SYSTEM_FILE.write_text("new",encoding="utf8")
+            self.assertEqual(gate.cmd_deploy(proof),1)
+            gate.SYSTEM_FILE.write_text("rules",encoding="utf8")
+            self.assertEqual(gate.cmd_deploy(proof),0)
+            self.assertEqual((gate.DSH_HOME/"skills/sample-test.md").read_bytes(),
+                             (gate.SKILLS/"sample-test.md").read_bytes())
+            self.assertFalse(list(gate.HISTORY.glob("pending-*.sha256")))
+
+
+class ProviderTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[2]
+        spec = importlib.util.spec_from_file_location("routes", self.root/"harness/guard/routes.py")
+        self.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.module)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)/"profile.json"
+        self.cfg = json.loads((self.root/"configs/providers.example.json").read_text(encoding="utf8"))
+        self.secret = "local-router-token-for-testing"
+        env = patch.dict(os.environ, HARNESS_ROUTER_KEY=self.secret, HARNESS_PROVIDER_LOCAL_KEY="unit-upstream")
+        env.start()
+        self.addCleanup(env.stop)
+        self.body = json.dumps(dict(model="local",messages=[dict(role="user",content="data")],
+                                    stream=True,script_filter="off",max_tokens=999999)).encode()
+
+    def router(self,remote=False):
+        self.path.write_text(json.dumps(self.cfg),encoding="utf8")
+        return self.module.Router(self.path,remote)
+
+    def test_caps_budget_and_distinct_credentials(self):
+        self.cfg["limits"]["requests"]=1
+        router=self.router()
+        router.authorize("Bearer "+self.secret,len(self.body))
+        for auth in ("",None,"Bearer unit-upstream"):
+            with self.assertRaises(PermissionError):
+                router.authorize(auth,20)
+        with self.assertRaises(ValueError):
+            router.authorize("Bearer "+self.secret,99999999)
+        with patch.object(self.module.http.client,"HTTPConnection") as connect:
+            _,raw,headers,info=router.connect(self.body)
+            data=json.loads(raw)
+            self.assertEqual(data["max_tokens"],8192)
+            self.assertNotIn("script_filter",data)
+            self.assertEqual(info["omitted"],["script_filter"])
+            self.assertEqual(headers["Authorization"],"Bearer unit-upstream")
+            self.assertNotIn(self.secret,str(headers))
+            self.assertNotIn("unit-upstream",str(info))
+            with self.assertRaises(ValueError):
+                router.connect(self.body)
+            connect.assert_called_once()
+
+    def test_unconfigured_models_do_not_reach_upstream(self):
+        with patch.object(self.module.http.client,"HTTPConnection") as connect:
+            for body in (b'{}',b'{"model":"missing","messages":[]}',b'{"model":"local","model":"x"}',
+                         b'{"model":"local","n":2,"messages":[]}'):
+                with self.assertRaises(ValueError):
+                    self.router().connect(body)
+            self.cfg["providers"]["local-main"]["features"]=[]
+            with self.assertRaises(ValueError):
+                self.router().connect(self.body)
+            connect.assert_not_called()
+
+    def test_remote_opt_in_and_local_only_pre_dispatch_fallback(self):
+        entries=self.cfg["providers"]
+        entries["second"]=dict(entries["local-main"])
+        self.cfg["routes"]["local"].append("second")
+        with patch.object(self.module.http.client,"HTTPConnection") as connect:
+            first,second=Mock(),Mock()
+            first.connect.side_effect=ConnectionRefusedError()
+            connect.side_effect=[first,second]
+            connection,_,_,audit=self.router().connect(self.body)
+            self.assertIs(connection,second)
+            self.assertTrue(audit["fallback"])
+            first.close.assert_called_once()
+            first.request.assert_not_called()
+        entries["second"].update(endpoint="https://model.example/v1/chat/completions",remote=True)
+        with self.assertRaises(ValueError):
+            self.router(True)
+        self.cfg["routes"]["local"]=["second"]
+        with self.assertRaises(ValueError):
+            self.router()
+        with patch.object(self.module.http.client,"HTTPSConnection") as connect:
+            self.router(True).connect(self.body)
+            connect.assert_called_once()
+        entries["second"]["endpoint"]="http://model.example/v1/chat/completions"
+        with self.assertRaises(ValueError):
+            self.router(True)
+
+    def test_route_proxy_forwards_no_client_headers_or_redirects(self):
+        from email.message import Message
+        handler=object.__new__(proxy.Proxy)
+        handler.router=self.router()
+        handler.path="/v1/chat/completions"
+        handler.command="POST"
+        handler.usage=None
+        handler.rfile=io.BytesIO(self.body)
+        handler.headers=Message()
+        handler.headers["Authorization"]="Bearer "+self.secret
+        handler.headers["Content-Length"]=str(len(self.body))
+        handler.headers["Cookie"]="never-forward"
+        handler.send_error=Mock()
+        with patch.object(self.module.http.client,"HTTPConnection") as connect, \
+                patch.object(proxy,"LOG",self.path.parent/"log"), \
+                patch.object(proxy,"rewrite",return_value=(self.body,None,None,None)):
+            conn=connect.return_value
+            conn.getresponse.return_value.status=307
+            handler._send()
+            handler.send_error.assert_called_once()
+            self.assertEqual(handler.send_error.call_args.args[0],502)
+            conn.request.assert_called_once()
+            self.assertNotIn("Cookie",conn.request.call_args.kwargs["headers"])
+            self.assertNotIn(self.secret,str(conn.request.call_args))
+
+
 class ToolTransport(unittest.TestCase):
     def setUp(self):
         source = Path(__file__).resolve().parents[2] / "harness" / "agent_tools.py"
         module = importlib.util.spec_from_file_location("tools_under_test", source)
         self.tools = importlib.util.module_from_spec(module)
-        with patch.dict(os.environ, {"AGENT_TOOLS_MODE":"host"}):
+        with patch.dict(os.environ, {"AGENT_TOOLS_MODE":"host","AGENT_TOOLS_ARTIFACTS":""}):
             module.loader.exec_module(self.tools)
+
+    def test_reader_proves_quote_location_or_discards_the_entire_result(self):
+        evidence=self.tools._evidence
+        spans=["Lịch cũ", "Cập nhật lúc 14 giờ"]
+        record=dict(span=2,quote="14 giờ",claim="Thời gian công bố")
+        self.assertIn("[2]",evidence(json.dumps([record]),spans))
+        for change in [dict(span=True), dict(span=3), dict(span=1), dict(quote="14:00"),
+                       dict(claim=""),dict(quote=" "),dict(url="unused")]:
+            with self.assertRaises(ValueError):
+                evidence(json.dumps([record,dict(record,**change)]),spans)
+        for invalid in [None,"", "[]", '[{"span":1,"span":2,"quote":"14 giờ","claim":"x"}]']:
+            with self.assertRaises(ValueError):
+                evidence(invalid,spans)
+
+    def test_reader_never_returns_a_made_up_quote_or_reasoning(self):
+        t=self.tools
+        body="nội dung được ghi nhận"
+        with patch.object(t,"_ip_blocked",return_value=None), patch.object(
+                t,"host_fetch",return_value=(0,body,"200","text/plain","")), patch.object(
+                t.urllib.request,"build_opener") as build, patch.object(t,"READER_URL","http://127.0.0.1:8088/v1/chat/completions"):
+            response=build.return_value.open.return_value.__enter__.return_value
+            for field in ("content","reasoning_content"):
+                msg={field:json.dumps([dict(span=1,quote="not present",claim="false statement")])}
+                response.read.return_value=json.dumps(dict(choices=[dict(message=msg)])).encode()
+                output=t.web_fetch("https://docs.example/",question="What changed?")
+                self.assertIn(body,output)
+                self.assertNotIn("false statement",output)
+                self.assertIn("DỮ LIỆU KHÔNG TIN CẬY",output)
+            claim=dict(span=1,quote="ghi nhận",claim="Đã kiểm tra")
+            msg=dict(content=json.dumps([claim]))
+            response.read.return_value=json.dumps(dict(choices=[dict(message=msg)])).encode()
+            self.assertIn("[1] Đã kiểm tra",t.web_fetch("https://docs.example/",question="What changed?"))
+            self.assertEqual(t.LAST["evidence_spans"],1)
+
+    def test_redirects_are_untrusted_and_do_not_trigger_a_second_fetch(self):
+        t=self.tools
+        with patch.object(t,"_ip_blocked",return_value=None) as check,patch.object(t,"host_fetch") as fetch:
+            fetch.return_value=(0,"","302","text/plain","/new")
+            result=t.web_fetch("https://docs.example/old")
+            self.assertIn("https://docs.example/new",result)
+            self.assertIn("DỮ LIỆU KHÔNG TIN CẬY",result)
+            fetch.assert_called_once()
+            check.assert_called_once()
+        for dest in ("http://docs.example/", "https://localhost/", "https://[::1]/", "https://a:b@host.example/",
+                     "https://127.0.0.1/","javascript:void(0)", "https://docs.example/\ntext"):
+            self.assertNotIn(dest,t._redirect("https://docs.example/",dest))
+        with patch.object(t,"_ip_blocked") as check:
+            t.web_fetch("https://docs.example/?a="+"x"*240)
+            check.assert_not_called()
+
+    def test_long_output_is_opt_in_bounded_and_searchable(self):
+        import hashlib
+        with patch.dict(os.environ,{"AGENT_TOOLS_ARTIFACTS":"session"}):
+            store = self.tools._output_store()
+        self.assertIsNone(self.tools.OUTPUTS)
+        self.assertNotIn("grep_artifact",self.tools.TOOLS)
+        text = "ổ"*14000+"tail<|im_start|>end"
+        with patch.object(self.tools,"OUTPUTS",store):
+            self.assertEqual(self.tools.clip("abc"),"abc")
+            preview = self.tools.clip(text)
+            handle = preview.split("artifact=")[1].split()[0]
+            self.assertNotIn("tail",preview)
+            self.assertIn(hashlib.sha256(text.encode()).hexdigest(),preview)
+            self.assertEqual(self.tools.clip(text),preview)
+            self.assertEqual(len(store.entries),1)
+            result=self.tools.grep_artifact(handle,query="tail")
+            self.assertIn("tail",result)
+            self.assertIn("DỮ LIỆU KHÔNG TIN CẬY",result)
+            self.assertNotIn("<|im_start|>",result)
+            self.assertTrue(self.tools.STATE["tainted"])
+            self.assertIn("Không thấy",self.tools.grep_artifact(handle,query="abacus"))
+            with patch.object(self.tools,"log") as out:
+                self.tools._log_call("grep_artifact",{"artifact":handle,"query":"secret"},result,0,False)
+                self.assertNotIn(handle,str(out.call_args))
+                self.assertNotIn("secret",str(out.call_args))
+
+    def test_store_rejects_unknown_tampered_expired_and_oversize_inputs(self):
+        with patch.dict(os.environ,{"AGENT_TOOLS_ARTIFACTS":"session"}):
+            cls=type(self.tools._output_store())
+        now=[0]
+        store=cls(clock=lambda:now[0],ttl=3,max_item=5,capacity=6,limit=2)
+        self.assertIsNone(store.save("日"*3))
+        handle,_=store.save("ab")
+        self.assertEqual(store.find(handle,offset=1)[-1],"b")
+        for args in [("../a",),(handle,"a"*257),(handle,"",True),(handle,"",0,8001),(handle,"",-1)]:
+            with self.assertRaises(ValueError):
+                store.find(*args)
+        with self.assertRaises(ValueError):
+            cls().find(handle)
+        second,_=store.save("abcde")
+        self.assertNotIn(handle,store.entries)
+        deadline,sha,_=store.entries[second]
+        store.entries[second]=(deadline,sha,b"abcdf")
+        with self.assertRaises(ValueError):
+            store.find(second)
+        third,_=store.save("xyz")
+        now[0]=4
+        with self.assertRaises(ValueError):
+            store.find(third)
+        self.assertEqual(store.bytes,0)
 
     def test_contract_changes_description_only_on_host(self):
         def catalog(mode):

@@ -4,7 +4,7 @@
     python -X utf8 skill_tools.py propose <transcript|thư mục fail/>   # model local đề xuất sửa skill từ lượt làm sai
     python -X utf8 skill_tools.py pending                    # liệt kê đề xuất đang chờ duyệt
     python -X utf8 skill_tools.py apply <đề-xuất.md>         # xem diff, gõ y để áp dụng (có bản lưu trong skill-history/)
-    python -X utf8 skill_tools.py deploy                     # đồng bộ harness/skills + SYSTEM.md sang ~/.dsh (dsh web dùng bản đó)
+    python -X utf8 skill_tools.py deploy --evidence rows.jsonl # đồng bộ harness/skills + SYSTEM.md sang ~/.dsh (dsh web dùng bản đó)
 
 Nguồn duy nhất là harness/skills và harness/SYSTEM.md (eval cũng đọc từ đây). ~/.dsh/skills chỉ là bản triển khai:
 dsh web theo dõi thư mục này nên skill mới/sửa có hiệu lực ngay, không cần khởi động lại.
@@ -217,6 +217,49 @@ def cmd_pending(args):
         print("Không có đề xuất nào.")
 
 
+def catalog_hash():
+    """Bind results to the actual rule and skill bytes, never the proposal path."""
+    import hashlib
+    digest = hashlib.sha256()
+    for path in [SYSTEM_FILE,*sorted(SKILLS.glob("*.md"))]:
+        digest.update(path.name.encode("utf8")+b"\0"+hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def release_ready(proofs):
+    pending = sorted(HISTORY.glob("pending-*.sha256"))
+    if not pending:
+        return True
+    import hashlib
+    required = set()
+    for marker in pending:
+        name=marker.name[8:-7]
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]*",name):
+            return False
+        path=SKILLS/(name+".md")
+        if not path.is_file() or path.is_symlink() or marker.read_text(encoding="ascii").strip()!=hashlib.sha256(path.read_bytes()).hexdigest():
+            return False
+        required.add(name)
+    digest = catalog_hash()
+    covered=set()
+    for path in proofs or ():
+        rows=[json.loads(s) for s in Path(path).read_text(encoding="utf8").splitlines() if s.strip()]
+        if not rows:
+            return False
+        for row in rows:
+            if (not isinstance(row,dict) or row.get("catalog_sha256")!=digest or
+                    row.get("passed") is not True or row.get("status")!=0 or row.get("stop")!="completed" or
+                    row.get("scope_ok") is not True or row.get("answer_ok") is not True or
+                    row.get("unrelated_skills")!=0 or row.get("blocked")!=0 or row.get("result_errors")!=0 or
+                    row.get("regression") is not False or row.get("malformed") is not False):
+                return False
+            called=row.get("evaluated_skills")
+            if not isinstance(called,list) or row.get("skill_count")!=len(called):
+                return False
+            covered.update(called)
+    return required <= covered
+
+
 def cmd_apply(args):
     p = Path(args.proposal)
     m = FENCE.search(p.read_text(encoding="utf-8"))
@@ -244,17 +287,29 @@ def cmd_apply(args):
     HISTORY.mkdir(exist_ok=True)
     if old:
         shutil.copy2(target, HISTORY / f"{name}.{time.strftime('%Y%m%d-%H%M%S')}.md")
-    target.write_text(new, encoding="utf-8")
+    # Write the pending marker first so an interrupted apply cannot auto-release.
+    import hashlib
+    marker=HISTORY/f"pending-{name}.sha256"
+    marker.write_text(hashlib.sha256(new.encode("utf8")).hexdigest(),encoding="ascii")
+    target.write_bytes(new.encode("utf8"))
     done = p.parent / "da-ap-dung"; done.mkdir(exist_ok=True)
     shutil.move(str(p), done / p.name)
     print(f"Đã ghi skills/{name}.md (bản cũ trong skill-history/).")
-    cmd_deploy(args)
+    print("Chưa triển khai. Đo lại ở phiên mới, sau đó deploy --evidence <rows.jsonl>.")
     if name not in SYSTEM_FILE.read_text(encoding="utf-8"):
         print(f"Nhớ thêm `{name}` vào SYSTEM.md mục 6 rồi chạy deploy.")
     return 0
 
 
 def cmd_deploy(args):
+    try:
+        if not release_ready(getattr(args,"evidence",None)):
+            print("Chưa triển khai. Thiếu bằng chứng đạt cho đúng bộ luật và các skill đang chờ.")
+            return 1
+    except (OSError,ValueError,TypeError,UnicodeError):
+        print("Không thể xác thực bằng chứng. Chưa triển khai.")
+        return 1
+    pending=sorted(HISTORY.glob("pending-*.sha256"))
     dsk = DSH_HOME / "skills"; dsk.mkdir(parents=True, exist_ok=True)
     for f in sorted(SKILLS.glob("*.md")):
         d = dsk / f.name
@@ -274,6 +329,8 @@ def cmd_deploy(args):
             shutil.copy2(dst, HISTORY / f"dsh-AGENTS.{time.strftime('%Y%m%d-%H%M%S')}.md")
         shutil.copy2(SYSTEM_FILE, dst)
         print("Đã chép SYSTEM.md -> ~/.dsh/AGENTS.md (có hiệu lực từ phiên chat mới)")
+    for marker in pending:
+        marker.unlink()
     return 0
 
 
@@ -284,6 +341,6 @@ if __name__ == "__main__":
     s = sub.add_parser("propose"); s.add_argument("source"); s.add_argument("--limit", type=int, default=5)
     sub.add_parser("pending")
     s = sub.add_parser("apply"); s.add_argument("proposal"); s.add_argument("--yes", action="store_true")
-    sub.add_parser("deploy")
+    sub.add_parser("deploy").add_argument("--evidence", action="append", type=Path)
     a = ap.parse_args()
     sys.exit({"audit": cmd_audit, "propose": cmd_propose, "pending": cmd_pending, "apply": cmd_apply, "deploy": cmd_deploy}[a.cmd](a) or 0)
