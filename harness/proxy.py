@@ -504,6 +504,18 @@ def cjk_apply(req: dict) -> str | None:
     return "cam" if not allow else "cho:" + "+".join(c for c in ("han", "kana", "hangul") if c in allow)
 
 
+def apply_sampler(body: bytes, category: str) -> bytes:
+    """Use only explicitly classified local Qwen requests. Never infer a class from prompt text."""
+    config = Path(__file__).resolve().parents[1] / "configs" / "sampler-qwen4.json"
+    settings = json.loads(config.read_bytes())
+    req = json.loads(body)
+    if not isinstance(req, dict) or req.get("model") != settings["model"]:
+        raise ValueError("Sampler model mismatch")
+    params = settings["classes"][category]
+    req.update({k: v for k, v in params.items() if k != "arm"})
+    return json.dumps(req, ensure_ascii=False).encode("utf8")
+
+
 def rewrite(path: str, body: bytes) -> tuple[bytes, str | None, str | None, str | None]:
     """Đổi mức nghĩ + gắn danh sách cấm chữ Hán; trả về (body, dòng nhật ký, header mức nghĩ, header cấm chữ Hán)."""
     try:
@@ -905,6 +917,14 @@ class Proxy(BaseHTTPRequestHandler):
                 repair = format_request(body, self.usage.row["eval_id"])
                 if repair:
                     return self._format(*repair)
+            category = self.headers.get("X-Harness-Class")
+            if category is not None:
+                if self.router or not self.path.split("?")[0].endswith("/chat/completions"):
+                    return self.send_error(400, "Sampler requires local chat completions")
+                try:
+                    body = apply_sampler(body, category)
+                except (KeyError, OSError, ValueError, TypeError, RecursionError):
+                    return self.send_error(400, "Invalid sampler class, model or configuration")
             body, line, tag, ban = rewrite(self.path, body)
             if line:
                 with _log_lock, LOG.open("a", encoding="utf-8") as f:
@@ -924,7 +944,7 @@ class Proxy(BaseHTTPRequestHandler):
                 ban=None
         else:
             conn = http.client.HTTPConnection(*self.upstream, timeout=7200)
-            hdrs = {k: v for k, v in self.headers.items() if k.lower() not in HOP and k.lower() not in ("content-length", "host")}
+            hdrs = {k: v for k, v in self.headers.items() if k.lower() not in HOP and k.lower() not in ("content-length", "host", "x-harness-class")}
             hdrs["Host"] = f"{self.upstream[0]}:{self.upstream[1]}"
         if self.usage:
             self.usage.row["reader"] = self.headers.get("X-Harness-Reader") == "1"

@@ -26,6 +26,19 @@ def usage_for_test(trace):
 
 
 class MeterTests(unittest.TestCase):
+    def test_sampler_classes(self):
+        model = "qwen4-35b-a3b-orca-abliterated"
+        body = json.dumps(dict(model=model, messages=[], repetition_penalty=3.0)).encode()
+        for name in ("exact", "repeat"):
+            req = json.loads(proxy.apply_sampler(body, name))
+            self.assertEqual((req["repetition_penalty"], req["penalty_last_n"]), (1.02, 512))
+            self.assertEqual(req["min_p"], 0)
+            self.assertNotIn("arm", req)
+        with self.assertRaises(KeyError):
+            proxy.apply_sampler(body, "unknown")
+        with self.assertRaises(ValueError):
+            proxy.apply_sampler(b'{"model":"other"}', "exact")
+
     def test_isolation_is_stable_per_attempt_and_preserves_user_input(self):
         raw = json.dumps({"messages":[{"role":"system","content":"rules"},
                                       {"role":"user","content":"question"}]}).encode()
