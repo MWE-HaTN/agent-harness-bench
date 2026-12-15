@@ -41,7 +41,7 @@
 |---|---|---|
 | 2, 8, 12 | [Định tuyến](../harness/guard/routes.py) theo bí danh, khóa tách biệt, giới hạn kích thước và số yêu cầu, khai báo khả năng, báo trường bị loại. Chỉ dự phòng trước khi gửi giữa dịch vụ cục bộ. | Đã kiểm thử giả lập, chưa thử cloud, chưa tính ngân sách tiền toàn tác vụ. |
 | 5 | [Kho đầu ra](../harness/guard/artifacts.py) theo tiến trình MCP, giới hạn dung lượng, thời hạn và tìm chuỗi. | Thử hai tiến trình với dữ liệu tổng hợp. Tắt trên Web dùng chung, không khôi phục phần bị cắt trước khi vào kho. |
-| 7, 16 | [Bộ kiểm tra sau sửa](../harness/guard/postedit.mjs) đọc kết quả của công cụ, giữ trạng thái chưa biết khi dữ liệu thiếu. | [22 lượt kiểm tệp](../results/published/edits-20261215/REPORT.md) trên CLI. Không suy từ cú pháp sang đúng hành vi. |
+| 7, 16 | [Bộ kiểm tra sau sửa](../harness/guard/postedit.mjs) đọc kết quả của công cụ, giữ trạng thái chưa biết khi dữ liệu thiếu. | [22 lượt kiểm tệp](../results/published/edits-20261215/REPORT.md) trên CLI. [24 phiên Web](../results/published/web-edits-20261215/REPORT.md) đối chiếu phạm vi, tệp và câu trả lời trên 6 dự án tổng hợp. Chưa chạy mã do model sửa. |
 | 13, 14 | [Trích dẫn theo đoạn](../harness/agent_tools.py), đối chiếu nguyên văn và kiểm tra đích chuyển hướng, không tự đi tiếp. | Bằng chứng có mặt trong tài liệu chưa bảo đảm kết luận đúng. |
 | 15 | [Phát hiện lặp](../harness/proxy.py) theo tham số và kết quả hoặc cùng lỗi có cấu trúc. | Tùy chọn chưa bật mặc định. Chưa có số liệu Qwen về tác động. |
 | 17 | [Kiểm tra bằng chứng](../harness/skill_tools.py) trước khi triển khai skill đang chờ. | Dựa trên nhật ký cục bộ được tin cậy, chưa có chữ ký. |
@@ -267,6 +267,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
+
+[Guard 30](../results/published/web-edits-20261215/REPORT.md) · Đo sửa tệp trực tiếp trong dsh Web, có 6 dự án tổng hợp, mỗi nhánh chạy hai vòng theo thứ tự đảo. Cả 24 phiên đạt về câu trả lời, phạm vi và tệp sau sửa. Lược 1.283 ký tự hướng dẫn liên kết khi chỉ trả JSON tác động tới 10 cặp. Phần đọc cache giảm 11.007 token, đầu vào còn lại và đầu ra tăng tổng cộng 11.042. Thời gian tăng 23,7% và số lệnh trùng tăng từ 7 lên 25. Riêng lượt 65,273 giây có 29,511 giây tạo bản vá và 20,056 giây tạo 12 lệnh đọc lại. Giữ hướng dẫn giao diện. Các số đo cho thấy cần theo dõi từng bước và phân biệt thời gian tạo lệnh với chạy lệnh. Hai vòng chưa đủ để quy mọi thay đổi hành vi cho việc rút gọn.
 
 [Guard 29](../results/published/brief-20261215/REPORT.md) · Cờ kiểm tra số từ đặt ở cuối lượt không can thiệp vào bất kỳ bản nháp nào trong 14 cặp CLI hoặc 4 cặp Web. Chênh lệch 12/14 → 13/14 CLI chưa chứng minh hiệu quả. Hai nhánh Web cùng đạt 4/4, chênh lệch lớn nhất xảy ra trước khi có chữ đầu của câu trả lời. Một lượt trượt CLI thiếu đủ hai nhãn mô hình theo bộ chấm, chưa đủ để kết luận người học nhận giải thích sai. Giữ chính sách 27.
 

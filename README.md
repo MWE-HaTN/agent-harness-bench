@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Cấu hình dsh Web](harness/README.md)** · Guard 29 dùng chính sách 27, bật kiểm tra sau sửa và giữ danh mục skill đầy đủ. [Kết quả gần nhất](results/published/brief-20261215/REPORT.md) gồm 14 cặp trả lời ngắn trên CLI, 4 cặp trên Web và 9 phiên hồi quy.
+**[Cấu hình dsh Web](harness/README.md)** · Guard 30 kiểm tra đích của bản vá và giữ kiểm tra sau sửa. [Kết quả gần nhất](results/published/web-edits-20261215/REPORT.md) đạt 24/24 phiên sửa dự án trên Web và 18/20 phiên CLI. Một bài hết giờ, một bài sai câu trả lời. Giữ hướng dẫn liên kết tệp sau khi bản rút gọn chậm hơn 23,7% trên 10 cặp có thay đổi đầu vào.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Sửa dự án trực tiếp trên Web](results/published/web-edits-20261215/REPORT.md) | 44 | 12 cặp Web, 6 lượt sửa dự án CLI và 14 lượt hồi quy. Tách thời gian tạo lệnh, ghi tệp và đọc lại |
 | [Giới hạn độ dài câu trả lời](results/published/brief-20261215/REPORT.md) | 45 | 14 cặp CLI, 4 cặp Web, 9 lượt hồi quy. Chưa có bản nháp vượt giới hạn trong nhóm đối chiếu |
 | [Danh mục skill khi sửa mã](results/published/edit-catalog-20261215/REPORT.md) | 31 | 8 cặp lặp, 2 cặp trên đề mới về báo cáo và SOC, 2 cặp đối soát và 7 lượt hồi quy |
 | [Kiểm tra sau sửa](results/published/edits-20261215/REPORT.md) | 33 | 14 cặp CLI, 2 đề Claude và 3 phiên Web. Có 6 cặp sửa mã, hai đề mới lặp hai vòng và một bản nháp đúng bị sửa sai ở đối chứng |

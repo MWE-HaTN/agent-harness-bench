@@ -1123,6 +1123,48 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        edits=("refactor","project_rename")+cases.EDIT_TRANSFER+cases.EDIT_HOLDOUT
+        cli_edits=records("web-edits","edit-focus",4)+records("web-edits","edit-holdout",2)
+        digests={r["case"]:r["fixture_sha256"] for r in cli_edits}
+        self.assertEqual(set(digests),set(edits))
+        steps_path=root/"web-edits-20261215"/"steps.jsonl"
+        snapshots=[json.loads(line) for line in steps_path.read_text(encoding="utf8").splitlines()]
+        self.assertEqual(len(snapshots),24)
+        index={(s["batch"],s["case"]):s["edit_steps"] for s in snapshots}
+        self.assertEqual(len(index),24)
+        for suffix in ("","-repeat"):
+            for group,expected in (("archive",runner.ARCHIVE),("daily",cases.NAMES)):
+                rows=records("web-edits",group+suffix,len(expected))
+                self.assertEqual([(r["case"],r["arm"]) for r in rows],[(n,"checked-edit") for n in expected])
+            control=records("web-edits","web"+suffix,len(edits))
+            trial=records("web-edits","web-trial"+suffix,len(edits))
+            self.assertEqual(runner.web_pairs(control+trial)["pairs"],len(edits))
+            for batch,arm,revision in ((control,"checked-edit",30 if suffix else 29),(trial,"edit-ui",30)):
+                self.assertEqual([r["case"] for r in batch],list(edits))
+                for row in batch:
+                    self.assertEqual((row["arm"],row["revision"]),(arm,revision))
+                    self.assertTrue(row["isolated"])
+                    self.assertEqual(row["fixture_sha256"],digests[row["case"]])
+                    batch_name=("web-trial" if arm=="edit-ui" else "web")+suffix
+                    costs=index.pop((batch_name,row["case"]))
+                    self.assertEqual(len(costs),row["steps"])
+                    self.assertEqual(sum(s["calls"] for s in costs),len(row["tools"]))
+                    self.assertEqual(sum(s["prompt"]+s["output"] for s in costs),row["tokens"])
+                    for s in costs:
+                        self.assertEqual(set(s),{"output","prompt","calls","model_ms","reasoning_block"})
+                    for metric in ("model_ms","output","prompt","calls"):
+                        self.assertEqual(sum(s[metric] for s in costs),
+                                         sum(s[metric] for s in row["step_costs"].values()))
+                    active=arm=="edit-ui" and row["case"]!="refactor"
+                    self.assertEqual(row["omitted_ui_chars"]>0,active)
+                    if row["passed"]:
+                        self.assertTrue(row["verified_edit_guard"])
+                        self.assertEqual(row["changed_files"],row["expected_changes"])
+                        self.assertEqual(row["approval_requests"]+row["unrelated_skills"],0)
+            for ref,experiment in zip(control,trial):
+                removed=experiment["omitted_ui_chars"]
+                self.assertEqual(ref["startup"]["context_chars"]["system"],
+                                 experiment["startup"]["context_chars"]["system"]+removed)
         def check_brief(row):
             self.assertEqual(row.get("tools",row.get("calls")),[])
             self.assertEqual(row["approval_requests"],0)

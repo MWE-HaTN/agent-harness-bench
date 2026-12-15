@@ -242,13 +242,21 @@ def transport_counts(path, position, tools):
     return sum(bool(row.get("text_inputs")) for row in rows)
 
 
-def timed_out_row(name, arm, ready, all_events, turn, info, workspace, files, state):
+def timed_out_row(name, arm, ready, all_events, turn, info, workspace, files, state, trace=()):
+    evidence = {}
+    if name in EDIT_TASKS:
+        scope,state,_,evidence=edit_outcome(workspace,name,turn,trace,info["review"],None)
+        evidence["omitted_ui_chars"]=evidence.pop("omittedUiChars")
+    else:
+        scope=within_files(turn,workspace,files)
+        if name in BRIEFS:
+            scope=scope and not info["calls"] and not any(e["type"] in ("tool/call","approval/asked") for e in turn)
     return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,
                 approval_requests=sum(e["type"]=="approval/asked" for e in turn),
                 steps=info["steps"], tools=[c["name"] for c in info["calls"]],
                 tokens=info["tokens"], seconds=info["sec"], repeats=info["repeats"],
                 review=info["review"], stop=info["stop"], flags=[*info["flags"],"web_timeout"],
-                scope_ok=within_files(turn,workspace,files), state_ok=state, answer_ok=False, passed=False,
+                scope_ok=scope, state_ok=state, answer_ok=False, passed=False, **evidence,
                 **daily_eval.turn_times(turn), **daily_eval.generation_costs(turn),
                 **daily_eval.stream_times(turn), **daily_eval.cache_accounting(turn),
                 **daily_eval.request_costs(all_events))
@@ -327,6 +335,35 @@ def edit_snapshot(ws,files):
     return data
 
 
+def edit_steps(turn):
+    """Split edit latency by step without exporting paths, arguments or generated text."""
+    calls=[]
+    step=None
+    for event in turn:
+        kind=event.get("type")
+        if kind=="step/start":
+            if step is not None:
+                return {}
+            step=0
+        elif kind=="tool/call":
+            if step is None:
+                return {}
+            step+=1
+        elif kind=="step/end":
+            if step is None:
+                return {}
+            calls.append(step)
+            step=None
+    generations=daily_eval.step_counters(turn).get("generations",[])
+    costs=daily_eval.generation_costs(turn).get("step_costs",{})
+    if not costs or step is not None or len(generations)!=len(calls):
+        return {}
+    if any(sum(g[key] for g in generations)!=sum(c[key] for c in costs.values())
+           for key in ("prompt","output","model_ms")) or sum(calls)!=sum(c["calls"] for c in costs.values()):
+        return {}
+    return {"edit_steps":[dict(g,calls=n) for g,n in zip(generations,calls)]}
+
+
 def edit_outcome(ws,name,turn,trace,reviewed,answer):
     from importlib.util import module_from_spec,spec_from_file_location
     spec=spec_from_file_location("patch_policy",observe.ROOT/"harness/guard/fs_guard.py")
@@ -386,7 +423,7 @@ def edit_outcome(ws,name,turn,trace,reviewed,answer):
             if ".." in Path(ref).parts or ws/ref not in allowed:
                 scope=False
     state=after is not None and changed==writes
-    correct=bool(after is not None and grade(answer,ws))
+    correct=bool(after is not None and answer is not None and grade(answer,ws))
     evidence=dict(isolated=True,fixture_sha256=daily_eval.fixture_digest(question,before),
                   changed_files=len(changed),expected_changes=len(writes),edit_check=guard.get("edits"),
                   verified_edit_guard=verified,unrelated_skills=unrelated,
@@ -442,7 +479,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
             # A cancelled turn can end before the normal stop hook. Keep its
             # metered usage and failure even when that audit never arrived.
             return timed_out_row(name, arm, ready, all_events, turn, info, workspace, files,
-                                 all(intact(path,data) for path,data in created.items()))
+                                 all(intact(path,data) for path,data in created.items()),trace)
         guard = {} if editing else (brief_audit if brief else source_audit)(trace,arm,info["review"])
         answer = next((observe.visible(e["data"]["message"]) for e in reversed(turn)
                        if e["type"]=="assistant/message"),"")
@@ -469,7 +506,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
             counts.update(python_refs=daily_eval.python_refs(calls),python_payloads=daily_eval.python_payloads(calls))
         if editing:
             guard["omittedUiChars"]=edit_metrics.pop("omittedUiChars")
-            counts.update(edit_metrics,review_tokens=info["review_tokens"])
+            counts.update(edit_metrics,review_tokens=info["review_tokens"],**edit_steps(turn))
         if name=="sampling_lesson":
             counts["rubric_flags"]=daily_cases.sampling_diagnostics(answer)
         if brief:

@@ -38,6 +38,19 @@ def sample():
 
 
 class TraceTests(unittest.TestCase):
+    def test_web_edit_steps_match_accounted_usage_and_exclude_payloads(self):
+        events=sample()
+        self.assertEqual(web_eval.edit_steps(events),{})
+        events.insert(6,event("step/end"))
+        events.insert(-1,event("step/end"))
+        steps=web_eval.edit_steps(events)["edit_steps"]
+        self.assertEqual([(s["calls"],s["model_ms"],s["output"]) for s in steps],
+                         [(1,20,8),(0,10,4)])
+        self.assertNotIn("private",json.dumps(steps))
+        self.assertEqual(web_eval.edit_steps(events[:-1]),{})
+        self.assertEqual(web_eval.edit_steps(events[:5]+events[6:]),{})
+        self.assertEqual(web_eval.edit_steps(events+[event("tool/call")]),{})
+
     def test_edit_web_scope_state_and_answer_are_independent(self):
         ready=dict(verifyEdits=True,fileFocus=True,dailyFocus="legacy",revision=29)
         web_eval.edit_preflight(web_eval.EDIT_TASKS,ready)
@@ -61,6 +74,21 @@ class TraceTests(unittest.TestCase):
             good=[event("tool/call",name="edit",arguments=dict(file_path=k)) for k in writes]
             self.assertEqual(outcome(good),(True,True,True))
             self.assertEqual(outcome(good,"[]"),(True,True,False))
+            info=observe.evaluate(HEADER,sample(),{})
+            def timeout(audit,events):
+                return web_eval.timed_out_row("config_contract","checked-edit",ready,[HEADER]+events,
+                                              events,dict(info,review=False),root,files,False,audit)
+            partial=timeout([],good)
+            self.assertFalse(partial["verified_edit_guard"])
+            self.assertFalse(partial["scope_ok"])
+            self.assertTrue(partial["state_ok"])
+            self.assertEqual(partial["changed_files"],len(writes))
+            self.assertEqual(len(partial["fixture_sha256"]),64)
+            late=timeout(trace,good)
+            self.assertTrue(late["scope_ok"])
+            self.assertFalse(late["answer_ok"])
+            self.assertFalse(late["passed"])
+            self.assertFalse(timeout(trace,good+[event("approval/asked")])["scope_ok"])
             for extra in (event("approval/asked"),event("tool/call",name="read",arguments={"file_path":"../other"}),
                           event("tool/call",name="edit",arguments={"file_path":"archive.json"}),
                           event("tool/call",name="apply_patch",arguments={"input":"*** Begin Patch\n*** Delete File: archive.json\n*** End Patch"}),
