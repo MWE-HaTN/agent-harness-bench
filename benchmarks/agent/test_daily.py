@@ -10,6 +10,31 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_python_sequences_distinguish_calls_from_steps_and_duplicates(self):
+        py = "run_python"
+        rows = [{"calls":[py,py,"read",py],"duplicates":0}, {"tools":[py,"read",py]},
+                {"calls":[py]*4,"steps":1,"duplicates":0}, {"tools":[]}, {}]
+        self.assertEqual(runner.python_sequences(rows),
+                         dict(observed=4,missing=1,calls=9,sessions=3,
+                              consecutive_sessions=2,three_or_more=1,longest=4))
+        self.assertIsNone(runner.python_sequences([{}])["longest"])
+
+    def test_review_structure_tracks_format_loss_and_calls_without_messages(self):
+        def assistant(text):
+            blocks = [{"type":"reasoning","text":"hidden"},{"type":"text","text":text}]
+            return dict(type="assistant/message",data=dict(message=dict(content=blocks)))
+        review = dict(type="user/message",data=dict(source=dict(kind="agent-guard")))
+        draft = assistant('["private"]')
+        before = [draft,review]
+        self.assertIsNone(runner.review_structure(before))
+        call = dict(type="tool/call",data={})
+        change = runner.review_structure(before+[call,assistant('Result ["private"]')])
+        self.assertEqual(change,dict(before="list",after="wrapped",exact=False,post_calls=1))
+        self.assertEqual(runner.review_structure(before+[draft]),
+                         dict(before="list",after="list",exact=True,post_calls=0))
+        self.assertIsNone(runner.review_structure(before+[draft,review,draft]))
+        self.assertIsNone(runner.review_structure(before+[{"type":"turn/start"},draft]))
+
     def test_practice_oracles_and_strict_grades(self):
         import csv
         def tables(name):
@@ -346,6 +371,49 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        source_rows = []
+        for name, expected in (("requests",cases.REQUESTS[:len(cases.WEB_TASKS)]),
+                               ("validation",cases.REQUESTS[len(cases.WEB_TASKS):]),
+                               ("practice",cases.PRACTICE)):
+            rows = records("review",name,len(expected)*2)
+            self.assertEqual({(r["arm"],r["case"]) for r in rows},
+                             {(a,c) for a in ("paths","selective") for c in expected})
+            source_rows.extend(rows)
+        paired = runner.paired_summary(source_rows)
+        self.assertEqual(paired["pairs"],len(cases.REQUESTS+cases.PRACTICE))
+        for name, expected in (("daily",cases.NAMES),("archive",runner.ARCHIVE)):
+            rows = records("review",name,len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in rows},{(c,"selective") for c in expected})
+        indexed = {(r["arm"],r["case"]):r for r in source_rows}
+        for name in ("structure","practice-structure"):
+            lines = (root/"review-20261215"/(name+".jsonl")).read_text(encoding="utf8").splitlines()
+            seen = set()
+            for line in lines:
+                rec = json.loads(line)
+                self.assertEqual(set(rec),{"arm","case","before","after","exact","post_calls",
+                                           "regression","rescued"})
+                key = rec["arm"],rec["case"]
+                self.assertNotIn(key,seen)
+                seen.add(key)
+                original = indexed[key]
+                self.assertTrue(original["reviews"])
+                for field in ("regression","rescued"):
+                    self.assertEqual(rec[field],original[field])
+        coverage = json.loads((root/"review-20261215/coverage.json").read_text(encoding="utf8"))
+        web = records("review","web",len(coverage["eligible"]))
+        self.assertFalse(set(coverage["eligible"]) & set(coverage["skipped"]))
+        self.assertEqual(set(coverage["eligible"]+coverage["skipped"]),set(cases.REQUESTS))
+        self.assertEqual([r["case"] for r in web],coverage["eligible"])
+        for r in web:
+            self.assertEqual((r["arm"],r["revision"]),("selective",14))
+            self.assertTrue(r["exclusive_sources"] and r["listed"])
+        for r in source_rows+web:
+            self.assertEqual(r["regression"],r["draft_ok"] is True and not r["answer_ok"])
+            self.assertEqual(r["rescued"],r["draft_ok"] is False and r["answer_ok"])
+            if r.get("source_review")=="clean":
+                self.assertFalse(r.get("reviews",r.get("review")))
+                self.assertTrue(r["text_input"]["ready"])
+                self.assertEqual(r["text_input"]["calls"],1)
         for arm, extra in (("snapshot","workflow"),("streams","workflow"),("paths","evaluation")):
             prefix = "" if arm=="snapshot" else arm+"-"
             suites = {"fresh":cases.FRESH, "validation":cases.VALIDATION,

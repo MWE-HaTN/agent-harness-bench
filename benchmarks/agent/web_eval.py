@@ -225,6 +225,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
             draft, _ = daily_eval.review_snapshot(turn)
             first = grade(draft,None) if info["review"] and draft else None
             counts.update(source_review=guard["sourceReview"],draft_ok=first,
+                          review_change=daily_eval.review_structure(turn),
                           regression=first is True and not correct,rescued=first is False and correct,
                           review_tokens=info["review_tokens"])
         return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,

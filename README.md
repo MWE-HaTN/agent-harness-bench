@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Qwen 4 trên dsh Web](results/published/snapshot-20261215/REPORT.md)** · Guard 13 đang thử `paths` cho văn bản đã đọc. Qua hai vòng đảo thứ tự, đạt 14/16 so với 13/16 ở đối chứng. Tổng thời gian giảm 8,3%, token giảm 1,9%, cả hai cùng 43 bước. Vòng hai chậm hơn. Xem [cấu hình và cách tắt](harness/README.md).
+**[Qwen 4 trên dsh Web](results/published/review-20261215/REPORT.md)** · Guard 14 đạt 10/10 trên nhóm đọc tệp trả JSON, có một lần tự kiểm cứu câu sai. Tổng thời gian Web cao hơn đợt cũ. Trong 15 cặp CLI, điểm tăng 9/15 → 14/15, thời gian giảm 31,8% và số bước giảm 23,7%. Xem [cấu hình đang dùng](harness/README.md).
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Khi nào nên tự kiểm JSON](results/published/review-20261215/REPORT.md) | 47 | 15 cặp CLI, 5 bài hằng ngày, 2 đề tĩnh và 10 lượt Web. Một đề tĩnh hết giờ |
 | [Tính trên văn bản đã đọc](results/published/snapshot-20261215/REPORT.md) | 114 | 82 phiên CLI và 32 phiên Web. Đo riêng bước sinh mã, chạy Python, tự kiểm và lỗi quyền |
 | [Giới hạn nguồn và tự kiểm](results/published/sources-20261215/REPORT.md) | 37 | 11 cặp CLI giảm 35,9% thời gian, mất một đáp án đúng. Trên Web bản thử đạt 6/10, đã tắt |
 | [Mô tả đầu vào Python](results/published/inputs-20261215/REPORT.md) | 40 | Cùng đạt 8/8 ở một nhóm, giảm một bài đạt trong mỗi nhóm còn lại. Giữ cấu hình cũ |

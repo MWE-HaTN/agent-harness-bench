@@ -1,0 +1,5 @@
+{"case":"oncall_load","arm":"paths","before":"wrapped","after":"wrapped","exact":false,"post_calls":0,"regression":false,"rescued":false}
+{"case":"oncall_load","arm":"selective","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"course_path","arm":"paths","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"trial_accounting","arm":"paths","before":"dict","after":"wrapped","exact":false,"post_calls":0,"regression":true,"rescued":false}
+{"case":"trial_accounting","arm":"selective","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}

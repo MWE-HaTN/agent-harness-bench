@@ -1,0 +1,11 @@
+{"case":"request_retention","arm":"paths","before":"list","after":"list","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"request_retention","arm":"selective","before":"list","after":"list","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"request_signals","arm":"paths","before":"list","after":"wrapped","exact":false,"post_calls":0,"regression":true,"rescued":false}
+{"case":"request_replication","arm":"paths","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"request_replication","arm":"selective","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"request_latency_review","arm":"paths","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"request_token_review","arm":"paths","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"request_coverage_report","arm":"selective","before":"dict","after":"dict","exact":true,"post_calls":1,"regression":false,"rescued":false}
+{"case":"request_coverage_report","arm":"paths","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"request_lab_attendance","arm":"paths","before":"dict","after":"dict","exact":true,"post_calls":0,"regression":false,"rescued":false}
+{"case":"request_build_history","arm":"selective","before":"wrapped","after":"wrapped","exact":false,"post_calls":0,"regression":false,"rescued":false}

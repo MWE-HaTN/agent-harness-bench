@@ -107,6 +107,31 @@ def review_snapshot(events):
     return None, None
 
 
+def review_structure(events):
+    """Report what changed during self-check without retaining either message."""
+    draft, _ = review_snapshot(events)
+    if not draft or not draft.strip():
+        return None
+    boundary = next(i for i,e in enumerate(events) if e["type"]=="user/message" and
+                    e["data"]["source"]["kind"]=="agent-guard")
+    rest = events[boundary+1:]
+    if any(e["type"]=="turn/start" or
+           (e["type"]=="user/message" and e["data"]["source"]["kind"] in ("user","agent-guard"))
+           for e in rest):
+        return None
+    msg = next((e["data"]["message"] for e in reversed(rest) if e["type"]=="assistant/message"),None)
+    if not msg:
+        return None
+    final = "".join(b.get("text","") for b in msg["content"] if b["type"]=="text")
+    def shape(value, after=False):
+        try:
+            return type(json.loads(value)).__name__
+        except (TypeError,ValueError,RecursionError):
+            return "wrapped" if after and draft.strip() in value else "non_json"
+    return dict(before=shape(draft),after=shape(final,True),exact=draft.strip()==final.strip(),
+                post_calls=sum(e["type"]=="tool/call" for e in rest))
+
+
 def cache_accounting(events):
     """Separate cache hits only if the dsh counters reconcile for every generation."""
     if sum(e.get("type") == "turn/end" for e in events) != 1:
@@ -292,6 +317,9 @@ def events_summary(path, times=None):
                     times.update(step_counters(events, allow_partial=True))
                     times.update(generation_costs(events))
                     times.update(request_costs(events))
+                    change = review_structure(events)
+                    if change is not None:
+                        times["review_change"] = change
                 return *review_snapshot(events), errors, syntax_errors
         except (OSError, ValueError, EOFError, zstd.ZstdError, KeyError, TypeError):
             pass
@@ -414,6 +442,34 @@ def longest_streak(calls):
         run = run + 1 if name == last else 1
         last, longest = name, max(run, longest)
     return longest
+
+
+def python_sequences(group):
+    """Count consecutive Python calls regardless of argument equality.
+
+    These are observed calls, not necessarily distinct generation steps or errors.
+    A partial trace contributes only its observed prefix.
+    """
+    counts, peaks = [], []
+    for row in group:
+        calls = row.get("calls",row.get("tools"))
+        if calls is None:
+            continue
+        count = run = peak = 0
+        for name in calls:
+            if name == "run_python":
+                count += 1
+                run += 1
+                peak = max(peak,run)
+            else:
+                run = 0
+        counts.append(count)
+        peaks.append(peak)
+    return dict(observed=len(counts), missing=len(group)-len(counts),
+                calls=sum(counts), sessions=sum(n>0 for n in counts),
+                consecutive_sessions=sum(n>=2 for n in peaks),
+                three_or_more=sum(n>=3 for n in peaks),
+                longest=max(peaks,default=None))
 
 
 def cost_summary(group):
@@ -616,6 +672,7 @@ def summarize(rows):
                            generations=generation_summary(group),
                            startup=startup_summary(group),
                            step_costs=cost_summary(group),
+                           python_sequences=python_sequences(group),
                            outcomes=outcome_summary(group),
                            approvals=approval_summary(group),
                            review_outcomes=review_summary(group),
@@ -777,6 +834,7 @@ def web_pairs(rows):
                     steps=sum(r["steps"] for r in subset),calls=sum(len(r["tools"]) for r in subset),
                     repeats=sum(r["repeats"] for r in subset),reviews=sum(r["review"] for r in subset),
                     text_inputs=text_input_summary(subset),
+                    python_sequences=python_sequences(subset),
                     reads=read_summary(subset),step_costs=cost_summary(subset),startup=startup_summary(subset))
     return dict(pairs=len(before),both_passed_pairs=len(common),
                 all_attempts={arm:totals(g.values()) for arm,g in groups.items()},
