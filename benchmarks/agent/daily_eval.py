@@ -26,9 +26,9 @@ TITLE_BASELINE = "7c6a07dd973f30e2ed181a5d8275f334e99d17db"
 SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json",
-                "clause":True, "first":"json", "retry":"retry", "records":"retry", "source-text":"retry"}
-BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text"}
-CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records"}
+                "clause":True, "first":"json", "retry":"retry", "records":"retry", "source-text":"retry","static-json":"retry"}
+BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json"}
+CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records","static-json":"records"}
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -47,7 +47,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "json-review-ab":["selective","json-review"],"bare-ab":["selective","bare-json"],
                "combined-ab":["selective","combined"],"clause-ab":["selective","clause"],
                "first-ab":["selective","first"],"retry-ab":["first","retry"],"records-ab":["retry","records"],
-               "source-text-ab":["records","source-text"]}
+               "source-text-ab":["records","source-text"],"static-json-ab":["source-text","static-json"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -484,8 +484,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["outputKeys"] = True
     if arm in CLAUSE_MODES:
         guard["sourceClause"] = CLAUSE_MODES[arm]
-    if arm == "source-text":
-        guard["staticText"] = True
+    if arm in ("source-text","static-json"):
+        guard["staticText"] = "json" if arm=="static-json" else True
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
@@ -513,7 +513,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         grade_json = lambda text: spec["grade"](text,ev,ws)
     draft, prior, errors, syntax_errors = events_summary(events, times, grade_json=grade_json)
     calls = ev["calls"]
-    if arm in ("records","source-text"):
+    if arm in ("records","source-text","static-json"):
         times["python_payloads"] = python_payloads(calls)
     names = [c["tool"] for c in calls]
     signature = [(c["tool"], json.dumps(c["input"], sort_keys=True)) for c in calls]

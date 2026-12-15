@@ -59,10 +59,14 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in range(10,23) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,24) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
+    static = ready.get("staticText",False)
+    if (static not in (True,False,"json") or static and (ready["revision"]<22 or ready.get("textInput")!="paths")
+            or static=="json" and ready["revision"]<23):
+        raise ValueError("Unexpected static text policy")
     requests = []
     mode = ready.get("sourceClause", False)
     if (mode not in (False, True, "first", "records") or mode and ready["revision"]<18
@@ -80,7 +84,7 @@ const tools = {getAll:()=>["read","write","glob","skill","mcp__agent_tools__run_
   restrict:()=>()=>{}}
 const agent = {ctx:{tools},session:{},model:{current:()=>({provider:"strata-local"})}}
 const active = installFileFocus({on:(n,fn)=>{hooks[n]=fn}},"inline","legacy","direct",false,true,false,true,
-                                false,false,process.argv[1]==="1",JSON.parse(process.argv[2]))
+                                "paths",false,process.argv[1]==="1",JSON.parse(process.argv[2]),JSON.parse(process.argv[3]))
 const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
   const message = {source:{kind:"user"},content:[{type:"text",text}]}
   hooks["agent/inbox/claimed"]({agent,message,turn:1})
@@ -92,7 +96,7 @@ const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
 process.stdout.write(JSON.stringify(matches))
 """
     run = subprocess.run(["node","--input-type=module","-e",check,"1" if ready.get("outputKeys") else "0",
-                          json.dumps(mode)],
+                          json.dumps(mode),json.dumps(static)],
                          input=json.dumps(requests).encode(),
                          cwd=observe.ROOT,capture_output=True,check=True,timeout=15)
     checks = json.loads(run.stdout)
@@ -295,8 +299,8 @@ def main():
     expected = {"snapshot":True,"streams":"streams","paths":"paths",**dict.fromkeys(daily_eval.REVIEW_MODES,"paths")}.get(args.arm, False)
     review_mode = daily_eval.REVIEW_MODES.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
-            and bool(ready.get("staticText")) == (args.arm=="source-text")
-            and (args.arm!="source-text" or ready.get("revision")==22)
+            and ready.get("staticText",False) == {"source-text":True,"static-json":"json"}.get(args.arm,False)
+            and (args.arm!="source-text" or ready.get("revision") in (22,23))
             and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
             and ready.get("reviewSources",False) == review_mode

@@ -221,6 +221,45 @@ test('Static text reuses just a complete read from the named source in the same 
   assert.equal(tool,undefined)
 })
 
+test('Static JSON delivery requires a bare answer request, not a change of permissions',async()=>{
+  const hooks={},session={}
+  const ctx={sessions:{get:()=>session},on:(n,fn)=>{hooks[n]=fn}}
+  const agent={session,model:{current:()=>({provider:'strata-local'})},ctx:{tools:{
+    getAll:()=>['read','glob','skill','write','mcp__agent_tools__run_python'].map(name=>({name})),
+    get:name=>({name,execute:()=>{}}),register:()=>()=>{},restrict:()=>()=>{},
+  }}}
+  const active=installFileFocus(ctx,'inline','legacy','direct',false,true,false,true,'paths',true,false,'records','json')
+  for(const [text,exclusive,unbox] of [
+    ['Static analysis of a.ts. Do not run. Return only JSON.',false,true],
+    ['Only read a.ts. Static analysis. Do not run. Return only JSON.',true,true],
+    ['Chỉ đọc a.ts. Phân tích tĩnh, không chạy. Chỉ trả JSON.',true,true],
+    ['Static analysis of a.ts. Do not run. Use JSON in Markdown.',false,false],
+    ['Only read a.ts. Static analysis. Do not run. Explain JSON.',false,false],
+  ]) {
+    const user={...request(text),role:'user',id:'u'}
+    hooks['agent/inbox/claimed']({agent,message:user,turn:2})
+    const state=active.get(agent)
+    assert.equal(!!state.exclusive,exclusive)
+    assert.deepEqual(state.files,exclusive?['a.ts']:undefined)
+    assert.equal(state.allow.includes('glob'),!exclusive)
+    assert.equal(state.allow.includes('skill'),!exclusive)
+    assert.equal(state.allow.includes('write'),false)
+    const exec={agent,name:'read',token:{},arguments:{file_path:'a.ts'}}
+    state.reads?.add(exec.token)
+    state.snapshot.start(exec)
+    hooks['tools/result'](exec,{isError:false,value:{path:fileURLToPath(new URL('./a.ts',import.meta.url)),
+      offset:1,totalLines:1,lines:[{number:1,text:'const n=7'}]}})
+    const raw='```json\n{"n":7}\n```'
+    const chunks=[{type:'block-start',blockType:'text',index:0},{type:'text-delta',index:0,text:raw},
+      {type:'block-end',index:0,block:{type:'text',text:raw}},{type:'finish',reason:{kind:'stop'}}]
+    const resp=hooks['llm/stream']({sessionId:'s',messages:[user],provider:'strata-local'},()=>chunks)
+    const data=[]
+    for await (const part of resp) data.push(part)
+    assert.equal(data[1].text,unbox?'{"n":7}':raw)
+    hooks['session/event'](session,{type:'turn/end'})
+  }
+})
+
 test('Only a complete read can supply an absolute path identifier',()=>{
   const path=fileURLToPath(new URL('./a.csv',import.meta.url))
   const key=createHash('sha256').update(path.replaceAll('\\','/')).digest('hex')

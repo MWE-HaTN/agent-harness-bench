@@ -223,7 +223,15 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     release(agent)
     if (agent.model?.current()?.provider !== 'strata-local') return
     const original = daily ? taskScope(message, daily) : undefined
-    const exclusive = (!original || (['first','records'].includes(sourceClause) && original === 'read')) &&
+    const sourceNames = staticText && original === 'static' && textInput === 'paths'
+      ? singleSource(message.content[0].text) : undefined
+    const staticJson = staticText === 'json' && sourceNames && jsonOutput(message.content[0].text)
+    // A request for bare JSON affects only the output. Change tool scope
+    // only when the user separately gives an exclusive source list.
+    const soleSource = staticJson && explicitSources && sourceClause === 'records' &&
+      listedReads === 'direct' && sourceIntro.test(message.content[0].text) &&
+      message.content[0].text.replace(sourceIntro,'').split(/\.(?=\s|$)/u,1)[0] === sourceNames[0]
+    const exclusive = soleSource ? sourceNames : (!original || (['first','records'].includes(sourceClause) && original === 'read')) &&
         daily && listedReads === 'direct' && explicitSources
       ? explicitInputs(message, outputKeys, sourceClause) : undefined
     const scope = exclusive ? 'read' : original
@@ -247,17 +255,14 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const readFence = daily === 'legacy' && !scope && taskScope(message, 'strict') === 'read'
     const permitted = readFence ? allow.filter(name => scopedTools.read.includes(name)) : allow
     const state = {turn, dispose, error: false, direct, scope, allow, permitted, readFence, files, dataOnly, catalogSaved:0}
-    if (exclusive) {
-      state.exclusive = true
-      if (bareJson && message.id) state.requestId = message.id
-    }
+    if (exclusive) state.exclusive = true
+    if (bareJson && message.id && (exclusive || staticJson)) state.requestId = message.id
     if (skipFileLinks && (scope === 'read' || scope === 'text') && jsonOutput(message.content[0].text)) {
       state.jsonOnly = true
     }
     const compute = 'mcp__agent_tools__run_python'
-    if (staticText && scope === 'static' && textInput === 'paths' && allow.includes(compute)) {
-      const names = singleSource(message.content[0].text)
-      if (names) state.snapshot = readText(agent, state, () => active.get(agent) === state, 'paths', names)
+    if (sourceNames && scope === 'static' && allow.includes(compute)) {
+      state.snapshot = readText(agent, state, () => active.get(agent) === state, 'paths', sourceNames)
     }
     if (readFirst && files && allow.includes('read') && allow.includes(compute)) {
       state.readFirst = true
@@ -277,7 +282,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const session = ctx.sessions?.get(options.sessionId)
     const agent = session && owners.get(session)
     const state = agent && active.get(agent)
-    if (!state?.requestId || !state.exclusive || !state.textInput?.ready ||
+    if (!state?.requestId || !state.textInput?.ready ||
         options.messages.findLast(m => m.role === 'user' && m.source?.kind === 'user')?.id !== state.requestId)
       return next()
     const current = () => active.get(agent) === state && !state.denied && !state.error && !options.signal?.aborted
