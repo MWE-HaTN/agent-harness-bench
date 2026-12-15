@@ -6,7 +6,8 @@ Mở dsh Web tại [127.0.0.1:3080](http://127.0.0.1:3080) bằng liên kết đ
 
 - dsh Web chạy bằng Node.js. Nó nạp [guard/dsh.mjs](guard/dsh.mjs) để dùng chung guard với CLI và khởi chạy `agent_tools.py` bằng Python Windows qua stdio. Các script hỗ trợ ở [tools/](tools/). Mặc định là `host`, không cần Docker, WSL hoặc SSH.
 - dsh gọi [proxy](proxy.py) cổng 8088. Proxy chuyển tiếp yêu cầu đến Strata trên cổng 8087. Strata chỉ phục vụ model. Cả dsh và Strata đọc `STRATA_API_KEY` từ môi trường khi khởi động. Khóa đăng nhập trang web do dsh quản lý riêng.
-- Bộ đo dùng proxy 8089 riêng. Chạy benchmark không tự đổi chính sách trong phiên web.
+- Bộ đo có thể dùng proxy riêng trên cổng 8089 hoặc dùng chung proxy với Web. Kiểm tra cấu hình đang dùng trước khi so sánh. Chạy benchmark CLI không tự đổi chính sách trong phiên Web.
+- `run_python` trả trạng thái lỗi MCP nếu bị chặn, hết giờ, thiếu bộ chạy hoặc kết thúc với mã lỗi. Trong `env` của MCP `agent_tools` trên Web, `AGENT_TOOLS_PYTHON_CONTRACT: compact` dùng mô tả ngắn cho công cụ Python trên máy chủ. Bỏ biến hoặc đặt `standard` để dùng mô tả cũ. Hai chế độ có cùng quyền và cùng cách báo lỗi. Xem [chi phí và giới hạn](../results/published/contract-20261215/REPORT.md).
 
 ## Chỉnh sửa và kiểm tra
 

@@ -22,12 +22,13 @@ CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
-                 "contract": "legacy"}
+                 "contract": "legacy", "longfiles":"legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
                "staged-ab": ["worker", "staged"], "data-ab": ["bounded", "data"],
-               "web-policy-ab": ["bounded", "staged"], "contract-ab": ["staged", "contract"]}
+               "web-policy-ab": ["bounded", "staged"], "contract-ab": ["staged", "contract"],
+               "filename-ab": ["contract","longfiles"]}
 
 
 def rule_versions(*, working=False):
@@ -68,8 +69,9 @@ def archived(e, name):
                 skills={"phan-tich-ma-doc", "re-dich-nguoc"})
 
 
-def daily(name):
-    prompt, files, grade, writes, skills = daily_cases.build(name)
+def daily(name, prefix=None):
+    prompt, files, grade, writes, skills = (daily_cases.build(name) if prefix is None else
+                                           daily_cases.with_prefix(name,prefix))
     def setup(ws):
         for filename, content in files.items():
             (ws / filename).write_bytes(content.encode())
@@ -283,11 +285,12 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
+    policy = "contract" if arm == "longfiles" else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
-             "listedReads": ("data" if arm == "data" else "direct" if arm in (
+             "listedReads": ("data" if arm == "data" else "direct" if policy in (
                  "bounded", "compact", "plain", "index", "worker", "staged", "contract") else arm == "listed"),
-             "readWorker": arm in ("worker", "staged", "data", "contract"), "readFirst": arm in ("staged", "contract"),
+             "readWorker": policy in ("worker", "staged", "data", "contract"), "readFirst": policy in ("staged", "contract"),
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
     def setup(ws):
         if rules is not None:
@@ -295,7 +298,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None):
         return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
-        compact_python=arm == "contract" if arm in ("staged", "contract") else None)
+        compact_python=policy == "contract" if policy in ("staged", "contract") else None)
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
     m = e.metrics.measure(ev, trace, None, status_text)
@@ -412,6 +415,21 @@ def read_summary(group):
                 sessions_python_before_read_or_grep=early_sessions)
 
 
+def outcome_summary(group):
+    """Extra diagnostics only. Do not change the frozen acceptance criterion."""
+    # A single bad call can appear in both the MCP and dsh logs.
+    known = [r for r in group if all(type(r.get(k)) is int for k in ("result_errors","tool_errors","blocked"))]
+    errors = [r for r in known if r["result_errors"] or r["tool_errors"] or r["blocked"]]
+    passed = sum(bool(r["passed"]) for r in known)
+    recovered = sum(bool(r["passed"]) for r in errors)
+    return dict(observed_sessions=len(known), missing_sessions=len(group)-len(known),
+                with_error_or_denial=len(errors) if known else None,
+                passed_after_error=recovered if known else None,
+                passed_without_logged_error=passed-recovered if known else None,
+                correct_but_failed=sum(r.get("answer_ok") is True and not r["passed"] for r in group)
+                if all(type(r.get("answer_ok")) is bool for r in group) else None)
+
+
 def summarize(rows):
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
@@ -427,6 +445,7 @@ def summarize(rows):
         result[arm] = dict(attempts=len(group), passed=wins, tasks=len(by_task),
                            generations=generation_summary(group),
                            step_costs=cost_summary(group),
+                           outcomes=outcome_summary(group),
                            reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
@@ -544,8 +563,53 @@ def compare_efficiency(old, new):
     return "tradeoff"
 
 
+def web_pairs(rows):
+    """Compare exactly two Web arms. Never impute CLI exit codes or unobserved tool counters."""
+    labels = {r["arm"] for r in rows}
+    policy = next((pair for pair in EXPERIMENTS.values() if labels == set(pair)), None)
+    if not policy:
+        raise ValueError("Expected two known Web policies")
+    groups = {arm:{} for arm in policy}
+    for row in rows:
+        key = row["case"],row.get("round",1)
+        group = groups[row["arm"]]
+        if key in group or not row["verified_rules"]:
+            raise ValueError("Duplicate or unverified Web trial")
+        passed = (row["stop"]=="completed" and not row["flags"] and
+                  row["state_ok"] and row["scope_ok"] and row["answer_ok"])
+        if row["passed"] != passed:
+            raise ValueError("Web grade does not match evidence")
+        group[key] = dict(row,calls=row["tools"],total_tokens=row["tokens"],
+                          duplicates=row["repeats"],reviews=int(row["review"]))
+    before, after = groups.values()
+    if before.keys() != after.keys():
+        raise ValueError("Unpaired Web trials")
+    common = [key for key in before if before[key]["passed"] and after[key]["passed"]]
+    def totals(g):
+        subset = list(g)
+        if not subset:
+            return {}
+        tokens = [r["tokens"] for r in subset]
+        return dict(attempts=len(subset), passed=sum(r["passed"] for r in subset),
+                    answers=sum(r["answer_ok"] for r in subset),
+                    seconds=round(sum(r["seconds"] for r in subset),3),
+                    slowest=max(r["seconds"] for r in subset),
+                    tokens=sum(tokens) if None not in tokens else None,
+                    steps=sum(r["steps"] for r in subset),calls=sum(len(r["tools"]) for r in subset),
+                    repeats=sum(r["repeats"] for r in subset),reviews=sum(r["review"] for r in subset),
+                    reads=read_summary(subset),step_costs=cost_summary(subset))
+    return dict(pairs=len(before),both_passed_pairs=len(common),
+                all_attempts={arm:totals(g.values()) for arm,g in groups.items()},
+                both_passed={arm:totals(g[k] for k in common) for arm,g in groups.items()},
+                efficiency={k[0]+"#"+str(k[1]):compare_efficiency(before[k],after[k]) for k in before})
+
+
 def paired_summary(rows):
     """Compare matching attempts. Keep timeouts for grading and time comparisons."""
+    if any("verified_rules" in r for r in rows):
+        if not all("verified_rules" in r for r in rows):
+            raise ValueError("Cannot mix CLI and Web trials")
+        return web_pairs(rows)
     labels = {r["arm"] for r in rows}
     policy = next((pair for pair in [*EXPERIMENTS.values(), ["bounded", "batch"]] if labels == set(pair)), None)
     arms = policy or ("previous", "candidate")
@@ -611,7 +675,7 @@ def main():
     parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended",
-                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh"], default="all",
+                        "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -640,6 +704,9 @@ def main():
         return
     if args.rounds < 1 or args.timeout < 1:
         parser.error("rounds and timeout must be positive")
+    if args.arm in ("longfiles","filename-ab") and args.suite != "web-files":
+        parser.error("Filename trials require --suite web-files")
+    seed = os.environ.pop("BENCH_FIXTURE_SEED","synthetic")
     key = os.environ.pop("BENCH_API_KEY", "") or os.environ.get("STRATA_API_KEY")
     if not key:
         parser.error("Set STRATA_API_KEY or BENCH_API_KEY")
@@ -669,6 +736,7 @@ def main():
                  "unseen": daily_cases.UNSEEN,
                  "workflow": daily_cases.UNSEEN + daily_cases.TRACES,
                  "fresh": daily_cases.FRESH,
+                 "web-files": daily_cases.WEB_TASKS,
                  "catalog": ("refactor", "codec", "migration") + ARCHIVE,
                  "projects": daily_cases.PROJECTS,
                  "static-check": ("codec",) + ARCHIVE[::-1] + ("calibration", "seminar") + daily_cases.FIELD,
@@ -678,8 +746,12 @@ def main():
             for i, case in enumerate(cases):
                 spec = archived(e, case) if case in ARCHIVE else daily(case)
                 for arm in (arms if (rep + i) % 2 == 0 else arms[::-1]):
+                    trial_spec = spec
+                    if arm == "longfiles":
+                        prefix = "trial-" + hashlib.sha256((seed+case).encode()).hexdigest()[:8] + "-"
+                        trial_spec = daily(case,prefix)
                     print("start", rep + 1, case, arm, flush=True)
-                    row = measure(e, spec, case, arm, e.RUNS, key, args.timeout, versions.get(arm))
+                    row = measure(e, trial_spec, case, arm, e.RUNS, key, args.timeout, versions.get(arm))
                     if arm in versions:
                         row["rules_sha256"] = hashlib.sha256(versions[arm]).hexdigest()
                     row["round"] = rep + 1

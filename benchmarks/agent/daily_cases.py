@@ -13,6 +13,19 @@ PROJECTS = ("calibration", "seminar", "settlement")
 FIELD = ("counter", "sampling")
 TRACES = ("latency_review", "token_review")
 FRESH = ("coverage_report", "lab_attendance", "build_history")
+WEB_TASKS = UNSEEN + TRACES + FRESH
+
+
+def with_prefix(case, prefix):
+    """Reproduce Web fixture naming without changing data, answers or grade."""
+    if case not in WEB_TASKS or not re.fullmatch(r"trial-[a-f0-9]{8}-",prefix):
+        raise ValueError("Expected a Web fixture and a safe synthetic filename prefix")
+    prompt, files, grade, writes, skills = build(case)
+    if writes or not all(k in prompt for k in files):
+        raise ValueError("Only explicit read-only file lists support prefix replay")
+    for key in files:
+        prompt = prompt.replace(key,prefix+key)
+    return prompt,{prefix+k:v for k,v in files.items()},grade,writes,skills
 
 
 def fresh_case(name):

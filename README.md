@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Qwen 4 trên dsh Web](results/published/reads-20261215/REPORT.md)** · Guard 8 mở Python sau lần đọc thành công đầu tiên khi người dùng nêu rõ danh sách tệp ngoại tuyến. Trên năm phiên Web, điểm tăng từ 4/5 lên 5/5. Trên bốn cặp cùng đạt, thời gian giảm 48,75 → 47,66 giây và token giảm 56.226 → 46.038. Kết quả ở bộ lớn hơn vẫn có lỗi.
+**[Qwen 4 trên dsh Web](results/published/contract-20261215/REPORT.md)** · Đợt mới nhất kiểm tra tám việc với từng cấu hình. Cả hai đạt 5/8. Bản mô tả công cụ ngắn giảm tổng thời gian từ 102,84 xuống 85,84 giây và token từ 106.938 xuống 91.612. Có một câu từng đúng nay sai và một câu từng sai nay đúng. [Đợt trước](results/published/reads-20261215/REPORT.md) dùng năm đề Web và có một lượt đạt đủ 5/5.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Báo lỗi Python và chi phí từng bước](results/published/contract-20261215/REPORT.md) | 64 | 16 bài hồi quy, 16 phiên CLI đổi mô tả công cụ, 16 phiên Web và 16 phiên CLI đổi tên tệp |
 | [Quyền đọc và thời điểm dùng Python](results/published/reads-20261215/REPORT.md) | 123 | 108 phiên CLI, 15 phiên Web và phép đo riêng thời gian kiểm tra quyền |
 | [Danh sách skill và suy luận](results/published/catalog-20261215/REPORT.md) | 49 | Rút gọn mô tả, thử tắt suy luận, đo từng bước và kiểm tra lại trên bài mới |
 | [Giới hạn tệp](results/published/listed-20261215/REPORT.md) | 59 | Hai cách giới hạn tìm kiếm, thời gian sau lần gọi cuối và token đọc từ cache |

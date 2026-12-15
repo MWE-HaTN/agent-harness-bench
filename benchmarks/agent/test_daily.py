@@ -10,6 +10,52 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_web_filenames_change_only_names_and_all_references(self):
+        prefix = "trial-a2b34567-"
+        for case in cases.WEB_TASKS:
+            question,files,_,writes,skills = cases.build(case)
+            other,prefixed,_,new_writes,new_skills = cases.with_prefix(case,prefix)
+            self.assertEqual(other.replace(prefix,""),question)
+            self.assertEqual(prefixed,{prefix+k:v for k,v in files.items()})
+            self.assertEqual((new_writes,new_skills),(writes,skills))
+            for key in files:
+                self.assertEqual(other.count(prefix+key),question.count(key))
+        for invalid in ("", "../","trial-xx-","trial-12345678-../"):
+            with self.assertRaises(ValueError):
+                cases.with_prefix(cases.WEB_TASKS[0], invalid)
+        with self.assertRaises(ValueError):
+            cases.with_prefix("refactor",prefix)
+
+    def test_web_pairs_do_not_invent_missing_usage_or_accept_unverified_rows(self):
+        first = dict(case="w",arm="staged",verified_rules=True,answer_ok=True,state_ok=True,scope_ok=True,
+                     flags=[],stop="completed",seconds=3.612,tokens=None,passed=True,review=False,
+                     tools=["read"],repeats=0,steps=2)
+        second = dict(first,arm="contract",seconds=4.7,tokens=50)
+        summary = runner.paired_summary([first,second])
+        self.assertEqual(summary["efficiency"],{"w#1":"missing_usage"})
+        self.assertIsNone(summary["all_attempts"]["staged"]["tokens"])
+        self.assertNotIn("calls",first)
+        for changed in (dict(verified_rules=False),dict(case="other"),dict(scope_ok=False),
+                        dict(flags=["tool_error"]),dict(stop="error")):
+            with self.assertRaises(ValueError):
+                runner.paired_summary([first,dict(second,**changed)])
+        with self.assertRaises(ValueError):
+            runner.paired_summary([first,second,second])
+        with self.assertRaises(ValueError):
+            runner.paired_summary([first,{"arm":"contract"}])
+
+    def test_outcomes_deduplicate_mcp_and_native_errors_without_changing_grades(self):
+        clean = dict(result_errors=0,tool_errors=0,blocked=0,passed=True,answer_ok=True)
+        recovered = dict(clean,result_errors=2,tool_errors=2)
+        rejected = dict(clean,blocked=1,passed=False)
+        rows = [clean,recovered,rejected,dict(clean,passed=False,answer_ok=False)]
+        self.assertEqual(runner.outcome_summary(rows),
+                         dict(observed_sessions=4,missing_sessions=0,with_error_or_denial=2,
+                              passed_after_error=1,passed_without_logged_error=1,correct_but_failed=1))
+        self.assertTrue(recovered["passed"])
+        self.assertIsNone(runner.outcome_summary([{}])["passed_without_logged_error"])
+        self.assertIsNone(runner.outcome_summary([{}])["correct_but_failed"])
+
     def test_step_costs_exclude_content_and_charge_multi_call_once(self):
         def step(*tools):
             return [{"type":"step/start","time":10},
@@ -173,6 +219,47 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.paired_summary(records("reads","worker-pairs",6))["pairs"], 3)
         full = cohort | set(cases.EXTENDED)
         workflow = set(cases.UNSEEN + cases.TRACES)
+        contract = records("contract","full",16)
+        self.assertEqual({r["case"] for r in contract},full)
+        split = records("contract","pairs",16)
+        self.assertEqual({r["case"] for r in split},workflow|set(cases.FRESH))
+        self.assertEqual(runner.paired_summary(split)["pairs"],8)
+        filenames = records("contract","filenames",16)
+        self.assertEqual({r["case"] for r in filenames},set(cases.WEB_TASKS))
+        self.assertEqual({r["arm"] for r in filenames},{"contract","longfiles"})
+        self.assertEqual(runner.paired_summary(filenames)["pairs"],8)
+        for case in cases.WEB_TASKS:
+            variants = [r for r in filenames if r["case"] == case]
+            self.assertEqual(len({(r["route"], r["read_first"], r["listed"]) for r in variants}),1)
+        live = records("contract","web",16)
+        self.assertEqual({r["case"] for r in live},set(cases.WEB_TASKS))
+        self.assertEqual(runner.paired_summary(live)["pairs"],8)
+        for row in live:
+            self.assertTrue(row["state_ok"])
+            self.assertEqual(row["revision"],8)
+            self.assertEqual(row["opened"],True if row["listed"] else None)
+            self.assertEqual(sum(v["steps"] for v in row["step_costs"].values()),row["steps"])
+            self.assertEqual(sum(v["prompt"]+v["output"] for v in row["step_costs"].values()),row["tokens"])
+            self.assertEqual(sum(v["calls"] for v in row["step_costs"].values()),len(row["tools"]))
+        path = root / "contract-20261215/archive-costs.jsonl"
+        costs = [json.loads(s) for s in path.read_text().splitlines()]
+        self.assertEqual([r["case"] for r in costs],list(runner.ARCHIVE))
+        for row in costs:
+            self.assertEqual(set(row),{"case","arm","round","step_costs"})
+            original = next(r for r in contract if r["case"] == row["case"])
+            self.assertEqual((row["arm"],row["round"]),(original["arm"],original["round"]))
+            original["step_costs"] = row["step_costs"]
+        for row in split + filenames + contract[:len(costs)]:
+            totals = row["step_costs"]
+            self.assertTrue(set(totals) <= {"other_tools","python","response","mixed"})
+            for item in totals.values():
+                self.assertEqual(set(item),{"steps","model_ms","call_ms","calls","prompt","output"})
+                self.assertTrue(all(type(n) is int and n>=0 for n in item.values()))
+            self.assertEqual(sum(n["steps"] for n in totals.values()),row["steps"])
+            self.assertEqual(sum(n["calls"] for n in totals.values()),len(row["calls"]))
+            self.assertEqual(sum(n["prompt"]+n["output"] for n in totals.values()),row["total_tokens"])
+            self.assertEqual(sum(n["model_ms"] for n in totals.values()),
+                             sum(g["model_ms"] for g in row["generations"]))
         confirmation = records("reads","confirmation",16)
         self.assertEqual({r["case"] for r in confirmation},full)
         self.assertEqual({r["arm"] for r in confirmation},{"staged"})
