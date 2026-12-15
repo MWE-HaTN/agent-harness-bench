@@ -57,6 +57,24 @@ class DailyBenchTests(unittest.TestCase):
         events[3]["data"]["message"]["isError"]=True
         self.assertFalse(runner.edit_review_evidence(events))
 
+    def test_short_briefs_count_visible_words_and_never_require_tools(self):
+        examples={
+            "support_note":"Xin lỗi, đã giao 4 hộp. Anh muốn hoàn 140.000 đồng qua kênh nào?",
+            "service_brief":"45 records (5%) remain pending. Indexing delay possible, loss unconfirmed. Check the queue.",
+            "sampling_lesson":"A và B cùng đạt 90%. B có mẫu lớn hơn nên ít bất định hơn. Vì sao?",
+        }
+        self.assertEqual(set(examples),set(cases.SHORT_BRIEFS))
+        for name,text in examples.items():
+            prompt,files,grade,writes,skills=cases.build(name)
+            self.assertFalse(files or writes or skills)
+            self.assertTrue(grade(text,None),name)
+            self.assertFalse(grade(text+" more"*60,None))
+            self.assertFalse(grade("OK",None))
+            self.assertFalse(runner.daily(name)["tools"])
+        for name in ("support_note","service_brief","sampling_lesson"):
+            _,_,grade,_,_=cases.build(name)
+            self.assertFalse(grade(examples[name].replace("140","120").replace("5%","6%").replace("90%","80%"),None))
+
     def test_multi_domain_edits_preserve_other_keys_and_exceptions(self):
         for name in cases.EDIT_HOLDOUT:
             with self.subTest(name=name),tempfile.TemporaryDirectory() as tmp:

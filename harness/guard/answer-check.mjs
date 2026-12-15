@@ -156,6 +156,38 @@ export function sourceReviewReason(agent, state, n, mode=true) {
   } catch { return 'unavailable' }
 }
 
+// Read only an explicit whole-answer maximum in a standalone final sentence.
+// Never copy a user fragment, a tool output or a draft into a follow-up.
+export function checkLength(agent,turn) {
+  try {
+    const events=agent.session.snapshotEvents()
+    const start=events.findLastIndex(e=>e.type==='turn/start')
+    if(start<0 || events[start].data?.turn!==turn) return
+    let request,answer
+    for(const {type,data} of events.slice(start+1)){
+      if(['turn/end','tool/call','tool/result','approval/asked'].includes(type)) return
+      if(type==='user/message'){
+        const kind=data.source?.kind
+        if(['runtime-context','agent-instructions','skill-catalog','time-context'].includes(kind)) continue
+        if(kind!=='user' || request || data.content?.length!==1 || data.content[0].type!=='text') return
+        request=data.content[0].text.normalize('NFC').trim()
+      }
+      if(type==='assistant/message'){
+        if(!request || data.turn!==turn || answer!==undefined) return
+        answer=data.message.content.filter(b=>b.type==='text').map(b=>b.text).join('').trim()
+      }
+    }
+    if(!request || !answer || request.length>2400 || answer.length>100000 ||
+       /[\n\r\x60“”"<>]|(?:^|\s)(?:json|yaml|xml|csv)\b/iu.test(request) ||
+       (request.match(/[0-9]+\s+(?:từ|words?)(?!\p{L})/giu)??[]).length!==1) return
+    const m=/(?:^|[.!?]\s+)(?:(?:tối đa|không quá)\s+([1-9][0-9]{0,3})\s+từ|(?:at most|no more than|maximum)\s+([1-9][0-9]{0,3})\s+words?)[.!]?$/iu.exec(request)
+    if(!m) return
+    const max=Number(m[1]??m[2])
+    const words=answer.split(/\s+/u).length
+    return {words,max,over:words>max,language:m[1]?'vi':'en'}
+  } catch { return }
+}
+
 export function inspectDraft(agent, turn, contract) {
   if (!contract) return undefined
   try {

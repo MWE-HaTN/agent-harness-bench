@@ -12,7 +12,7 @@ import { appendFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v5'
+import { checkLength, inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v6'
 import { installFileFocus } from './file-focus.mjs?scope-v28'
 import { inspectEdits } from './postedit.mjs'
 import { readWorker } from './read-worker.mjs'
@@ -75,6 +75,27 @@ export function apply(ctx, config = {}) {
       counts.delete(agent)
       // Optional experiment: postpone the extra review for short, read-only lookups.
       const state = focused?.get(agent)
+      if (config.wordLimit===true && !config.contractReview && state?.scope==='text' &&
+          state.turn===ev.turn && n===0 && !state.denied && !state.error && !state.lengthChecked) {
+        const lengthCheck=checkLength(agent,ev.turn)
+        if (lengthCheck) {
+          state.lengthChecked=true
+          const record={n,scope:state.scope,lengthCheck,focused:true}
+          if (!lengthCheck.over) { note({...record,triggered:false}); return }
+          try {
+            mk ??= await makeUserMessage(config.dshDir)
+            if (focused.get(agent)!==state) return
+            const {max,language}=lengthCheck
+            const prompt=language==='vi'
+              ? 'Vượt giới hạn độ dài. Trả lại toàn bộ câu trả lời trong tối đa '+max+' từ.'
+              : 'Word limit exceeded. Return the full answer in at most '+max+' words.'
+            checked.add(agent)
+            agent.steer(mk(prompt))
+            note({...record,triggered:true})
+          } catch { checked.delete(agent); note({...record,triggered:false,lengthError:true}) }
+          return
+        }
+      }
       let recovered = false
       if (config.dailyFocus === 'legacy' && state?.turn === ev.turn && state?.error && !state.scope &&
           !state.denied && !config.contractReview && n >= minTools && n < 7) {

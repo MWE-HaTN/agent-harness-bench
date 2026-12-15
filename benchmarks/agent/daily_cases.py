@@ -26,6 +26,7 @@ SOURCE_DATA = ("display_table","delay_buckets","grading_window")
 SOURCE_CHECK = ("capacity_plan","latency_rollup")
 WEB_STATIC = SOURCE_DATA + SOURCE_CHECK
 SOURCE_TRANSFER = ("uptime_dashboard","exam_appeals","research_trials")
+SHORT_BRIEFS = ("support_note","service_brief","sampling_lesson")
 EDIT_HOLDOUT = ("result_schema","soc_retention")
 EDIT_TRANSFER = ("config_contract","keyword_migration")
 WORKLOADS = ("project_rename","stable_lesson","run_accounting")
@@ -1091,6 +1092,44 @@ function summary() {
     return question, files, grade, set(), set()
 
 
+def short_brief(name):
+    """Minimum factual markers only. Do not infer teaching quality from a pass."""
+    if name=="support_note":
+        prompt=("Không dùng công cụ. Viết tin nhắn tiếng Việt cho khách đã đặt 6 hộp, mỗi hộp giá "
+                "70.000 đồng. Chỉ giao được 4 hộp. Nêu số hộp đã giao và số tiền cần hoàn cho phần "
+                "còn thiếu, xin lỗi khách và hỏi họ muốn nhận hoàn tiền qua kênh nào. Tối đa 35 từ.")
+        def rubric(t):
+            return (bool(re.search(r"\b(?:4|bốn)\b",t)) and "xin lỗi" in t and "hoàn" in t and "?" in t
+                    and bool(re.search(r"(?<!\d)140[., ]?000(?!\d)|\b140 (?:nghìn|ngàn)\b",t)))
+        limit=35
+    elif name=="service_brief":
+        prompt=("No tools. Write a short English status update for the on-call analyst. "
+                "A collector received 900 records and indexed 855. Include the count and percentage "
+                "not indexed, distinguish a delay from confirmed loss and recommend a follow-up check. "
+                "At most 30 words.")
+        def rubric(t):
+            return (bool(re.search(r"(?<![\d.])45(?!\d)",t)) and bool(re.search(r"(?<![\d.])5(?:\.0+)?\s*%",t))
+                    and any(k in t for k in ("delay","lag","pending","late","backlog"))
+                    and any(k in t for k in ("loss","lost","missing","dropped"))
+                    and any(k in t for k in ("check","review","inspect","verify","monitor","reconcile")))
+        limit=30
+    elif name=="sampling_lesson":
+        prompt=("Không dùng công cụ. Dạy người mới đánh giá hai mô hình. Model A đạt 18/20, model B "
+                "đạt 90/100. Nêu tỷ lệ đúng từng model, so sánh độ bất định nếu các lượt độc lập và "
+                "kết thúc bằng một câu hỏi tự kiểm tra. Không quá 45 từ.")
+        def rubric(t):
+            return (bool(re.search(r"(?<!\d)90\s*%",t)) and re.search(r"\ba\b",t) is not None
+                    and re.search(r"\bb\b",t) is not None and "?" in t
+                    and any(k in t for k in ("mẫu","lượt","quan sát","dữ liệu"))
+                    and any(k in t for k in ("chắc","tin cậy","bất định","ổn định","sai số","dao động")))
+        limit=45
+    else:
+        raise ValueError(name)
+    def grade(text,ws):
+        return 0<len(text.split())<=limit and bool(rubric(text.casefold()))
+    return prompt,{},grade,set(),set()
+
+
 def edit_transfer(name):
     """Fixed compatibility contracts, graded statically without executing student code."""
     if name=="config_contract":
@@ -1229,6 +1268,8 @@ def project_rename():
 
 
 def build(name):
+    if name in SHORT_BRIEFS:
+        return short_brief(name)
     if name in EDIT_TRANSFER + EDIT_HOLDOUT:
         return edit_transfer(name)
     if name=="project_rename":

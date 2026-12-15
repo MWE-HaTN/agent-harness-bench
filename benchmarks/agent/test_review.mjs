@@ -700,6 +700,37 @@ test('Direct mode retains requested content search and hides unsolicited search'
   assert.deepEqual(masks,[['read','grep','mcp__agent_tools__run_python']])
 })
 
+test('Length validation only reopens an over-limit text turn once without leaking the answer',async()=>{
+  const samples=[
+    ['Không dùng công cụ. Viết lời chào. Tối đa 2 từ.', 'Xin chào',0],
+    ['Không dùng công cụ. Viết lời chào. Tối đa 2 từ.', 'Xin chào Mai',1],
+    ['No tools. Explain gravity. At most 2 words.', 'Mass attracts mass',1],
+    ['Không dùng công cụ. Viết mỗi mục tối đa 2 từ.', 'Xin chào Mai',0],
+    ['Không dùng công cụ. Viết 4 từ. Không quá 2 từ.', 'Xin chào Mai',0],
+    ['Không dùng công cụ. Tối đa 2 từ. Giải thích dài hơn.', 'Xin chào Mai',0],
+    ['Không dùng công cụ. Viết JSON. Tối đa 1 từ.', 'Xin chào Mai',0],
+    ['Không dùng công cụ. Tối đa 1 từ.', 'Xin chào Mai',0,'tool/call'],
+    ['Không dùng công cụ. Tối đa 1 từ.', 'Xin chào Mai',0,'off'],
+  ]
+  for(const [msg,draft,n,extra] of samples){
+    const {agent,hooks,claim,reviews,masks}=rig({dailyFocus:'legacy',wordLimit:extra!=='off'})
+    const user=request(msg)
+    claim(user)
+    const events=[
+      {type:'turn/start',data:{turn:1}},
+      {type:'user/message',data:user},
+      {type:'user/message',data:{source:{kind:'runtime-context'}}},
+      {type:'assistant/message',data:{turn:1,message:{content:[
+        {type:'thinking',text:'secret text with many words'},{type:'text',text:draft}]}}}]
+    if(extra==='tool/call')events.push({type:extra,data:{}})
+    agent.session.snapshotEvents=()=>events
+    for(let i=0;i<3;i++)await hooks['agent/turn-stopping']({agent,turn:1})
+    assert.equal(reviews.length,n,msg)
+    assert.doesNotMatch(JSON.stringify(reviews),/secret|Mai|gravity|chào|mass/iu)
+    assert.deepEqual(masks[0],[])
+  }
+})
+
 test('Compact discovery preserves skill names, unknown metadata and invocation instructions', async () => {
   const user = request('Phân tích tĩnh parser.ts, không chạy code.')
   const rules = {...request('`abc-test` (đã mô tả) và `other`'),source:{kind:'agent-instructions'}}
