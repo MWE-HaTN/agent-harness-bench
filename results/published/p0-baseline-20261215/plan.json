@@ -1,5 +1,5 @@
 {
-  "commit": "8a8963cb990028eb2a3eb67d8f83cb96af4921a8",
+  "commit": "916ba16d57eff27df99e4dc655df5ccf00e83c0f",
   "cost": "local",
   "inference": {
     "assets_bytes": {
@@ -868,6 +868,7 @@
     }
   ],
   "prefix": "SHA256 of unique attempt id, first 16 hex characters, then LF",
+  "python_hash_seed": 31,
   "rounds": 5,
   "scope": "static educational samples and document questions only",
   "seed": 2026121501,
@@ -892,7 +893,7 @@
     "benchmarks/agent/state_eval.py": "76b7ae41e0889a53f518e003367f4404afdcec736b32176d5059304e0bf4e008",
     "benchmarks/agent/stream_metrics.py": "983ab070dde5951c72320d739c203496db4c8cef1f01be30b3588c73af5a4c3c",
     "benchmarks/agent/study.py": "4ec57d258b050b5ee21cd310daaef89612e776ac0f11fbddfe125e091d944490",
-    "benchmarks/agent/study_plan.py": "d61ab6dd7be7db38004d9d4b3f2aa9c56f68efbd759bd89591f930a46ca50068",
+    "benchmarks/agent/study_plan.py": "ca0b61c51ebfc4ba0c3b2b7392d7f0b43850edfeb5a5bb3031eb56ea5f3b19f1",
     "benchmarks/agent/study_run.py": "f7209264d22bb44aebf9eac6c346e0ba618b040afa826d6112958453b126d988",
     "benchmarks/agent/study_score.py": "a96e3b3424353b31eebdc0fd7215e13a79e5eab7ffcad3f2b22e1223dbbb508b",
     "benchmarks/agent/tasks2/files/shop/account.py": "d27a62674e1b458b61607a9cfc3c496426db24496049eac7149bf0662e09fd8d",
@@ -951,7 +952,7 @@
     "harness/tools/yara_test.py": "784f5273b6c9668f64ce148687fac18f7d2c2fc71b8dfdc2a4baf8e6cedf66d3",
     "scripts/proxy_metrics.py": "2903c0d9e33ff71c1f34047ae5e9c1faf6e8e192774724cd4afb54e4798b503b"
   },
-  "tag": "p0-baseline-20261215",
+  "tag": "p0-baseline-20261215-r2",
   "tasks": {
     "hcode_c_intovf": {
       "eligible": false,
@@ -999,7 +1000,7 @@
       },
       "pages": {},
       "probes": 5,
-      "prompt": "5d569f7dbc228e0cac4d098bc188f4a137bf4e41649770ee40684545e3131461"
+      "prompt": "99f4d7c84ca34e5177544754a952dcf3217e957a19e109cbda5ef66b26d3ba16"
     },
     "htool_certipy": {
       "eligible": false,
