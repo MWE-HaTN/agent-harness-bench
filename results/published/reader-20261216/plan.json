@@ -31,14 +31,39 @@
     "simplest"
   ],
   "classes": {
-    "exact": null,
-    "repeat": null
+    "exact": {
+      "arm": "R2",
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "top_k": 20,
+      "min_p": 0,
+      "seed": 20261216,
+      "presence_penalty": 0,
+      "frequency_penalty": 0,
+      "repetition_penalty": 1.02,
+      "penalty_last_n": 512
+    },
+    "repeat": {
+      "arm": "R2",
+      "temperature": 0.6,
+      "top_p": 0.95,
+      "top_k": 20,
+      "min_p": 0,
+      "seed": 20261216,
+      "presence_penalty": 0,
+      "frequency_penalty": 0,
+      "repetition_penalty": 1.02,
+      "penalty_last_n": 512
+    }
   },
-  "status": "behavior_pass",
+  "status": "B_selected",
   "gate3": {
     "method": "behavior",
     "request_override": true,
     "sha256": "f04f2386f19ca27ae893ca507343cd012000bc6dbce67d5c6b2211316e16bce4",
     "script_sha256": "481600a4b93a0bb960df349b95bb0b0c95533bfc3ac3a2b849974bc1a9b831d6"
-  }
+  },
+  "sampler_path": "configs/sampler-qwen4.json",
+  "sampler_sha256": "39b90281cafe37f1fc80a06e679e8a3b62152ebd3e34f6a675b6398267b4f612",
+  "selection_sha256": "f2ef1e6512c3cc0b59d3ea466ab365b6976f50a3ef667535e26c6f5a6ca9150e"
 }

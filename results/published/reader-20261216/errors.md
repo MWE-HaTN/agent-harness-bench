@@ -68,3 +68,9 @@ Lưu lệnh server và engine nguyên văn cùng SHA-256 UTF-8 ở `results/loca
 ```json
 "blue green blue"
 ```
+
+## Phase B
+
+A0 và R1 trái chiều nên chỉ bổ sung R2. Đã kiểm lại 90 lượt trên sáu đề cố định. Mỗi ô có 15 lượt khớp chuỗi và 15 lượt dễ lặp. R1 trượt cổng 13/15 so với 14/15. Theo chỉ số khớp toàn chuỗi trong kế hoạch gốc, R2 hòa A0 ở 14/15, dù sai 4 ký tự so với 3. Tỉ lệ 4-gram lặp giảm từ 453/1.893 xuống 364/3.945. R2 thắng cho cả hai lớp theo cùng quy tắc. Không cần phân thắng bằng token.
+
+Cảnh báo khi áp dụng R2. Trên lớp dễ lặp, token ra tăng từ 2.202 lên 6.699. Hai lượt chạm trần thay vì 0. Bốn lượt đúng thành sai, hai lượt sai thành đúng. Kết quả đúng giảm từ 7 xuống 5 trên 15. Chưa chứng minh chất lượng chung tốt hơn. Lệnh khởi động gốc nằm trong thư mục cục bộ sampler-tiebreak-20261216 và hai hash trùng nhau ở đầu và cuối. Lần kiểm trạng thái đầu tiên diễn ra khi server còn nạp model, sau đó đã xác nhận một model trước khi chạy.
