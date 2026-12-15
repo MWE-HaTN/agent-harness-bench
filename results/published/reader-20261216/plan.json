@@ -1,0 +1,37 @@
+{
+  "source_tag": "sampler-20261216",
+  "source_sha256": {
+    "plan.json": "8a0ebbd37e6b3ccf5962bc816310ae258c8d06c885bb1e9272d44f42043de56f",
+    "trial.jsonl": "a97864a808c0cdf589603a342493b3fe86c47d0a9f5caefd52e7161888acc523"
+  },
+  "audit_sha256": "45d19eac3313b94749bcac7c7731a3762549b37d935d05d8cd1b08299f8a2c96",
+  "override_sha256": "0dbc5b6ce912c14b7b85f76074169b50c476201f3623fe93b4fbc834948eb2fd",
+  "r2_plan_sha256": "b47e1cf5b15a06f5792bd46f691107a3b072a397141680f8f71f49cf6979679a",
+  "frozen": {
+    "declaration": "--chat-template-kwargs '{\"preserve_thinking\": true}'",
+    "chat_template_kwargs": {
+      "preserve_thinking": true
+    },
+    "sampler_grid_enable_thinking": false,
+    "implementation": "Giữ mặc định Qwen4 tại terminal/serve/qwen4_dialect.py dòng 11. Cú pháp khai báo phía trên không phải cờ CLI của Strata. Không thay đổi lệnh khởi động hoặc runner đã khóa.",
+    "reason": "Giữ suy luận từ lượt trước có thể làm phình input và cộng dồn chi phí khi reader làm mất cache. Chỉ A/B về sau, không thay đổi giữa lưới."
+  },
+  "watchdog": {
+    "scope": "all_arms",
+    "memory_period_s": 60,
+    "max_shared_growth_bytes": 3000000000,
+    "min_free_ram_mib": 4096,
+    "max_ttft_multiple_of_running_median": 2,
+    "include_current": true
+  },
+  "selection": [
+    "exact >= A0",
+    "lowest pooled repeat 4-gram rate",
+    "fewest output tokens",
+    "simplest"
+  ],
+  "classes": {
+    "exact": null,
+    "repeat": null
+  }
+}
