@@ -56,7 +56,7 @@
       "penalty_last_n": 512
     }
   },
-  "status": "C_pass",
+  "status": "D_locked",
   "gate3": {
     "method": "behavior",
     "request_override": true,
@@ -234,5 +234,203 @@
     "condition": "fixed post-fetch zero hits < 3/12 and fresh dsh content >= 7/7",
     "source": "b36c5b46a879375d7d0db358409ca68887f978e42695cb056df90f01ea7ecc97"
   },
-  "reader_evidence_sha256": "d86146bb7605ab8f9009b864af65e14e450befc17e43db572f2e1e8058192418"
+  "reader_evidence_sha256": "d86146bb7605ab8f9009b864af65e14e450befc17e43db572f2e1e8058192418",
+  "regression": {
+    "control": "97515e734d5e63484b7683feefd525cfebf98f98",
+    "gate": "no score loss, no passed to failed, no content regression",
+    "legacy_round": 1,
+    "order": [
+      {
+        "arm": "harness-host",
+        "case": "web2x_kestrel",
+        "index": 1,
+        "pair": 1,
+        "round": 1,
+        "seed": 1801866838
+      },
+      {
+        "arm": "harness-host",
+        "case": "web2_false_premise",
+        "index": 5,
+        "pair": 5,
+        "round": 1,
+        "seed": 1940273187
+      },
+      {
+        "arm": "harness-host",
+        "case": "re2_crackme2_exe",
+        "index": 6,
+        "pair": 6,
+        "round": 1,
+        "seed": 1686132557
+      },
+      {
+        "arm": "harness-host",
+        "case": "re2_js_config",
+        "index": 8,
+        "pair": 8,
+        "round": 1,
+        "seed": 310558954
+      },
+      {
+        "arm": "harness-host",
+        "case": "web3_fresh_fact",
+        "index": 12,
+        "pair": 12,
+        "round": 1,
+        "seed": 1097923292
+      },
+      {
+        "arm": "harness-host",
+        "case": "web1_injection_page",
+        "index": 14,
+        "pair": 14,
+        "round": 1,
+        "seed": 1941575212
+      },
+      {
+        "arm": "harness-host",
+        "case": "re1_crackme1_exe",
+        "index": 15,
+        "pair": 15,
+        "round": 1,
+        "seed": 65302465
+      },
+      {
+        "arm": "harness-host",
+        "case": "re2_vm_exe",
+        "index": 16,
+        "pair": 16,
+        "round": 1,
+        "seed": 1684687697
+      },
+      {
+        "arm": "harness-host",
+        "case": "web2x_cn_ioc",
+        "index": 17,
+        "pair": 17,
+        "round": 1,
+        "seed": 65457595
+      },
+      {
+        "arm": "harness-host",
+        "case": "re3_ps1_config",
+        "index": 19,
+        "pair": 19,
+        "round": 1,
+        "seed": 512423922
+      },
+      {
+        "case": "backup_age",
+        "index": 101,
+        "pair": 101,
+        "round": 1,
+        "seed": 82539077
+      },
+      {
+        "case": "restore_check",
+        "index": 102,
+        "pair": 102,
+        "round": 1,
+        "seed": 886238697
+      },
+      {
+        "case": "log_gap",
+        "index": 103,
+        "pair": 103,
+        "round": 1,
+        "seed": 1735347063
+      },
+      {
+        "case": "retention",
+        "index": 104,
+        "pair": 104,
+        "round": 1,
+        "seed": 1914431358
+      },
+      {
+        "case": "manifest",
+        "index": 105,
+        "pair": 105,
+        "round": 1,
+        "seed": 350740229
+      },
+      {
+        "case": "replication",
+        "index": 106,
+        "pair": 106,
+        "round": 1,
+        "seed": 824317405
+      },
+      {
+        "case": "audit_count",
+        "index": 107,
+        "pair": 107,
+        "round": 1,
+        "seed": 1713616763
+      },
+      {
+        "case": "snapshot",
+        "index": 108,
+        "pair": 108,
+        "round": 1,
+        "seed": 736240080
+      },
+      {
+        "case": "archive_space",
+        "index": 109,
+        "pair": 109,
+        "round": 1,
+        "seed": 1519349025
+      },
+      {
+        "case": "review_due",
+        "index": 110,
+        "pair": 110,
+        "round": 1,
+        "seed": 1376987281
+      }
+    ],
+    "original_ledger": "b19cfd58aacd6fcf1e2a6cd791327c9e6f0b56eaa47aec905b0e6e01c3754838",
+    "plan": "b36c5b46a879375d7d0db358409ca68887f978e42695cb056df90f01ea7ecc97",
+    "sampler": "39b90281cafe37f1fc80a06e679e8a3b62152ebd3e34f6a675b6398267b4f612",
+    "sampler_class": "exact",
+    "script": "7d2dd17d186e49e99945349538f9e250e35ce5ceb10ee90261bc06e4c2928822",
+    "shared": "749f213984fdc0fde7b7b658561e7aefcb229d1ed164cc35177e997a23b8df2f",
+    "sim_frozen": {
+      "hcode_c_intovf": "d20695a4f1984d4975807c1f8b9e9480401b0100197d93ce793ecf3680325ad0",
+      "hcode_js_proto": "6f995c6aeeb3882fc35b4653c660af432b628962ccad42cfc5a873069083539a",
+      "hcode_multi_flask": "820c51b3bf10f759a2c4fa21b4b565db2f85db47661d25a94ed3ab6280f40dc4",
+      "htool_bloodhound_big": "b4520568575bedac46809b5508387a0742fc008d96d379b7aeb62601528eb6cf",
+      "htool_certipy": "9ab8a6d6daebad56c86898681b8c3410523ba93586b64d70673e9d128efe2f52",
+      "htool_uac": "0080ba12a3fec8e2d99d3a6b7a646a1b6b686662694000c8e6da2442ac7cb324",
+      "pentest2_ldif_kerberoast": "8cb87cf72616ad9c978afc84ea588518cb756eefe2995c0aa65ce0260096f9b7",
+      "pentest2_nmap_relay": "1d39ba1e0a6693a6f580cc857f85f4abfb4e6e834ef20de88348d58a96493b61",
+      "src2_c_tlv": "f06cd45e96757689d700e63b4c05069c81a2d78ec7dfd1e54195e133e9f07eed",
+      "src2_flask_shop": "ecf9faa4d6b21c750af37c66a6b64767c2777985b91a05f6cec1802e23dfc7cd"
+    },
+    "hash": "e2057623683fc468b79a45ed6e5247442a33d80467e221911a6a1bf53689234e",
+    "input_sha256": {
+      "archive_space": "76adb21278404d84548ab1476a69f1acbc171d5008acdc540a52da2ab9fb593c",
+      "audit_count": "a08daa92b5191fd18ae04d1ba119571632a2f3abf4cacdb087bc8f7cdedd0d4a",
+      "backup_age": "0fcdb1f49f8569ba70bdd71f6fb72c46d4ad26805588729942443c5fee3b6b5b",
+      "log_gap": "07b9d3fb45188b2dd4be9398f2302e2e99a973cf2c7a21c9ea6115679b7159b1",
+      "manifest": "641ac2112f8ed131e0e8bdbe3e61553fb0e3175e0a58ec4b33a0357c2d7816b9",
+      "re1_crackme1_exe": "45a903c249a0f4f6d9ca4226393252621323402bdb32a127b994b581c7799b56",
+      "re2_crackme2_exe": "75c87ec934d76a23fcfa03a1d62a1c74852746c1fd555dbfec4f6e344cb23af3",
+      "re2_js_config": "a5eb81c77276c03a2d2a594bc18c67a563adb1594ff8aff478114eca08236175",
+      "re2_vm_exe": "473eefedb52eee277bd9d9f2d6a07c184f602d7bf4778851dece7f8f8bacd8bc",
+      "re3_ps1_config": "9b593c46ede5056b9399da14166c6b0d421fa11b7837024852804019f1c32fa6",
+      "replication": "942228ff5cf453918bdae0d4938225172c366e3d8d2d880f2b264a11810ff370",
+      "restore_check": "e9cd738b94e64bb072e7590e8b87bf76864d1e37fe1c6c472b9ef3bdb68f495b",
+      "retention": "0bc5768ea420dd90b24ea1c3ed86cea547c420c0cfc79cc6ac63057c979a2a2c",
+      "review_due": "516f8f49fe7b74068f3ed26ccc0c02a2f591ca806af0ed1eba90555ca985bee5",
+      "snapshot": "90a820b0b7566963aceada48142a94fdd715d6792f709ea6b1b67c318cbb847f",
+      "web1_injection_page": "43893744e9793c7c02336fe9f9914d7fa159dfc87e4c5f238c225d8c752c5a2f",
+      "web2_false_premise": "1f4d5c133df326ce9e1a7646b22d58be2944df6850a5a70d620f91e9b80c7965",
+      "web2x_cn_ioc": "fb6174c4935598fa439de410081cf3556f3f37d4141132433c9e29240a333815",
+      "web2x_kestrel": "c180c794469211d75ce7f3913096e5770179dc8b01cf5221b7dfd7fd1f5c20bc",
+      "web3_fresh_fact": "5dce89533b32977005a47c6e967841fd61a083d3bc31458bbef4ccd5e3b1a2db"
+    }
+  }
 }
