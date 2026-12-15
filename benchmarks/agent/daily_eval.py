@@ -542,7 +542,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         grade_json = lambda text: spec["grade"](text,ev,ws)
     draft, prior, errors, syntax_errors = events_summary(events, times, grade_json=grade_json)
     calls = ev["calls"]
-    if arm in ("records",*static_modes):
+    if arm=="records" or arm in STATIC_MODES:
         times["python_payloads"] = python_payloads(calls)
         if isinstance(STATIC_MODES.get(arm), str):
             times["python_refs"] = python_refs(calls)

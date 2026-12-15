@@ -10,6 +10,15 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_live_measurement_references_only_defined_globals(self):
+        # Replaying published results skips the live measurement branch.
+        import builtins
+        from dis import get_instructions
+        for fn in (runner.measure, runner.main, runner.events_summary):
+            known = set(fn.__globals__) | set(vars(builtins))
+            self.assertFalse({i.argval for i in get_instructions(fn)
+                              if i.opname=="LOAD_GLOBAL" and i.argval not in known})
+
     def test_stream_delays_ignore_metadata_and_empty_chunks(self):
         events = [dict(type="turn/start",time=10),dict(type="step/start",time=15),
                   dict(type="assistant/message",time=60,data=dict(stream=[
