@@ -56,7 +56,7 @@
       "penalty_last_n": 512
     }
   },
-  "status": "B_selected",
+  "status": "C_locked",
   "gate3": {
     "method": "behavior",
     "request_override": true,
@@ -65,5 +65,173 @@
   },
   "sampler_path": "configs/sampler-qwen4.json",
   "sampler_sha256": "39b90281cafe37f1fc80a06e679e8a3b62152ebd3e34f6a675b6398267b4f612",
-  "selection_sha256": "f2ef1e6512c3cc0b59d3ea466ab365b6976f50a3ef667535e26c6f5a6ca9150e"
+  "selection_sha256": "f2ef1e6512c3cc0b59d3ea466ab365b6976f50a3ef667535e26c6f5a6ca9150e",
+  "reader": {
+    "mode": "role=tool",
+    "threshold": 8192,
+    "limit": 12000,
+    "seed": "paired",
+    "sampler_class": "exact",
+    "inputs": [
+      {
+        "index": 1,
+        "case": "web2x_kestrel",
+        "prompt": "9f24da5ad1668face90a443e17da1b092412180f0341643dfb1de2b5baa0d34d",
+        "seed": 1801866838,
+        "before_correct": true,
+        "before_uncached": 21010,
+        "groups": [
+          {
+            "step": 4,
+            "count": 1,
+            "args_sha256": "c7073fe30a53054e24ea2fa4c78cd80e59530d2203d4664b0c1cf2608270b3ec",
+            "before_uncached": 13500,
+            "before_cached": 0
+          }
+        ]
+      },
+      {
+        "index": 5,
+        "case": "web2_false_premise",
+        "prompt": "89faa4f0ffbdaa0b2e7d955ea1a459c141724c7628872626b443b8b6fdf319db",
+        "seed": 1940273187,
+        "before_correct": true,
+        "before_uncached": 45565,
+        "groups": [
+          {
+            "step": 3,
+            "count": 2,
+            "args_sha256": "f725c47c06a40b69a5d8f3ae9c3a86a9e15e7aa6ce80f58e18dc84067ef1cbb3",
+            "before_uncached": 19596,
+            "before_cached": 0
+          }
+        ]
+      },
+      {
+        "index": 12,
+        "case": "web3_fresh_fact",
+        "prompt": "78cdf4593fbcfc4f151df012f1654ce93db32dda5e6e56bcd1491d84f291b164",
+        "seed": 1097923292,
+        "before_correct": true,
+        "before_uncached": 41311,
+        "groups": [
+          {
+            "step": 4,
+            "count": 2,
+            "args_sha256": "0bd45a81deb383c966aa9ff6c3676b5e03e4d07f8d5f86b970dc6c8fc3c9cf3d",
+            "before_uncached": 18019,
+            "before_cached": 0
+          }
+        ]
+      },
+      {
+        "index": 29,
+        "case": "web2_false_premise",
+        "prompt": "89faa4f0ffbdaa0b2e7d955ea1a459c141724c7628872626b443b8b6fdf319db",
+        "seed": 941935143,
+        "before_correct": true,
+        "before_uncached": 66483,
+        "groups": [
+          {
+            "step": 3,
+            "count": 2,
+            "args_sha256": "ef270dc28201cc2894d88a4aa5e5f7f6b8c78aa4437c3ccab11ef32150717211",
+            "before_uncached": 18349,
+            "before_cached": 0
+          },
+          {
+            "step": 4,
+            "count": 1,
+            "args_sha256": "8925bca00b3558b793b9ece120a6e27d9e42f6b278a2acbdf1525e4507e86d08",
+            "before_uncached": 21929,
+            "before_cached": 0
+          }
+        ]
+      },
+      {
+        "index": 34,
+        "case": "web3_fresh_fact",
+        "prompt": "78cdf4593fbcfc4f151df012f1654ce93db32dda5e6e56bcd1491d84f291b164",
+        "seed": 622271467,
+        "before_correct": true,
+        "before_uncached": 32778,
+        "groups": [
+          {
+            "step": 5,
+            "count": 1,
+            "args_sha256": "eb3234ef10f342ec5353a57a5d9b0383d09c7b7da8629567580dfae11e5d57b2",
+            "before_uncached": 17143,
+            "before_cached": 0
+          }
+        ]
+      },
+      {
+        "index": 50,
+        "case": "web3_fresh_fact",
+        "prompt": "78cdf4593fbcfc4f151df012f1654ce93db32dda5e6e56bcd1491d84f291b164",
+        "seed": 1545732018,
+        "before_correct": true,
+        "before_uncached": 63118,
+        "groups": [
+          {
+            "step": 2,
+            "count": 1,
+            "args_sha256": "106cb517f255f433c65efa9cc93ff4862586b8cff59e675e74086a37963e97ec",
+            "before_uncached": 21233,
+            "before_cached": 0
+          },
+          {
+            "step": 3,
+            "count": 1,
+            "args_sha256": "db542b878f1f306bba57f7e135e481c050fd77b38d01ae86290645285d093577",
+            "before_uncached": 24953,
+            "before_cached": 0
+          }
+        ]
+      },
+      {
+        "index": 71,
+        "case": "web2_false_premise",
+        "prompt": "89faa4f0ffbdaa0b2e7d955ea1a459c141724c7628872626b443b8b6fdf319db",
+        "seed": 92048604,
+        "before_correct": true,
+        "before_uncached": 180023,
+        "groups": [
+          {
+            "step": 3,
+            "count": 2,
+            "args_sha256": "a0039c0fb49a05d483868a60e2df59bd540785c4de33ea05b866660402f99ca7",
+            "before_uncached": 15218,
+            "before_cached": 0
+          },
+          {
+            "step": 4,
+            "count": 1,
+            "args_sha256": "5a60c480e96aaf54553a40c919826f6f9a5b08b155cea48ff0e05041eced3cf0",
+            "before_uncached": 24530,
+            "before_cached": 0
+          },
+          {
+            "step": 5,
+            "count": 1,
+            "args_sha256": "4268df1c3478fe7defb733e2df626dd5f2d2db29b8cc713dc6094cb6cde5befa",
+            "before_uncached": 33002,
+            "before_cached": 0
+          },
+          {
+            "step": 7,
+            "count": 1,
+            "args_sha256": "bf35f2b508153eccaf1f009572add9096365edc55a42707eb831f52134ce7156",
+            "before_uncached": 39902,
+            "before_cached": 0
+          }
+        ]
+      }
+    ],
+    "capture": "f0035c7e1990ff85bb6f6a32f64e9ac072c0d73c2a6c16af9eb3ba73abeba7f0",
+    "runner": "749f213984fdc0fde7b7b658561e7aefcb229d1ed164cc35177e997a23b8df2f",
+    "hash": "78ea9642052a6f32601684966467ff982c3b219897c1043f7d69fd1e27c56c62",
+    "condition": "fixed post-fetch zero hits < 3/12 and fresh dsh content >= 7/7",
+    "source": "b36c5b46a879375d7d0db358409ca68887f978e42695cb056df90f01ea7ecc97"
+  }
 }
