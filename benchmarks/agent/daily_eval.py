@@ -25,7 +25,7 @@ RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
                  "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
-                 "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy"}
+                 "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy","selective":"legacy"}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
@@ -34,7 +34,7 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "filename-ab": ["contract","longfiles"], "title-ab":["contract","fallback"],
                "values-ab": ["fallback","values"], "sources-ab": ["fallback","sources"],
                "snapshot-ab": ["fallback","snapshot"], "streams-ab": ["fallback","streams"],
-               "paths-ab": ["fallback","paths"]}
+               "paths-ab": ["fallback","paths"], "selective-ab":["paths","selective"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -332,7 +332,8 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
-    local_title = title_baseline or arm in ("fallback", "values", "sources", "snapshot", "streams", "paths")
+    transport = "paths" if arm == "selective" else arm
+    local_title = title_baseline or transport in ("fallback", "values", "sources", "snapshot", "streams", "paths")
     policy = "contract" if local_title or arm == "longfiles" else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
              "dailyFocus": {**LIVE_POLICIES, **RULES_PAIR}[arm],
@@ -340,17 +341,19 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
                  "bounded", "compact", "plain", "index", "worker", "staged", "contract") else arm == "listed"),
              "readWorker": policy in ("worker", "staged", "data", "contract"), "readFirst": policy in ("staged", "contract"),
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
-    if arm == "sources":
+    if arm in ("sources","selective"):
         guard["explicitSources"] = True
-    if arm in ("snapshot","streams","paths"):
-        guard["textInput"] = True if arm=="snapshot" else arm
+    if arm == "selective":
+        guard["reviewSources"] = True
+    if transport in ("snapshot","streams","paths"):
+        guard["textInput"] = True if transport=="snapshot" else transport
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
         return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
-        compact_python=arm if arm in ("values","snapshot","streams","paths") else policy == "contract" if policy in ("staged", "contract") else None,
+        compact_python=transport if transport in ("values","snapshot","streams","paths") else policy == "contract" if policy in ("staged", "contract") else None,
         local_title=local_title)
     ev = parse_events(e, events)
     status_text = "hết giờ" if status == "timeout" else f"exit {status}"
@@ -358,7 +361,9 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = {}
-    if arm in ("snapshot","streams","paths"):
+    if arm == "selective":
+        times["source_review"] = next((r["sourceReview"] for r in audit if r.get("sourceReview")),None)
+    if transport in ("snapshot","streams","paths"):
         times["text_input"] = next((r["textInput"] for r in audit if r.get("textInput")),None)
         times["input_calls"] = sum(1 for r in e.metrics.entries(e.metrics.LOGS/"tool-calls.jsonl", trace)
                                    if r.get("text_inputs"))

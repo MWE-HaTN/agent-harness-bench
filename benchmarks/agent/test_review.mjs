@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../harness/guard/agent-guard.mjs'
-import { checkAnswer, formatRequest, recoveredOutput } from '../../harness/guard/answer-check.mjs'
+import { checkAnswer, formatRequest, recoveredOutput, sourceReviewReason } from '../../harness/guard/answer-check.mjs'
 
 const contract = {prefix:'ĐÁP ÁN', empty:'RONG', missing:'THIEU', count:2,
   files:['A.CSV','B.CSV'], sources:{A01:{id:'M100',file:'A.CSV'},
@@ -191,6 +191,30 @@ function rig(config = {}) {
   const pre = messages => hooks['agent/pre-step']({agent,turn:1},async()=>({kind:'enter',messages}))
   return {agent, hooks, claim, pre, reviews, masks}
 }
+
+test('Review selection is scoped to one clean calculation with a complete JSON draft',()=>{
+  const event=(type,data)=>({type,data})
+  const start=event('turn/start',{turn:2})
+  const user=event('user/message',{source:{kind:'user'}})
+  const call=event('tool/call',{name:'mcp__agent_tools__run_python',callId:'py'})
+  const result=event('tool/result',{message:{toolCallId:'py',isError:false}})
+  const answer=text=>event('assistant/message',{turn:2,message:{content:[
+    {type:'reasoning',text:'hidden'},{type:'text',text}]}})
+  const reads=['x','y','z'].flatMap(callId=>[event('tool/call',{name:'read',callId}),
+    event('tool/result',{message:{toolCallId:callId,isError:false}})])
+  const clean=[start,user,...reads,call,result,answer('{"amount":5}')]
+  const check=(events,opts={},n=4)=>sourceReviewReason({session:{snapshotEvents:()=>events}},
+    {turn:2,files:['a.csv','b.csv','c.csv'],textInput:{ready:true,count:3,calls:1},...opts},n)
+  assert.equal(check(clean),'clean')
+  for (const events of [[],clean.slice(1),clean.slice(0,-1),[...clean,user],
+    [...clean,call],[...clean,answer('bad')],[...clean,answer('[] extra')],[...clean,answer('x'.repeat(65537))],
+    [start,user,call,result,answer('{}')],[start,user,...reads,call,answer('{}')],
+    [start,user,...reads,call,event('tool/result',{message:{toolCallId:'x',isError:false}}),answer('{}')]])
+    assert.notEqual(check(events),'clean')
+  for (const flags of [{turn:3},{error:true},{denied:true},{textInput:{}},{textInput:{ready:true,count:3,calls:2}}])
+    assert.notEqual(check(clean,flags),'clean')
+  assert.notEqual(check(clean,{},5),'clean')
+})
 
 test('Explicit source constraints with JSON output narrow discovery without adding messages', async () => {
   const options = {dailyFocus:'legacy',listedReads:'direct',explicitSources:true,readFirst:true}

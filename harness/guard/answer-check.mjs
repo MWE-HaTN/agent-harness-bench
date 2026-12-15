@@ -71,6 +71,51 @@ export function recoveredOutput(events, turn) {
   return literal?.[1] === answer
 }
 
+// This is a structural check on the current model draft, never a judgement
+// about the truth of its contents. Do not extract JSON from prose or tools.
+export function sourceReviewReason(agent, state, n) {
+  if (state.error || state.denied) return 'error'
+  if (!state.textInput?.ready || state.textInput.count !== state.files.length) return 'incomplete'
+  if (state.textInput.calls !== 1 || n !== state.files.length + 1) return 'trajectory'
+  try {
+    const events = agent.session.snapshotEvents()
+    const start = events.findLastIndex(e => e.type === 'turn/start')
+    if (start < 0 || events[start].data.turn !== state.turn) return 'unavailable'
+    let users = 0, calculated = false, done = false, callId, draft
+    const reads = new Set(), pending = new Set()
+    for (let i=start+1; i<events.length; i++) {
+      const {type, data} = events[i]
+      if (type === 'turn/end' || (data?.turn !== undefined && data.turn !== state.turn)) return 'unavailable'
+      if (type === 'user/message' && data.source?.kind === 'user') users++
+      if (type === 'tool/call') {
+        if (calculated || !data.callId || reads.has(data.callId)) return 'trajectory'
+        if (data.name === 'mcp__agent_tools__run_python') {
+          if (reads.size !== state.files.length || pending.size) return 'trajectory'
+          calculated = true
+          callId = data.callId
+        } else if (data.name === 'read') {
+          reads.add(data.callId)
+          pending.add(data.callId)
+        } else return 'trajectory'
+      }
+      if (type === 'tool/result') {
+        if (data.message.isError !== false) return 'error'
+        if (calculated) {
+          if (!callId || done || data.message.toolCallId !== callId) return 'trajectory'
+          done = true
+        } else if (!pending.delete(data.message.toolCallId)) return 'trajectory'
+      }
+      if (type === 'assistant/message' && done) draft = data.message
+    }
+    if (users !== 1 || !draft) return 'unavailable'
+    const blocks = draft.content.filter(b => b.type !== 'reasoning')
+    if (blocks.length !== 1 || blocks[0].type !== 'text' ||
+        typeof blocks[0].text !== 'string' || blocks[0].text.length > 65536) return 'format'
+    try { JSON.parse(blocks[0].text) } catch { return 'format' }
+    return 'clean'
+  } catch { return 'unavailable' }
+}
+
 export function inspectDraft(agent, turn, contract) {
   if (!contract) return undefined
   try {
