@@ -18,6 +18,7 @@ WEB_TASKS = UNSEEN + TRACES + FRESH
 EVALUATION = ("provider_usage", "service_windows", "grade_import")
 PRACTICE = ("oncall_load","course_path","trial_accounting","ci_gate")
 FOLLOWUP = ("feed_gaps","module_rebuild","lab_retake","cohort_delta")
+FIELD_CHECK = ("service_freshness","revision_cost","roster_credits","build_windows")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
 
@@ -450,7 +451,61 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "oncall_load":
+    if name == "service_freshness":
+        files = {
+            "services.tsv":"id\tgroup\tmonitored\na\twest\t1\nb\twest\t1\nc\teast\t1\n"
+                           "d\tnorth\t0\ne\tsouth\t1\nf\teast\t1\ng\twest\t0\n",
+            "events.csv":"id,observed,received\na,3,5\na,10,13\nb,9,11\nc,4,5\nc,6,7\n"
+                         "d,6,7\ne,5,6\ne,10,12\nf,4,8\nf,7,13\ng,9,11\n",
+            "exempt.json":'["b","e"]',
+        }
+        question = ("Chỉ đọc services.tsv, events.csv và exempt.json. Tôi cần thống kê độ trễ tín hiệu SOC tại "
+                    "phút 12. Một dịch vụ cần kiểm tra khi monitored=1 và không nằm trong exempt. Tín hiệu hợp lệ "
+                    "khi thời điểm gửi observed trong [6,12) và received không quá 12. Chỉ trả JSON ánh xạ "
+                    "từng group có ít nhất một dịch vụ cần kiểm tra tới số dịch vụ cần kiểm tra chưa có tín hiệu "
+                    "hợp lệ. Giữ số 0 nếu có, loại hẳn group không có dịch vụ cần kiểm tra.")
+        expected = {"west":1,"east":1}
+    elif name == "revision_cost":
+        files = {
+            "runs.csv":"trial,suite,draft,final\nr1,base,1,1\nr2,base,1,0\nr3,new,0,1\n"
+                       "r4,new,1,1\nr5,new,0,0\nr6,base,0,1\n",
+            "calls.csv":"trial,phase,input,cache,output\nr1,review,100,90,8\nr1,review,11,2,9\n"
+                        "r2,draft,70,0,5\nr2,review,150,60,25\nr3,review,52,2,36\n"
+                        "r4,draft,80,20,20\nr5,review,30,20,7\nr6,review,65,30,10\n",
+            "void.json":'["r6"]',
+        }
+        question = ("Use only data from runs.csv, calls.csv and void.json. Report review overhead for every suite, "
+                    "excluding trials listed in void. Each review call costs input minus cache plus output tokens. "
+                    "A regression is a trial whose draft passed (1) but final failed (0). Return only JSON mapping "
+                    "each suite to [total review cost, regression count].")
+        expected = {"base":[151,1],"new":[103,0]}
+    elif name == "roster_credits":
+        files = {
+            "students.csv":"student,plan\nu,day\nv,night\nw,day\nx,day\ny,night\n",
+            "attendance.csv":"student,unit,minutes\nu,A,12\nu,A,18\nu,B,22\nv,A,50\nv,C,12\n"
+                             "w,B,20\nw,A,29\nx,A,30\nx,B,19\ny,C,15\ny,A,28\ny,A,5\n",
+            "plans.json":'{"day":{"A":30,"B":20},"night":{"A":30,"C":15}}',
+            "waivers.csv":"student,unit\nv,C\nx,C\n",
+        }
+        question = ("Dựa duy nhất vào students.csv, attendance.csv, plans.json và waivers.csv. Mỗi học viên cần "
+                    "đạt số phút tối thiểu của từng học phần trong plan tương ứng, trừ học phần đã được miễn "
+                    "riêng cho người đó trong waivers. Cộng các lần tham dự cùng học phần của cùng người. "
+                    "Chỉ trả JSON ánh xạ mỗi plan đến danh sách tên người đủ điều kiện tốt nghiệp theo thứ tự tăng dần.")
+        expected = {"day":["u"],"night":["v","y"]}
+    elif name == "build_windows":
+        files = {
+            "work.csv":"job,queue,start,end\na,linux,1,6\nb,linux,3,8\nc,linux,8,12\n"
+                       "d,mac,0,10\ne,mac,1,4\nf,mac,5,7\ng,mac,8,9\nh,win,9,11\n",
+            "skip.json":'["d","h"]',
+            "pauses.csv":"queue,start,end\nlinux,4,6\nlinux,5,7\nmac,0,2\nmac,7,8\n",
+        }
+        question = ("Read only work.csv, skip.json and pauses.csv. Measure busy minutes per build queue during "
+                    "[2,10). Each job occupies its queue on the half-open interval from start to end. Skip jobs "
+                    "in skip.json. Count a minute once per queue when at least one remaining job runs and "
+                    "the queue is outside all half-open pauses. Return only JSON mapping every queue named in "
+                    "work.csv to its busy minutes, including zero.")
+        expected = {"linux":5,"mac":5,"win":0}
+    elif name == "oncall_load":
         files = {
             "shifts.csv":"desk,start,end\nA,0,45\nB,45,105\nC,105,150\n",
             "tickets.csv":"ticket,opened,closed\nq,12,55\nr,35,60\ns,55,91\nt,93,105\n"
@@ -582,7 +637,7 @@ def practice_case(name):
 
 
 def build(name):
-    if name in PRACTICE + FOLLOWUP:
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

@@ -25,6 +25,63 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.calculation_summary(rows),dict(tracked=3,missing=1,calls=2,
             during_review=1,outcomes=dict(matches=1,other_json=1,not_json=0,error=0,unknown=0)))
 
+    def test_field_check_reference_computations(self):
+        import csv
+        def load(name):
+            prompt,files,grade,writes,skills = cases.build(name)
+            self.assertFalse(writes or skills)
+            self.assertTrue(all(k in prompt for k in files))
+            def data(path):
+                if path.endswith(".json"):
+                    return json.loads(files[path])
+                return list(csv.DictReader(files[path].splitlines(),delimiter="\t" if path.endswith(".tsv") else ","))
+            def verify(result):
+                self.assertTrue(grade(json.dumps(result),None),name)
+                self.assertFalse(grade("{}",None))
+                self.assertFalse(grade(json.dumps(result)+" extra",None))
+            return data,verify
+
+        data,verify = load("service_freshness")
+        valid = {e["id"] for e in data("events.csv")
+                 if 6<=int(e["observed"])<12 and int(e["received"])<=12}
+        monitored = [s for s in data("services.tsv")
+                     if s["monitored"]=="1" and s["id"] not in data("exempt.json")]
+        verify({s["group"]:sum(x["id"] not in valid for x in monitored if x["group"]==s["group"])
+                for s in monitored})
+
+        data,verify = load("revision_cost")
+        totals = {}
+        for r in data("runs.csv"):
+            if r["trial"] in data("void.json"):
+                continue
+            pair = totals.setdefault(r["suite"],[0,0])
+            pair[0] += sum(int(c["input"])+int(c["output"])-int(c["cache"]) for c in data("calls.csv")
+                           if c["phase"]=="review" and c["trial"]==r["trial"])
+            pair[1] += (r["draft"],r["final"])==("1","0")
+        verify(totals)
+
+        data,verify = load("roster_credits")
+        passed = {}
+        for s in data("students.csv"):
+            def credit(unit):
+                return sum(int(a["minutes"]) for a in data("attendance.csv")
+                           if a["student"]==s["student"] and a["unit"]==unit)
+            passed.setdefault(s["plan"],[])
+            if all(dict(student=s["student"],unit=u) in data("waivers.csv") or credit(u)>=mins
+                   for u,mins in data("plans.json")[s["plan"]].items()):
+                passed[s["plan"]].append(s["student"])
+        verify({k:sorted(v) for k,v in passed.items()})
+
+        data,verify = load("build_windows")
+        running = {}
+        for j in data("work.csv"):
+            active = running.setdefault(j["queue"],set())
+            if j["job"] not in data("skip.json"):
+                active.update(range(int(j["start"]),int(j["end"])))
+        for p in data("pauses.csv"):
+            running[p["queue"]].difference_update(range(int(p["start"]),int(p["end"])))
+        verify({q:len(active.intersection(range(2,10))) for q,active in running.items()})
+
     def test_followup_grading_and_inputs(self):
         # Independent checks for the post-freeze data (never sent to dsh).
         expected = {
