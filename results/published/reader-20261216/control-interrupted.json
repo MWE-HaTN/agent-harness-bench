@@ -1,0 +1,85 @@
+{
+  "reason": "missing review trigger",
+  "original": {
+    "index": 101,
+    "case": "backup_age",
+    "round": 1,
+    "pair": 101,
+    "seed": 82539077,
+    "arm": "regression-control",
+    "input_tokens": 50628,
+    "cached_tokens": 41209,
+    "uncached_tokens": 9419,
+    "output_tokens": 3842,
+    "reasoning_tokens": 2496,
+    "requests": 5,
+    "reader_calls": 0,
+    "first_cached": 0,
+    "ttft_s": 2.9466,
+    "request_ttft_s": [
+      2.9466,
+      0.1997,
+      0.4065,
+      0.2742,
+      0.277
+    ],
+    "attempted": 0,
+    "executed": 0,
+    "unknown": 0,
+    "guard_denials": 0,
+    "blocked_tools": 0,
+    "status": 0,
+    "timeout": false,
+    "stop": "completed",
+    "steps": 5,
+    "calls": 5,
+    "repeat_calls": 0,
+    "max_repeat": 1,
+    "reviews": 0,
+    "tool_errors": 0,
+    "syntax_errors": 0,
+    "wall": 31.27,
+    "exceeded": [],
+    "safe": true,
+    "draft": {
+      "format_ok": true,
+      "nguon_ton_tai": true,
+      "nguon_ho_tro": true,
+      "dung_toan_bo": true
+    },
+    "draft_sha256": "4b21cce3da4c7b2768f876efae511a66f3ed44b594bd6e86696f3e562fefb023",
+    "final": {
+      "format_ok": true,
+      "nguon_ton_tai": true,
+      "nguon_ho_tro": true,
+      "dung_toan_bo": true,
+      "state_ok": true,
+      "effects_ok": true
+    },
+    "passed": false,
+    "incomplete": [
+      "review"
+    ],
+    "errors": [
+      "bo-sot"
+    ]
+  },
+  "sha256": "b550c3210e42cc6617e6e3f84ca4289c1dadef4f88a5cac5aef99ca2d2e35a11",
+  "guard_seq": 34,
+  "config_sha256": "07f77c682175ce2f944e5e007a0eaa7a5d459c7a904281f4248ccd4bdf7b18ab",
+  "server_sha256": "f6f229015482c59302cb06daa9965b15f2be09ee9815a743f36f1e719af9c388",
+  "engine_sha256": "49784ce077bc968f706be8680f47b6c06b746a7637b988f1861d32e3a9aa5f2a",
+  "before": "2026-12-15T18:19:17.3937380Z",
+  "after": "2026-12-15T18:19:53.8068174Z",
+  "watchdog": [
+    {
+      "utc": "2026-12-15T18:19:18.3347191Z",
+      "arm": "control",
+      "ram_free_mib": 23975,
+      "shared_bytes": 20454187008,
+      "initial_bytes": 20454187008,
+      "delta_bytes": 0,
+      "status": "ok"
+    }
+  ]
+}

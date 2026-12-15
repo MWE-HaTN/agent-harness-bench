@@ -80,3 +80,9 @@ Cảnh báo khi áp dụng R2. Trên lớp dễ lặp, token ra tăng từ 2.202
 Đã phát lại 12 bước đọc cố định của bảy phiên với 16 lần lấy trang. Tám lần trả trực tiếp, tám lần chọn đoạn tại chỗ. Dùng kết quả công cụ và tham số gốc, không đưa câu trả lời cũ vào model. Lịch sử rút gọn, trang công khai lấy lại và prompt có thể ngắn hơn nên không quy toàn bộ chênh lệch token cho cache. Không dùng câu trả lời phát lại để chấm nội dung.
 
 Bảy phiên dsh độc lập cùng đề, seed và oracle cũ, đúng 7/7 ở cả hai lần đo. Có 0/11 yêu cầu 0-cache sau bước có question trong dsh tự chọn và 0/12 khi phát lại cố định. Sáu phiên mới bắt đầu với 4.982 token cache, năm phiên cũ với 5.005. Các phiên có mã khác nhau nhưng vẫn dùng chung phần đầu tiền tố. Kể cả cộng lại toàn bộ hit lượt đầu, token cần xử lý là 475.313 trước và 133.253 sau. Server cũ chạy ngữ cảnh 524.288, hiện tại 131.072, sampler cũng khác. Không suy ra tác động độc lập của từng thay đổi.
+
+## Phase D · chuẩn bị đối chứng
+
+Lần khởi động đối chứng đầu tiên dừng sau backup_age vì thiếu sự kiện bắt đầu tự kiểm trong guard-selfcheck.jsonl. Bản sao mới từ Git chưa có harness/logs khi guard gọi appendFileSync. Phiên dsh có user/message từ agent-guard ở sự kiện 34, trước lần gọi MCP tạo thư mục log ở sự kiện 36. Nội dung đúng nhưng runner đánh dấu incomplete=review. Đã giữ nguyên dòng gốc, không tính điểm, không bổ sung log giả. Xem [dấu vết](control-interrupted.json).
+
+Chưa chạy ứng viên. Dựng lại đối chứng trong thư mục riêng có sẵn harness/logs, đối chiếu plan.json từng byte và giữ nguyên runner, đề, bộ chấm cùng tag. Chỉ một lượt đối chứng hợp lệ cho mỗi đề mới và một lượt ứng viên cho mỗi đề trong 20 đề. Không chọn kết quả theo điểm.
