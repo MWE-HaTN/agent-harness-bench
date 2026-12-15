@@ -1,0 +1,29 @@
+{
+  "initial": {
+    "engines": 1,
+    "physical_free_mib": 21205,
+    "system_commit_mib": 73949,
+    "private_mib": 42973,
+    "working_mib": 18474,
+    "gpu_dedicated_mib": 14786,
+    "gpu_shared_mib": 23840
+  },
+  "small": {
+    "engines": 1,
+    "physical_free_mib": 27226,
+    "system_commit_mib": 67858,
+    "private_mib": 37554,
+    "working_mib": 22892,
+    "gpu_dedicated_mib": 14243,
+    "gpu_shared_mib": 19290
+  },
+  "selected": {
+    "engines": 1,
+    "physical_free_mib": 26277,
+    "system_commit_mib": 68727,
+    "private_mib": 37745,
+    "working_mib": 23088,
+    "gpu_dedicated_mib": 14254,
+    "gpu_shared_mib": 19484
+  }
+}
