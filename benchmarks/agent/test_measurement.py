@@ -47,6 +47,30 @@ class ToolTransport(unittest.TestCase):
             self.assertEqual(catalog("compact"),catalog("standard"))
             self.assertEqual(catalog("values"),catalog("standard"))
 
+    def test_snapshot_is_data_only_and_absent_from_logs(self):
+        import sys
+        m=self.tools
+        raw = "Hà Nội\nraise RuntimeError('never run this')"
+        files = {"t.csv":raw}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"AGENT_TOOLS_PYTHON_CONTRACT":"snapshot"}), \
+                patch.object(m,"TOOLS_PY",sys.executable),patch.object(m,"HOST_SAMPLES",Path(tmp)/"samples"), \
+                patch.object(m,"LOG",Path(tmp)/"calls.jsonl"),patch.object(m,"CALLS",Path(tmp)/"calls"), \
+                patch.object(m,"HERE",Path(tmp)):
+            def call(code,**extra):
+                return m.handle(dict(method="tools/call",params=dict(name="run_python",arguments=dict(code=code,**extra))))
+            result=call("print(FILES['t.csv'].splitlines()[0])"+" "*6050,_turn_text=files)
+            self.assertFalse(result["isError"],result)
+            self.assertIn("Hà Nội",result["content"][0]["text"])
+            self.assertEqual(m.LAST["text_inputs"],1)
+            for p in Path(tmp).rglob("*.json*"):
+                self.assertNotIn("_turn_text",p.read_text(encoding="utf8"))
+                self.assertNotIn("never run this",p.read_text(encoding="utf8"))
+            self.assertTrue(call("print(FILES)")["isError"])
+            for invalid in ({"../t.csv":"x"},{"test.py":"x"},{"a.csv":1},{"b.txt":"x"*65537}):
+                self.assertTrue(call("print(1)",_turn_text=invalid)["isError"])
+            with patch.dict(os.environ,{"AGENT_TOOLS_PYTHON_CONTRACT":"compact"}):
+                self.assertTrue(call("print(1)",_turn_text=files)["isError"])
+
     def test_permission_and_exit_code_reach_mcp_and_log_without_poisoning_next_call(self):
         m = self.tools
         call = {"method":"tools/call","params":{"name":"run_python","arguments":{"code":"print(1)"}}}

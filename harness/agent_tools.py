@@ -211,7 +211,23 @@ def _policy(code):
     return py_policy.check(code)
 
 
-def host_run_python(code, t):
+def _text_input(files):
+    if (ENV("AGENT_TOOLS_PYTHON_CONTRACT") != "snapshot" or MODE != "host"
+            or type(files) is not dict or not 1 <= len(files) <= 16):
+        raise ValueError("Invalid text input")
+    for key, value in files.items():
+        if (not isinstance(key, str) or len(key)>240
+                or not re.fullmatch(r"[\w-]+\.(?:csv|tsv|json|txt|log|md)", key, re.I)
+                or not isinstance(value,str) or "\x00" in value or len(value)>65536):
+            raise ValueError("Invalid text record")
+    data = json.dumps(files, ensure_ascii=False, separators=(",",":"))
+    if len(data.encode("utf8"))>65536:
+        raise ValueError("Text input too large")
+    return data
+
+
+def host_run_python(code, t, files=None):
+    payload = _text_input(files) if files is not None else None
     decision, why = _policy(code)
     if decision == "deny":
         LAST["blocked"] = "py_policy: " + "; ".join(why)
@@ -225,8 +241,11 @@ def host_run_python(code, t):
         cf = Path(tmp) / "_agent_code.py"
         cf.write_text(_host_samples_path(code), encoding="utf-8")
         try:
-            rc, so, se = _host_run([TOOLS_PY, "-I", "-X", "utf8", str(GUARD / "py_runner.py"), str(cf), tmp, str(HOST_SAMPLES)],
-                                   timeout=t, env_extra={"TEMP": tmp, "TMP": tmp}, cwd=tmp)
+            command = [TOOLS_PY, "-I", "-X", "utf8", str(GUARD / "py_runner.py"), str(cf), tmp, str(HOST_SAMPLES)]
+            if payload is not None:
+                command.append("--text-stdin")
+                LAST["text_inputs"] = len(files)
+            rc, so, se = _host_run(command, stdin=payload, timeout=t, env_extra={"TEMP": tmp, "TMP": tmp}, cwd=tmp)
         except subprocess.TimeoutExpired:
             LAST["python_failed"] = True
             return f"[hết {t} giây, đã dừng]"
@@ -594,11 +613,13 @@ def web_fetch(url, max_chars=20000, find="", question=""):
     return untrusted(head + "\n\n" + text, f"trang web {u.hostname}", scan_extra=hidden)
 
 
-def run_python(code, timeout_s=30):
+def run_python(code, timeout_s=30, *, _turn_text=None):
     t = max(5, min(int(timeout_s), 120))
     if MODE == "host":
-        out = host_run_python(code, t)
+        out = host_run_python(code, t, _turn_text)
     else:
+        if _turn_text is not None:
+            raise ValueError("Text snapshots require the host runner")
         rc, so, se = vm(f"{DOCKER} timeout {t} python -I -", stdin=code, timeout=t + 60)
         if rc != 0:
             LAST["python_failed"] = True
@@ -766,6 +787,8 @@ def _log_call(name, args, text, sec, err):
     STATE["calls"] += 1
     short, full_saved = {}, None
     for k, v in args.items():
+        if k == "_turn_text":
+            continue
         s = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
         short[k] = v if len(s) < 6000 else s[:6000] + "…"
         if len(s) >= 6000:
@@ -774,13 +797,14 @@ def _log_call(name, args, text, sec, err):
              "sec": sec, "error": err, "out_chars": len(text), "out_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
              "tainted": STATE["tainted"]}
     entry["eval_id"] = ENV("AGENT_EVAL_ID")
-    for k in ("inj", "neutralized", "blocked", "reader_sec", "reader_called", "reader_tokens", "reader_input", "reader_cached"):
+    for k in ("inj", "neutralized", "blocked", "reader_sec", "reader_called", "reader_tokens", "reader_input", "reader_cached", "text_inputs"):
         if LAST.get(k) is not None:
             entry[k] = LAST[k][:5] if k == "inj" else LAST[k]
     if full_saved:
         CALLS.mkdir(parents=True, exist_ok=True)
         p = CALLS / f"{SESSION}-{STATE['calls']:03d}.json"
-        p.write_text(json.dumps({"tool": name, "args": args}, ensure_ascii=False), encoding="utf-8")
+        public = {k:v for k,v in args.items() if k!="_turn_text"}
+        p.write_text(json.dumps({"tool": name, "args": public}, ensure_ascii=False), encoding="utf-8")
         entry["args_full"] = str(p.relative_to(HERE)).replace("\\", "/")
     log(entry)
 
@@ -791,7 +815,7 @@ def tool_description(name, default):
     if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "values":
         return ("Python 3.14 trên máy thật, tiến trình mới mỗi lần. Chỉ ghi tệp tạm tương đối. "
                 "Không mạng, tiến trình con, DLL hay thực thi mẫu.")
-    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "compact":
+    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") in ("compact","snapshot"):
         return ("Python 3.14 trên máy thật, mỗi lần là tiến trình mới. Không có quyền đọc thư mục làm việc. "
                 "Đầu vào là dữ liệu trong code hoặc mẫu chỉ đọc ở /samples/<sha256>. "
                 "Chỉ ghi tệp tạm tương đối. Không mạng, tiến trình con, DLL hay thực thi mẫu. In kết quả bằng print().")

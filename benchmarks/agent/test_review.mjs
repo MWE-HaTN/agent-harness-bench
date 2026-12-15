@@ -84,6 +84,59 @@ test('Delay read-only review, keep mixed-tool review', async () => {
 })
 
 import { offlineFiles, taskScope } from '../../harness/guard/file-focus.mjs'
+import { readText } from '../../harness/guard/read-text.mjs'
+
+function textRig(files=['a.csv']) {
+  let tool, live=true
+  const name = 'mcp__agent_tools__run_python'
+  const agent = {ctx:{tools:{get:()=>({name,execute:args=>args}),
+    register(def){tool=def;return ()=>{tool=undefined}}}}}
+  const state={files,permitted:[name]}
+  const cache=readText(agent,state,()=>live)
+  function read(file, value={}, options={}) {
+    const exec={name:'read',token:{},agent,arguments:{file_path:file}}
+    cache.start(exec)
+    cache.finish(exec,{isError:false,value:{offset:1,totalLines:1,path:file,
+      lines:[{number:1,text:'Hà Nội'}],...value},...options})
+  }
+  return {cache,agent,state,read,expire:()=>{live=false},get tool(){return tool}}
+}
+
+test('Python receives only current, complete, authenticated read results',()=>{
+  const a = textRig(['a.csv','b.md']), b=textRig()
+  a.read('b.md')
+  assert.equal(a.tool,undefined)
+  a.read('a.csv')
+  const {tool,agent}=a
+  const args=Object.freeze({code:'print(FILES)'})
+  assert.deepEqual(tool.execute(args,{agent})._turn_text,{'a.csv':'Hà Nội','b.md':'Hà Nội'})
+  assert.deepEqual(tool.execute({code:'print(1)'},{agent}),{code:'print(1)'})
+  assert.equal(a.state.textInput.calls,1)
+  assert.throws(()=>tool.execute(args,{agent:b.agent}))
+  assert.throws(()=>tool.execute({...args,_turn_text:{}},{agent}))
+  assert.throws(()=>tool.execute(args,{agent,signal:{aborted:true}}))
+  a.expire()
+  assert.throws(()=>tool.execute(args,{agent}))
+  a.cache.clear()
+  assert.equal(a.tool,undefined)
+  assert.throws(()=>tool.execute(args,{agent}))
+  b.read('a.csv')
+  b.read('a.csv')
+  assert.equal(b.tool,undefined)
+})
+
+test('Partial windows, stale results, other files and malformed text never reach Python',()=>{
+  for(const input of [{offset:2},{totalLines:2},{path:'b.csv'},{lines:[{number:2,text:'x'}]},
+      ...['x'.repeat(65536),'\x00','\ufffd','a... (line truncated to 32 chars)'].map(text=>({lines:[{number:1,text}]}))]){
+    const r=textRig()
+    r.read('a.csv',input)
+    assert.equal(r.tool,undefined)
+  }
+  const r=textRig()
+  r.cache.finish({token:{}},{isError:false})
+  r.read('a.csv',{},{isError:true})
+  assert.equal(r.tool,undefined)
+})
 
 const request = text => ({source:{kind:'user'}, content:[{type:'text',text}]})
 const localJob = request('Đọc data.csv và tạo out.json. Không truy cập mạng.')

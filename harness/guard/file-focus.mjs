@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readText } from './read-text.mjs'
 
 // Narrow inherited tools only for user-requested offline data-file work.
 const guidance = 'Trong lượt này, đọc trực tiếp các tệp đã nêu, có thể đọc song song. ' +
@@ -148,7 +149,7 @@ function jsonOutput(text) {
 }
 
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
-                                 skipFileLinks = false, explicitSources = false) {
+                                 skipFileLinks = false, explicitSources = false, textInput = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
@@ -156,6 +157,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     if (state) {
       active.delete(agent)
       owners.delete(agent.session)
+      state.snapshot?.clear()
       state.worker?.close()
       state.hold?.()
       state.dispose()
@@ -198,6 +200,9 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
       state.readFirst = true
       state.reads = new Set()
       state.hold = tools.restrict({allow:allow.filter(t => t !== compute)})
+      if (textInput && scope === 'read') {
+        state.snapshot = readText(agent, state, () => active.get(agent) === state)
+      }
     }
     active.set(agent, state)
     owners.set(agent.session, agent)
@@ -249,6 +254,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
       delete state.hold
       state.reads.clear()
     }
+    state?.snapshot?.finish(exec, result)
   })
   ctx.on('session/event', (session, event) => {
     if (event.type === 'turn/end') release(owners.get(session))

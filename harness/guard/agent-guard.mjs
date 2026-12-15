@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput } from './answer-check.mjs?output-v1'
-import { installFileFocus } from './file-focus.mjs?scope-v10'
+import { installFileFocus } from './file-focus.mjs?scope-v11'
 import { readWorker } from './read-worker.mjs'
 
 export const name = 'agent-guard'
@@ -46,7 +46,8 @@ export function apply(ctx, config = {}) {
     ? installFileFocus(ctx, config.fileMode ?? 'inline',
       ['legacy', 'narrow', 'brief', 'local', 'strict', true].includes(config.dailyFocus) && config.dailyFocus,
       ['direct', 'data'].includes(config.listedReads) ? config.listedReads : config.listedReads === true,
-      config.compactCatalog, config.readFirst === true, config.skipFileLinks === true, config.explicitSources === true) : undefined
+      config.compactCatalog, config.readFirst === true, config.skipFileLinks === true, config.explicitSources === true,
+      config.textInput === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -80,7 +81,7 @@ export function apply(ctx, config = {}) {
       // response on scoped turns unless the public format checker found a defect.
       if (state?.scope && state.turn === ev.turn && !targeted) {
         note({triggered:false, n, limit, focused:true, scope:state.scope, listed:!!state.files, exclusive:state.exclusive,
-          catalogSaved:state.catalogSaved, readGuard:state.readGuard, omittedUiChars:state.omittedUiChars,
+          catalogSaved:state.catalogSaved, readGuard:state.readGuard, omittedUiChars:state.omittedUiChars, textInput:state.textInput,
           dataOnly:state.dataOnly || undefined, readFirst:state.readFirst, opened:state.readFirst && !state.hold, error:state.error})
         return
       }
@@ -139,6 +140,7 @@ export function apply(ctx, config = {}) {
       scope.readGuard.checks++
     }
     function forward() {
+      scope?.snapshot?.start(exec)
       if (scope?.hold && ['read','grep'].includes(exec.name)) scope.reads.add(exec.token ?? exec)
       return next()
     }

@@ -75,8 +75,12 @@ for _m in ("capstone", "pefile", "lief", "dnfile", "magic", "oletools.olevba", "
 with open(code_path, "r", encoding="utf-8") as f:
     src = f.read()
 code_obj = compile(src, "<agent>", "exec")
+g = {"__name__": "__main__", "__builtins__": __builtins__}
+if sys.argv[4:] == ["--text-stdin"]:
+    import json
+    # Transport only. Never concatenate file contents with executable code.
+    g["FILES"] = json.loads(sys.stdin.buffer.read(65537).decode("utf8"))
 os.chdir(tmp)
 sys.addaudithook(hook)
 started = True
-g = {"__name__": "__main__", "__builtins__": __builtins__}
 exec(code_obj, g)
