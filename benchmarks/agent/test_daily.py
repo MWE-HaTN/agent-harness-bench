@@ -1100,6 +1100,43 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        def check_brief(row):
+            self.assertEqual(row.get("tools",row.get("calls")),[])
+            self.assertEqual(row["approval_requests"],0)
+            if row["arm"]=="word-limit":
+                length=row["length_check"]
+                self.assertEqual(set(length),{"max","words","over","language"})
+                self.assertEqual(length["over"],length["words"]>length["max"])
+                self.assertEqual(length["over"],bool(row.get("reviews",row.get("review"))))
+                if not length["over"]:
+                    self.assertEqual(row["text_shape"]["words"],length["words"])
+            if "rubric_flags" in row:
+                self.assertEqual(row["case"],"sampling_lesson")
+                self.assertEqual(set(row["rubric_flags"]),{"percent","labels","question","sample",
+                                                         "uncertainty","within_length"})
+                self.assertTrue(all(type(x) is bool for x in row["rubric_flags"].values()))
+                self.assertEqual(all(row["rubric_flags"].values()),row["answer_ok"])
+        for name,expected,rounds in (("briefs",("lesson",)+cases.SHORT_BRIEFS,2),
+                                     ("handoff",cases.HANDOFFS+("sampling_lesson",),2)):
+            group=records("brief",name,2*len(expected)*rounds)
+            order=[(n,a,i+1) for i in range(rounds) for j,n in enumerate(expected)
+                   for a in (("checked-edit","word-limit") if (i+j)%2==0 else ("word-limit","checked-edit"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in group],order)
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(expected)*rounds)
+            for row in group:
+                check_brief(row)
+        for name,expected in (("daily",cases.NAMES),("archive",runner.ARCHIVE),("edit-holdout",cases.EDIT_HOLDOUT)):
+            group=records("brief",name,len(expected))
+            self.assertEqual([(r["case"],r["arm"]) for r in group],[(n,"word-limit") for n in expected])
+        web_briefs=[]
+        for name,arm in (("web","word-limit"),("web-control","checked-edit")):
+            group=records("brief",name,4)
+            self.assertEqual([r["case"] for r in group],list(("lesson",)+cases.SHORT_BRIEFS))
+            for row in group:
+                self.assertEqual((row["arm"],row["revision"]),(arm,29))
+                check_brief(row)
+            web_briefs.extend(group)
+        self.assertEqual(runner.web_pairs(web_briefs)["pairs"],4)
         targets={"project_rename":6,"refactor":2,"config_contract":3,"keyword_migration":4,
                  "result_schema":7,"soc_retention":3}
         for name,expected,rounds in (("edit-focus",("project_rename","refactor")+cases.EDIT_TRANSFER,2),

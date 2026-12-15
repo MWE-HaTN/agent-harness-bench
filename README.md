@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Guard 28 · Qwen 4](results/published/edit-catalog-20261215/REPORT.md)** · Hai nhánh đạt 10/10 cặp sửa mã. Danh mục ngắn tốn thêm 1,83 giây và tăng lệnh trùng từ 5 lên 10. Giữ Guard 27. Bài hằng ngày đạt 3/5.
+**[Cấu hình dsh Web](harness/README.md)** · Guard 29 dùng chính sách 27, bật kiểm tra sau sửa và giữ danh mục skill đầy đủ. [Kết quả gần nhất](results/published/brief-20261215/REPORT.md) gồm 14 cặp trả lời ngắn trên CLI, 4 cặp trên Web và 9 phiên hồi quy.
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Giới hạn độ dài câu trả lời](results/published/brief-20261215/REPORT.md) | 45 | 14 cặp CLI, 4 cặp Web, 9 lượt hồi quy. Chưa có bản nháp vượt giới hạn trong nhóm đối chiếu |
 | [Danh mục skill khi sửa mã](results/published/edit-catalog-20261215/REPORT.md) | 31 | 8 cặp lặp, 2 cặp trên đề mới về báo cáo và SOC, 2 cặp đối soát và 7 lượt hồi quy |
 | [Kiểm tra sau sửa](results/published/edits-20261215/REPORT.md) | 33 | 14 cặp CLI, 2 đề Claude và 3 phiên Web. Có 6 cặp sửa mã, hai đề mới lặp hai vòng và một bản nháp đúng bị sửa sai ở đối chứng |
 | [Văn bản khi giới hạn nguồn](results/published/exclusive-20261215/REPORT.md) | 39 | 11 cặp CLI, 7 lượt hồi quy, 5 cặp Web, một lỗi bộ đo ghi riêng và phép đo độ trễ theo bước |
