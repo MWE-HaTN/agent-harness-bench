@@ -33,6 +33,22 @@
 
 **Giới hạn bằng chứng.** Các đề là dữ liệu mô phỏng có đáp án xác định. Đo lại đề cũ giúp đánh giá dao động. Đề mới do cùng bên xây dựng vẫn có thể thiên lệch. Các quyết định cho dịch vụ nhiều người dùng và cloud cần kiểm chứng riêng. Giữ nguyên chuẩn hóa văn bản, lọc lệnh chèn, nhãn dữ liệu, chống rò qua URL, hạn chế IP nội bộ, băm và ghi nhật ký.
 
+### Cập nhật sau kiểm tra kiến trúc
+
+[Thay đổi ngày 15/12](https://github.com/MWE-HaTN/agent-harness-bench/commit/040348a) sau mốc khảo sát ban đầu. [Cấu hình và giới hạn](../harness/README.md#tùy-chọn-vận-hành-và-giới-hạn) cho phép kiểm chứng từng phần.
+
+| Góp ý | Phần đã có trong mã | Giới hạn bằng chứng |
+|---|---|---|
+| 2, 8, 12 | [Định tuyến](../harness/guard/routes.py) theo bí danh, khóa tách biệt, giới hạn kích thước và số yêu cầu, khai báo khả năng, báo trường bị loại. Chỉ dự phòng trước khi gửi giữa dịch vụ cục bộ. | Đã kiểm thử giả lập, chưa thử cloud, chưa tính ngân sách tiền toàn tác vụ. |
+| 5 | [Kho đầu ra](../harness/guard/artifacts.py) theo tiến trình MCP, giới hạn dung lượng, thời hạn và tìm chuỗi. | Thử hai tiến trình với dữ liệu tổng hợp. Tắt trên Web dùng chung, không khôi phục phần bị cắt trước khi vào kho. |
+| 7, 16 | [Bộ kiểm tra sau sửa](../harness/guard/postedit.mjs) đọc kết quả của công cụ, giữ trạng thái chưa biết khi dữ liệu thiếu. | [22 lượt kiểm tệp](../results/published/edits-20261215/REPORT.md) trên CLI. Không suy từ cú pháp sang đúng hành vi. |
+| 13, 14 | [Trích dẫn theo đoạn](../harness/agent_tools.py), đối chiếu nguyên văn và kiểm tra đích chuyển hướng, không tự đi tiếp. | Bằng chứng có mặt trong tài liệu chưa bảo đảm kết luận đúng. |
+| 15 | [Phát hiện lặp](../harness/proxy.py) theo tham số và kết quả hoặc cùng lỗi có cấu trúc. | Tùy chọn chưa bật mặc định. Chưa có số liệu Qwen về tác động. |
+| 17 | [Kiểm tra bằng chứng](../harness/skill_tools.py) trước khi triển khai skill đang chờ. | Dựa trên nhật ký cục bộ được tin cậy, chưa có chữ ký. |
+| 23, 24 | [Đo dòng phản hồi](../benchmarks/agent/stream_metrics.py), tách cache và [kiểm tra đầu vào](../benchmarks/agent/daily_eval.py). | [Guard 26](../results/published/exclusive-20261215/REPORT.md) có đủ độ trễ 85 bước đối chiếu CLI. Chưa đo riêng thời gian GPU hoặc tỷ lệ chuyển chuyên gia qua RAM. |
+
+Các mục còn lại vẫn theo đánh giá ban đầu. Không dùng điểm trên tác vụ tổng hợp để công bố kết quả ở môi trường chưa được đo.
+
 ## Các đợt đo trước
 
 **[Đo công việc hàng ngày trên Qwen 4, 15/12/2026](#nghien-cuu-hang-ngay)** · So sánh khả năng làm việc khi giới hạn quyền theo yêu cầu, có chấm hành động và số bước. [Bản ghi và sai lệch](../results/published/daily-20261215/REPORT.md)
@@ -251,6 +267,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
+
+[Guard 27](../results/published/edits-20261215/REPORT.md) · Sáu cặp sửa mã CLI tăng 5/6 → 6/6. Thời gian 191,76 → 117,14 giây, 42 → 30 bước, tổng token 463.961 → 206.741. Cùng đạt ở năm cặp thì token sau khi trừ đọc cache tăng 35.971 → 43.624. Một bản nháp đúng bị bọc thêm nội dung khi đối chứng tự kiểm, cũng trong phiên đã có một lần gọi ngoài phạm vi bị từ chối. Bản thử giảm quyền và kiểm cú pháp sau sửa cùng lúc, chưa tách riêng hai hiệu ứng. Web thử ba bài chỉ đọc, chưa có bằng chứng sửa tệp trên Web.
 
 [Guard 26, 39 lượt chấm](../results/published/exclusive-20261215/REPORT.md) · Trong sáu cặp CLI có điều kiện nguồn độc quyền, thời gian giảm 319,52 → 242,92 giây và token giảm 195.211 → 171.389. Năm cặp không được cấp biến mới lại tăng 158,28 giây. Cả 11 cặp cùng đạt, đầu vào sau trừ đọc cache giảm 1.898 token nhưng đầu ra tăng 14.974 token. Web cùng đạt 4/5, bản thử mất 620,763 giây so với 264,806 giây. Ngay trên ba bài cùng đạt, bản thử vẫn chậm hơn 70,541 giây. Một lần lỗi đo CLI được tách riêng. Không bật chế độ này trên Web.
 

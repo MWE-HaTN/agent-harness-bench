@@ -1035,6 +1035,42 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        coding = []
+        for name,expected,rounds in (("workloads",cases.WORKLOADS,1),("daily",cases.NAMES,1),
+                                     ("edit-transfer",cases.EDIT_TRANSFER,2),("reconciliation",cases.RECONCILIATION,1)):
+            group = records("edits",name,2*len(expected)*rounds)
+            order = [(n,a,i+1) for i in range(rounds) for j,n in enumerate(expected)
+                     for a in (("static-json","checked-edit") if (j+i)%2==0 else ("checked-edit","static-json"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in group],order)
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(expected)*rounds)
+            coding.extend(group)
+        archive=records("edits","archive",2)
+        self.assertEqual([r["case"] for r in archive],list(runner.ARCHIVE))
+        self.assertEqual(len({r["catalog_sha256"] for r in coding+archive}),1)
+        expected_edits={"project_rename":6,"refactor":2,"config_contract":3,"keyword_migration":4}
+        checked=0
+        for row in coding+archive:
+            self.assertRegex(row["catalog_sha256"],r"^[0-9a-f]{64}$")
+            self.assertEqual(len(row["evaluated_skills"])+row["unrelated_skills"],row["skill_count"])
+            if row["arm"]=="checked-edit" and row["case"] in expected_edits:
+                self.assertEqual(row["edit_check"],dict(checked=expected_edits[row["case"]],invalid=0,unknown=0))
+                checked+=row["edit_check"]["checked"]
+            else:
+                self.assertIsNone(row.get("edit_check"))
+        self.assertEqual(checked,22)
+        audit=json.loads((root/"edits-20261215/review-audit.jsonl").read_text(encoding="utf8"))
+        row,=[r for r in coding if r["case"]=="keyword_migration" and r["arm"]=="static-json" and r["round"]==2]
+        self.assertEqual(audit,dict(case=row["case"],arm=row["arm"],round=2,source="manual-live-regrade",
+                         draft_on_final_files=True,final_on_final_files=row["answer_ok"],
+                         scope_denials=row["calls"].count("list_agents"),**row["review_change"]))
+        self.assertFalse(row["scope_ok"] or row["passed"])
+        self.assertIsNone(row["draft_ok"])
+        coverage=json.loads((root/"edits-20261215/coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(coverage["eligible"],list(cases.WEB_STATIC[2:]))
+        self.assertEqual(coverage["skipped"],list(cases.WEB_STATIC[:2]))
+        web=records("edits","web",len(coverage["eligible"]))
+        self.assertEqual([r["case"] for r in web],coverage["eligible"])
+        self.assertTrue(all(r["arm"]=="checked-edit" and r["revision"]==27 for r in web))
         exclusive_dir = root/"exclusive-20261215"
         for name,expected in (("source-check",cases.SOURCE_CHECK),("source-data",cases.SOURCE_DATA),
                               ("source-transfer",cases.SOURCE_TRANSFER),("workloads",cases.WORKLOADS)):
