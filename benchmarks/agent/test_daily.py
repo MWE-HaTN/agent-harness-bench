@@ -1337,7 +1337,7 @@ class DailyBenchTests(unittest.TestCase):
             self.assertEqual(check("grep", path=".", pattern="ok"), "deny")
             self.assertEqual(check("grep", file_path=str(file), pattern="ok"), "deny")
             with patch.object(guard["os"].path, "realpath",
-                              side_effect=lambda p: str(root / "other.csv") if Path(p) == file else str(p)):
+                              side_effect=lambda p, **kw: str(root / "other.csv") if Path(p) == file else str(p)):
                 self.assertEqual(check("read", file_path=str(file)), "deny")
 
     def test_final_interval_uses_last_result_only_in_a_finished_turn(self):

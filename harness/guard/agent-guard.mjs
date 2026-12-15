@@ -16,7 +16,7 @@ import { checkLength, inspectDraft, repairMessage, formatRequest, recoveredOutpu
 import { installFileFocus, jsonOutput } from './file-focus.mjs?scope-v34'
 import { verifiedReadback } from './readback.mjs'
 import { inspectEdits } from './postedit.mjs'
-import { readWorker } from './read-worker.mjs'
+import { readWorker, guardArgs } from './read-worker.mjs?isolated-v1'
 
 export const name = 'agent-guard'
 export const inject = { workingDirectory: { required: false }, sessions: { required: false } }
@@ -244,7 +244,7 @@ export function apply(ctx, config = {}) {
       return {kind:verdict.kind, reason:verdict.reason}
     }
     const start = performance.now()
-    const r = spawnSync(python, ['-X', 'utf8', script], {input:payload, encoding:'utf8', env, timeout:15000, windowsHide:true})
+    const r = spawnSync(python, guardArgs(script), {input:payload, encoding:'utf8', env, timeout:15000, windowsHide:true})
     if (measure) {
       scope.readGuard.processes++
       scope.readGuard.ms += Math.round(performance.now() - start)

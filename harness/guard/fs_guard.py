@@ -13,11 +13,11 @@ dsh-fs-sandbox chỉ giới hạn GHI; công cụ read/glob/grep vẫn đọc đ
      AGENT_GUARD_ALLOW=đường;dẫn thêm các thư mục được coi như trong phạm vi.
 Lỗi trong chính hook với công cụ file -> chặn (fail-closed). Quyết định chặn/hỏi được ghi vào harness/logs/guard.jsonl.
 """
-import hashlib, json, os, re, sys, time
-from pathlib import Path
+import json, os, re, sys, time
 
-HERE = Path(__file__).resolve().parent
-LOG = HERE.parent / "logs" / "guard.jsonl"
+HERE = os.path.dirname(os.path.realpath(__file__))
+HARNESS = os.path.dirname(HERE)
+LOG = os.path.join(HARNESS, "logs", "guard.jsonl")
 HOME = os.path.normcase(os.path.abspath(os.path.expanduser("~")))
 FS_TOOLS = {"read", "write", "edit", "multi_edit", "multiedit", "glob", "grep", "list", "ls", "notebook_edit", "notebookedit",
             "str_replace_editor", "view", "create", "delete", "move", "rename", "apply_patch", "patch"}
@@ -35,7 +35,7 @@ SECRET_FILES = [".netrc", ".git-credentials", ".npmrc", ".pypirc", ".claude.json
 SECRET_NAME = re.compile(r"(^|[\\/])(\.env(\.(?!example$)[\w.-]+)?|id_(rsa|dsa|ecdsa|ed25519)(\.\w+)?|[^\\/]+\.(pem|key|pfx|p12|kdbx|ppk))$", re.I)
 SECRET_NAME_OK = re.compile(r"\.env\.example$|\.pub$", re.I)
 PROTECTED_NAME = re.compile(r"(^|[\\/])(harness[\\/]SYSTEM\.md|AGENTS(\.override)?\.md|CLAUDE\.md|agent_tools\.py|fs_guard\.py|hooks(\.rendered)?\.json|overlay[\w.-]*\.ya?ml)$", re.I)
-PROTECTED_DIRS = [str(HERE.parent / "skills"), str(HERE), os.path.join(HOME, ".dsh")]
+PROTECTED_DIRS = [os.path.join(HARNESS, "skills"), HERE, os.path.join(HOME, ".dsh")]
 
 
 def norm(p):
@@ -82,16 +82,35 @@ def unsafe_location(path):
                    for part in tail.replace("/", "\\").split("\\")))
 
 
-def paths_of(tool_input, cwd):
+def real_target(path):
+    # Python 3.14 and patched older releases accept missing final components.
+    if hasattr(os.path, "ALLOW_MISSING"):
+        return norm(os.path.realpath(path, strict=os.path.ALLOW_MISSING))
+    try:
+        return norm(os.path.realpath(path, strict=True))
+    except FileNotFoundError:
+        parent, leaf = os.path.split(path)
+        if not leaf or os.path.lexists(path):
+            raise
+        return norm(os.path.join(real_target(parent), leaf))
+
+
+def paths_of(tool_input, cwd, base):
     out = []
     for k in PATH_KEYS:
         v = tool_input.get(k)
         for item in (v if isinstance(v, list) else [v]):
-            if isinstance(item, str) and item.strip():
-                out.append(item.strip())
+            if isinstance(item, str) and item:
+                if item != item.strip() or unsafe_location(item):
+                    raise ValueError("ambiguous path")
+                out.append(item)
     pat = tool_input.get("pattern") or tool_input.get("glob") or ""
-    if isinstance(pat, str) and (os.path.isabs(pat) or pat.startswith("~") or ".." in pat.replace("\\", "/").split("/")):
-        out.append(re.split(r"[*?\[{]", pat, maxsplit=1)[0] or pat)
+    if isinstance(pat, str) and pat:
+        prefix = re.split(r"[*?\[{]", pat, maxsplit=1)[0]
+        if os.path.isabs(pat) or pat.startswith("~") or ".." in pat.replace("\\", "/").split("/"):
+            out.append(prefix or pat)
+        elif base == "glob" and prefix:
+            out.append(os.path.join(tool_input.get("path") or ".", prefix))
     res = []
     for p in out:
         p = os.path.expanduser(p)
@@ -166,19 +185,27 @@ def decide(payload):
             return "deny", "Không xác minh được tất cả đường dẫn trong bản vá."
         paths = [norm(os.path.join(cwd,t)) for t in targets]
     else:
-        paths = paths_of(ti, cwd) or [norm(cwd)]
+        try:
+            paths = paths_of(ti, cwd, base) or [norm(cwd)]
+        except (ValueError, TypeError):
+            return "deny", "Đường dẫn không rõ ràng."
     if any(unsafe_location(p) for p in paths):
         return "deny", "Đường dẫn không rõ ràng hoặc không phải tệp cục bộ."
-    if base in WRITE_TOOLS:
-        # Apply the same protected-path rules to the resolved parent for new files too.
-        for p in tuple(paths):
-            if base in ("apply_patch","patch") and not under(p,cwd):
-                return "deny", "Bản vá có tệp ngoài thư mục làm việc."
-            resolved = norm(os.path.realpath(p))
-            if resolved!=p:
+    # Recheck on each call, including reads on the same warm worker. Neither
+    # the visible name nor a resolved alias can grant access by itself.
+    for p in tuple(paths):
+        if base in ("apply_patch","patch") and not under(p,cwd):
+            return "deny", "Bản vá có tệp ngoài thư mục làm việc."
+        try:
+            resolved = real_target(p)
+            if unsafe_location(resolved):
+                return "deny", "Đích không phải đường dẫn cục bộ rõ ràng."
+            if resolved != p:
                 paths.append(resolved)
             if os.path.isfile(p) and os.stat(p).st_nlink>1:
-                return "deny", "Tệp có nhiều liên kết cứng, chưa xác minh được phạm vi ghi."
+                return "deny", "Tệp có nhiều liên kết cứng, chưa xác minh được phạm vi."
+        except (ValueError, OSError):
+            return "deny", "Không xác minh được đích của đường dẫn."
     listed = payload.get("listed_files")
     if listed is not None and base in ("read", "grep"):
         allowed = {norm(os.path.join(cwd, f)) for f in listed if os.path.basename(f) == f}
@@ -211,8 +238,8 @@ def decide(payload):
 
 def log(entry):
     try:
-        LOG.parent.mkdir(exist_ok=True)
-        with LOG.open("a", encoding="utf-8") as f:
+        os.makedirs(os.path.dirname(LOG), exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     except OSError:
         pass
@@ -224,6 +251,7 @@ def evaluate(payload):
     except Exception as e:
         decision, reason = "deny", f"Chặn: bộ lọc lỗi ({type(e).__name__}), chưa xác minh được quyền."
     if decision:
+        import hashlib
         log({"t": time.strftime("%F %T"), "eval_id": os.environ.get("AGENT_EVAL_ID"), "session": payload.get("session_id"), "tool": payload.get("tool_name"),
              "input_sha256": hashlib.sha256(json.dumps(payload.get("tool_input"),sort_keys=True).encode()).hexdigest(),
              "decision": decision, "reason": reason})

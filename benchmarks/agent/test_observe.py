@@ -349,6 +349,12 @@ class TraceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             web_eval.eligible_requests("fresh",dict(ready,revision=20),names)
 
+    def test_web_revision_boundary_rejects_unknown_and_non_numeric_builds(self):
+        for rev in (32,33,34):
+            self.assertTrue(web_eval.supported_guard(dict(revision=rev),32))
+        for rev in (31,35,34.0,"34",None,True):
+            self.assertFalse(web_eval.supported_guard(dict(revision=rev),32))
+
     def test_first_sentence_policy_recognizes_all_strict_web_fixtures(self):
         ready = dict(revision=19,explicitSources=True,fileFocus=True,dailyFocus="legacy",
                      listedReads="direct",readFirst=True,sourceClause="first")

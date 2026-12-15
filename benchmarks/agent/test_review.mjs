@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../harness/guard/agent-guard.mjs'
@@ -587,13 +587,13 @@ test('Opt-in in-place editing restricts both listing and execution without overr
   }
 })
 
-function rig(config = {}) {
+function rig(config = {}, cwd) {
   const hooks = {}, reviews = [], masks = []
   const tools = {getAll:()=>['read','write','edit','glob','grep','skill','pwsh','mcp__agent_tools__sample_add',
     'mcp__agent_tools__run_python'].map(name=>({name})),
     restrict({allow}) {masks.push(allow);return ()=>masks.splice(masks.indexOf(allow),1)}}
   const agent = {session:{},model:{current:()=>({provider:'strata-local'})},ctx:{tools},steer(msg){reviews.push(msg)}}
-  apply({on(name,fn){hooks[name]=fn}}, {fileFocus:true, dshDir:process.cwd(),
+  apply({workingDirectory:cwd && {get:()=>cwd},on(name,fn){hooks[name]=fn}}, {fileFocus:true, dshDir:process.cwd(),
     script:fileURLToPath(new URL('../../harness/guard/fs_guard.py', import.meta.url)), ...config})
   const claim = message => hooks['agent/inbox/claimed']({agent,turn:1,message})
   const pre = messages => hooks['agent/pre-step']({agent,turn:1},async()=>({kind:'enter',messages}))
@@ -1002,6 +1002,64 @@ test('Worker does not cache access or grant changed, cancelled or stale requests
   assert.equal((await old).kind,'deny')
   assert.equal((await call({file_path:'README.md'})).kind,'deny')
   hooks['session/event'](agent.session,{type:'turn/end'})
+})
+
+test('Guard rechecks file aliases and directory targets on every read', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'guard-alias-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const root=join(dir,'work'), inside=join(root,'in'), outside=join(dir,'other')
+  const alias=join(root,'alias')
+  for(const path of [root,inside,outside]) mkdirSync(path)
+  for(const path of [inside,outside]) writeFileSync(join(path,'item.csv'),'ok')
+  writeFileSync(join(outside,'copy.csv'),'ok')
+  linkSync(join(outside,'copy.csv'),join(root,'duplicate.csv'))
+  for (const readWorker of [false,true]) {
+    const {agent,claim,hooks}=rig({dailyFocus:'legacy',outside:'deny',readWorker},root)
+    claim(request('Chỉ đọc logs.csv offline.'))
+    const check=async (name,args)=>{
+      const result=await hooks['tools/pre-execute']({agent,name,arguments:args},async()=>'ok')
+      return result.kind ?? result
+    }
+    for(const target of [inside,outside]) {
+      symlinkSync(target,alias,'junction')
+      try {
+        assert.equal(await check('read',{file_path:'alias/item.csv'}),target===inside?'ok':'deny')
+      } finally { unlinkSync(alias) }
+    }
+    assert.equal(await check('read',{file_path:'duplicate.csv'}),'deny')
+    assert.equal(await check('read',{file_path:'in/item.csv'}),'ok')
+  }
+  const {agent,hooks}=rig({outside:'deny'},root)
+  symlinkSync(outside,alias,'junction')
+  try {
+    for (const [name,args] of [['glob',{pattern:'alias/*.csv'}],['grep',{path:'alias',pattern:'ok'}],
+        ['write',{file_path:'alias/new.md'}],['view',{path:'alias/item.csv'}]]) {
+      const result=await hooks['tools/pre-execute']({agent,name,arguments:args},async()=>'ok')
+      assert.equal(result.kind,'deny',name)
+    }
+  } finally {unlinkSync(alias)}
+})
+
+test('Guard ignores Python startup customizations in both protocols', async t => {
+  const dir=mkdtempSync(join(tmpdir(),'guard-isolated-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const original=process.env.PYTHONPATH
+  writeFileSync(join(dir,'sitecustomize.py'),'print("unexpected site module")')
+  try {
+    process.env.PYTHONPATH=dir
+    for (const readWorker of [false,true]) {
+      const {agent,claim,hooks}=rig({dailyFocus:'legacy',readWorker},dir)
+      claim(request('Chỉ đọc logs.csv offline.'))
+      assert.equal(await hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path:'a.csv'}},async()=>'ok'),'ok')
+    }
+    const {agent,hooks}=rig({},dir)
+    const check=code=>hooks['tools/pre-execute']({agent,name:'mcp__agent_tools__run_python',arguments:{code}},async()=>'ok')
+    assert.equal(await check('print(1)'),'ok')
+    assert.equal((await check('!')).kind,'deny')
+  } finally {
+    if (original===undefined) delete process.env.PYTHONPATH
+    else process.env.PYTHONPATH=original
+  }
 })
 
 test('Worker preserves ask and fails closed for malformed or incomplete replies', async t => {
