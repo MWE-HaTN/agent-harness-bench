@@ -1,6 +1,7 @@
 // Carry complete read results to the same agent's next Python call as data.
 // No filesystem access, temporary file paths, or per-process data cache.
-import { basename } from 'node:path'
+import { basename, isAbsolute } from 'node:path'
+import { createHash } from 'node:crypto'
 
 const python = 'mcp__agent_tools__run_python'
 const limit = 65536
@@ -26,6 +27,12 @@ export function readText(agent, state, current, streams=false) {
   if (typeof tools?.get !== 'function' || typeof tools.register !== 'function' ||
       files.size < 1 || files.size > 16 || [...files].some(f => f.length > 240)) return
   const data = new Map()
+  const aliases = new Map()
+  const paths = streams === 'paths'
+  function payload() {
+    const text = Object.fromEntries(data)
+    return paths ? {text, aliases:Object.fromEntries(aliases)} : text
+  }
   const pending = new Map()
   const stats = state.textInput = {ready:false, calls:0, count:0}
   let unregister, closed = false
@@ -33,6 +40,7 @@ export function readText(agent, state, current, streams=false) {
     if (closed) return
     closed = true
     data.clear()
+    aliases.clear()
     pending.clear()
     unregister?.()
   }
@@ -40,7 +48,8 @@ export function readText(agent, state, current, streams=false) {
     const base = tools.get(python, agent)
     if (!base?.execute || base.name !== python || !state.permitted.includes(python)) return clear()
     const description = streams
-      ? 'Python 3.14. FILES chứa văn bản đã đọc. open(tên) chỉ đọc bản trong bộ nhớ theo đúng tên, UTF-8, dòng cách nhau bằng LF. ' +
+      ? 'Python 3.14. FILES chứa văn bản đã đọc. open(tên) chỉ đọc bản trong bộ nhớ theo đúng tên' +
+        (paths ? ' hoặc đường dẫn đã đọc' : '') + ', UTF-8, dòng cách nhau bằng LF. ' +
         'Không truy cập workspace, mạng, tiến trình con, DLL hoặc thực thi nội dung tệp. In bằng print().'
       : 'Python 3.14, tiến trình mới. FILES là dict có sẵn ánh xạ tên tệp đã đọc tới văn bản (str, dòng cách nhau bằng LF). ' +
       'Dùng dữ liệu trong FILES, không mở đường dẫn workspace, không chạy nội dung tệp. ' +
@@ -52,7 +61,7 @@ export function readText(agent, state, current, streams=false) {
               !args || Object.hasOwn(args, '_turn_text')) throw new Error('Invalid read context')
           if (!streams && !/\bFILES\b/u.test(args.code)) return base.execute(args, exec)
           stats.calls++
-          return base.execute({...args, _turn_text:Object.fromEntries(data)}, exec)
+          return base.execute({...args, _turn_text:payload()}, exec)
         }})
       stats.ready = true
     } catch {
@@ -79,7 +88,14 @@ export function readText(agent, state, current, streams=false) {
       const text = complete(value)
       if (text === undefined) return clear()
       data.set(name, text)
-      if (Buffer.byteLength(JSON.stringify(Object.fromEntries(data))) > limit) return clear()
+      if (paths) {
+        // Match only the exact path confirmed by read. A path string is
+        // an identifier here, never a new filesystem permission.
+        if (!isAbsolute(value.path) || value.path.split(/[\\/]/u).includes('..')) return clear()
+        const key = createHash('sha256').update(value.path.replaceAll('\\','/')).digest('hex')
+        aliases.set(key,name)
+      }
+      if (Buffer.byteLength(JSON.stringify(payload())) > limit) return clear()
       stats.count = data.size
       if (data.size === files.size && !state.hold) register()
     },

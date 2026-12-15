@@ -211,8 +211,14 @@ def _policy(code):
     return py_policy.check(code)
 
 
-def _text_input(files):
-    if (ENV("AGENT_TOOLS_PYTHON_CONTRACT") not in ("snapshot","streams") or MODE != "host"
+def _text_input(payload):
+    contract = ENV("AGENT_TOOLS_PYTHON_CONTRACT")
+    files = payload
+    if contract == "paths":
+        if type(payload) is not dict or set(payload)!={"text","aliases"}:
+            raise ValueError("Invalid input envelope")
+        files = payload["text"]
+    if (contract not in ("snapshot","streams","paths") or MODE != "host"
             or type(files) is not dict or not 1 <= len(files) <= 16):
         raise ValueError("Invalid text input")
     for key, value in files.items():
@@ -220,7 +226,13 @@ def _text_input(files):
                 or not re.fullmatch(r"[\w-]+\.(?:csv|tsv|json|txt|log|md)", key, re.I)
                 or not isinstance(value,str) or "\x00" in value or len(value)>65536):
             raise ValueError("Invalid text record")
-    data = json.dumps(files, ensure_ascii=False, separators=(",",":"))
+    if contract == "paths":
+        keys = payload["aliases"]
+        if (type(keys) is not dict or len(keys)!=len(files)
+                or not all(re.fullmatch("[0-9a-f]{64}",k) and type(v) is str for k,v in keys.items())
+                or set(keys.values())!=set(files)):
+            raise ValueError("Invalid input identifiers")
+    data = json.dumps(payload, ensure_ascii=False, separators=(",",":"))
     if len(data.encode("utf8"))>65536:
         raise ValueError("Text input too large")
     return data
@@ -243,9 +255,9 @@ def host_run_python(code, t, files=None):
         try:
             command = [TOOLS_PY, "-I", "-X", "utf8", str(GUARD / "py_runner.py"), str(cf), tmp, str(HOST_SAMPLES)]
             if payload is not None:
-                streams = ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "streams"
-                command.append("--read-streams" if streams else "--text-stdin")
-                LAST["text_inputs"] = len(files)
+                contract = ENV("AGENT_TOOLS_PYTHON_CONTRACT")
+                command.append({"paths":"--read-paths","streams":"--read-streams","snapshot":"--text-stdin"}[contract])
+                LAST["text_inputs"] = len(files["text"] if contract=="paths" else files)
             rc, so, se = _host_run(command, stdin=payload, timeout=t, env_extra={"TEMP": tmp, "TMP": tmp}, cwd=tmp)
         except subprocess.TimeoutExpired:
             LAST["python_failed"] = True
@@ -816,7 +828,7 @@ def tool_description(name, default):
     if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") == "values":
         return ("Python 3.14 trên máy thật, tiến trình mới mỗi lần. Chỉ ghi tệp tạm tương đối. "
                 "Không mạng, tiến trình con, DLL hay thực thi mẫu.")
-    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") in ("compact","snapshot","streams"):
+    if name == "run_python" and MODE == "host" and ENV("AGENT_TOOLS_PYTHON_CONTRACT") in ("compact","snapshot","streams","paths"):
         return ("Python 3.14 trên máy thật, mỗi lần là tiến trình mới. Không có quyền đọc thư mục làm việc. "
                 "Đầu vào là dữ liệu trong code hoặc mẫu chỉ đọc ở /samples/<sha256>. "
                 "Chỉ ghi tệp tạm tương đối. Không mạng, tiến trình con, DLL hay thực thi mẫu. In kết quả bằng print().")

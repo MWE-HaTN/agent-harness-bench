@@ -17,7 +17,7 @@ class StateTests(unittest.TestCase):
     def test_python_contract_is_explicit_and_scoped_to_one_overlay(self):
         raw = (se.ROOT / "benchmarks/agent/overlay-harness.yml").read_text(encoding="utf8")
         for flag, mode in ((True,"compact"),(False,"standard"),("values","values"),
-                           ("snapshot","snapshot"),("streams","streams")):
+                           ("snapshot","snapshot"),("streams","streams"),("paths","paths")):
             variant = se.python_contract_overlay(raw,flag)
             line = f"          AGENT_TOOLS_PYTHON_CONTRACT: {mode}\n"
             self.assertEqual(variant.count(line),1)

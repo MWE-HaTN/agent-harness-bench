@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readText } from './read-text.mjs?mode=12'
+import { readText } from './read-text.mjs?mode=13'
 
 // Narrow inherited tools only for user-requested offline data-file work.
 const guidance = 'Trong lượt này, đọc trực tiếp các tệp đã nêu, có thể đọc song song. ' +
@@ -201,7 +201,8 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
       state.reads = new Set()
       state.hold = tools.restrict({allow:allow.filter(t => t !== compute)})
       if (textInput && scope === 'read') {
-        state.snapshot = readText(agent, state, () => active.get(agent) === state, textInput === 'streams')
+        state.snapshot = readText(agent, state, () => active.get(agent) === state,
+          textInput === 'paths' ? 'paths' : textInput === 'streams')
       }
     }
     active.set(agent, state)

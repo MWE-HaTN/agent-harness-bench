@@ -46,7 +46,7 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in (10,11,12) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in (10,11,12,13) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
@@ -200,7 +200,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         passed = info["completed"] and not info["flags"] and state and scope and correct
         tools = [r["name"] for r in info["calls"]]
         counts = {}
-        if arm in ("snapshot","streams"):
+        if arm in ("snapshot","streams","paths"):
             counts = dict(text_input=guard.get("textInput"),
                           input_calls=transport_counts(tool_log,tool_offset,tools))
         return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,
@@ -222,7 +222,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
-    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams"],required=True)
+    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths"],required=True)
     args = parser.parse_args()
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
@@ -233,7 +233,7 @@ def main():
     log = root/"harness/logs/web-guard.jsonl"
     ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
                  if r.get("event")=="web-guard-ready")
-    expected = {"snapshot":True,"streams":"streams"}.get(args.arm, False)
+    expected = {"snapshot":True,"streams":"streams","paths":"paths"}.get(args.arm, False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
             and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")

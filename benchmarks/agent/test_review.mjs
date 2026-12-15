@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -123,6 +124,20 @@ test('Python receives only current, complete, authenticated read results',()=>{
   b.read('a.csv')
   b.read('a.csv')
   assert.equal(b.tool,undefined)
+})
+
+test('Only a complete read can supply an absolute path identifier',()=>{
+  const path=fileURLToPath(new URL('./a.csv',import.meta.url))
+  const key=createHash('sha256').update(path.replaceAll('\\','/')).digest('hex')
+  const r=textRig(['a.csv'],'paths')
+  r.read('a.csv',{path})
+  const data=r.tool.execute({code:"print(1)"},{agent:r.agent})._turn_text
+  assert.deepEqual(data,{text:{'a.csv':'Hà Nội'},aliases:{[key]:'a.csv'}})
+  for(const bad of ['a.csv',path+'/../a.csv']){
+    const t=textRig(['a.csv'],'paths')
+    t.read('a.csv',{path:bad})
+    assert.equal(t.tool,undefined)
+  }
 })
 
 test('Read streams carry only cached inputs and reject model-provided snapshots',async()=>{

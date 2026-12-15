@@ -76,21 +76,27 @@ with open(code_path, "r", encoding="utf-8") as f:
     src = f.read()
 code_obj = compile(src, "<agent>", "exec")
 g = {"__name__": "__main__", "__builtins__": __builtins__}
-if sys.argv[4:] in (["--text-stdin"], ["--read-streams"]):
+if sys.argv[4:] in (["--text-stdin"], ["--read-streams"], ["--read-paths"]):
     import json
     # Transport only. Never concatenate file contents with executable code.
     raw = sys.stdin.buffer.read(65537)
     if len(raw) > 65536:
         raise ValueError("Text input too large")
     texts = json.loads(raw.decode("utf8"))
+    aliases = {}
+    if sys.argv[4]=="--read-paths":
+        import hashlib
+        aliases, texts = texts["aliases"], texts["text"]
     g["FILES"] = texts.copy()
-    if sys.argv[4] == "--read-streams":
+    if sys.argv[4] in ("--read-streams","--read-paths"):
         import io
 
         def text_open(file, mode="r", buffering=-1, encoding=None, errors=None, newline=None,
                       closefd=True, opener=None):
             # Only this script namespace has a virtual open. Never resolve a path,
             # delegate to the real open or modify Python's builtins or audit hook.
+            if aliases and type(file) is str and file not in texts:
+                file = aliases.get(hashlib.sha256(file.replace("\\","/").encode("utf8")).hexdigest())
             if (type(file) is not str or file not in texts or mode not in ("r","rt","tr")
                     or buffering != -1 or opener is not None or closefd is not True
                     or errors not in (None,"strict") or (encoding or "utf-8").lower() not in ("utf-8","utf8")):

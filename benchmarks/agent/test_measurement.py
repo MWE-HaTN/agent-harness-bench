@@ -88,6 +88,29 @@ class ToolTransport(unittest.TestCase):
                 self.assertTrue(call(bad)["isError"],bad)
             self.assertEqual(list(Path(tmp).iterdir()),[])
 
+    def test_paths_only_match_previously_read_inputs(self):
+        import sys, hashlib
+        m=self.tools
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"AGENT_TOOLS_PYTHON_CONTRACT":"paths"}), \
+                patch.object(m,"TOOLS_PY",sys.executable),patch.object(m,"HOST_SAMPLES",Path(tmp)), \
+                patch.object(m,"_log_call"):
+            p=Path(tmp)/"a.csv"
+            p.write_text("later",encoding="utf8")
+            digest=hashlib.sha256(p.as_posix().encode()).hexdigest()
+            def call(path,mode="r",key=digest):
+                args=dict(code=f"print(open({str(path)!r},{mode!r}).read())",
+                          _turn_text={"text":{"a.csv":"earlier"},"aliases":{key:"a.csv"}})
+                return m.handle(dict(method="tools/call",params=dict(name="run_python",arguments=args)))
+            for name in (p,p.as_posix(),"a.csv"):
+                result=call(name)
+                self.assertFalse(result["isError"],result)
+                self.assertIn("earlier",result["content"][0]["text"])
+            for bad in (p.parent/"other"/p.name,p.parent/"other"/".."/p.name,"../a.csv"):
+                self.assertTrue(call(bad)["isError"])
+            self.assertTrue(call(p,"w")["isError"])
+            self.assertTrue(call(p,key="invalid")["isError"])
+            self.assertEqual(p.read_text(encoding="utf8"),"later")
+
     def test_permission_and_exit_code_reach_mcp_and_log_without_poisoning_next_call(self):
         m = self.tools
         call = {"method":"tools/call","params":{"name":"run_python","arguments":{"code":"print(1)"}}}
