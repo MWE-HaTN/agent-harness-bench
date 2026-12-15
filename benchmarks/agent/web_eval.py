@@ -143,9 +143,9 @@ def source_audit(trace, arm, reviewed):
     if not trace or not trace[0].get("focused"):
         raise RuntimeError("Missing Web guard evidence")
     guard = trace[0]
-    if arm in ("sources","selective","json-review","bare-json") and not (guard.get("exclusive") and guard.get("listed")):
+    if arm in daily_eval.SOURCE_ARMS and not (guard.get("exclusive") and guard.get("listed")):
         raise RuntimeError("Missing source restriction")
-    if arm in ("selective","json-review","bare-json"):
+    if arm in daily_eval.REVIEW_MODES:
         if guard.get("sourceReview") not in ("clean","error","format","unavailable","incomplete","trajectory"):
             raise RuntimeError("Missing review decision")
         if guard.get("triggered") is not reviewed:
@@ -218,12 +218,12 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
         passed = info["completed"] and not info["flags"] and state and scope and correct
         tools = [r["name"] for r in info["calls"]]
         counts = {}
-        if arm in ("snapshot","streams","paths","selective","json-review","bare-json"):
+        if arm in daily_eval.REVIEW_MODES or arm in ("snapshot","streams","paths"):
             counts = dict(text_input=guard.get("textInput"),
                           input_calls=transport_counts(tool_log,tool_offset,tools))
-        if arm in ("selective","json-review","bare-json"):
+        if arm in daily_eval.REVIEW_MODES:
             draft, _ = daily_eval.review_snapshot(turn)
-            if arm=="bare-json":
+            if arm in daily_eval.BARE_ARMS:
                 counts.update(daily_eval.raw_json_scores(trace,info["review"],answer,draft,lambda text:grade(text,None)))
             first = grade(draft,None) if info["review"] and draft else None
             counts.update(source_review=guard["sourceReview"],draft_ok=first,
@@ -250,7 +250,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
-    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths","selective","json-review","bare-json"],required=True)
+    parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
@@ -261,14 +261,14 @@ def main():
     log = root/"harness/logs/web-guard.jsonl"
     ready = next(r for r in reversed([json.loads(line) for line in log.read_bytes().splitlines() if line])
                  if r.get("event")=="web-guard-ready")
-    expected = {"snapshot":True,"streams":"streams","paths":"paths","selective":"paths","json-review":"paths","bare-json":"paths"}.get(args.arm, False)
-    review_mode = {"selective":True,"json-review":"json","bare-json":True}.get(args.arm,False)
+    expected = {"snapshot":True,"streams":"streams","paths":"paths",**dict.fromkeys(daily_eval.REVIEW_MODES,"paths")}.get(args.arm, False)
+    review_mode = daily_eval.REVIEW_MODES.get(args.arm,False)
     if not (ready.get("readFirst") and ready.get("readWorker") and ready.get("listedReads")=="direct"
             and ready.get("textInput",False) == expected
             and bool(ready.get("skipFileLinks")) == (args.arm=="json-ui")
             and ready.get("reviewSources",False) == review_mode
-            and bool(ready.get("bareJson")) == (args.arm=="bare-json")
-            and bool(ready.get("explicitSources")) == (args.arm in ("sources","selective","json-review","bare-json"))):
+            and bool(ready.get("bareJson")) == (args.arm in daily_eval.BARE_ARMS)
+            and bool(ready.get("explicitSources")) == (args.arm in daily_eval.SOURCE_ARMS)):
         parser.error("Guard settings do not match the requested arm")
     rules = (root/"harness/SYSTEM.md").read_text(encoding="utf8").strip()
     if rules != (observe.SESSIONS.parent/"AGENTS.md").read_text(encoding="utf8").strip():
@@ -278,7 +278,7 @@ def main():
     path = Path(tempfile.mkdtemp(prefix="web-eval-",dir=dest))/"rows.jsonl"
     print(path.parent.name,flush=True)
     names = daily_cases.WEB_TASKS
-    if args.arm in ("sources","selective","json-review","bare-json"):
+    if args.arm in daily_eval.SOURCE_ARMS:
         names = eligible_requests(seed, ready)
         coverage = dict(eligible=names,skipped=[name for name in daily_cases.REQUESTS if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")

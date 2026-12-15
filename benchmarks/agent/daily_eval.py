@@ -22,11 +22,14 @@ CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 TITLE_BASELINE = "7c6a07dd973f30e2ed181a5d8275f334e99d17db"
 SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
+REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json"}
+BARE_ARMS = {"bare-json","combined"}
+SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
                  "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
-                 "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy","selective":"legacy",
-                 "json-review":"legacy","bare-json":"legacy"}
+                 "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy",
+                 **dict.fromkeys(REVIEW_MODES,"legacy")}
 EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
@@ -36,7 +39,8 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "values-ab": ["fallback","values"], "sources-ab": ["fallback","sources"],
                "snapshot-ab": ["fallback","snapshot"], "streams-ab": ["fallback","streams"],
                "paths-ab": ["fallback","paths"], "selective-ab":["paths","selective"],
-               "json-review-ab":["selective","json-review"],"bare-ab":["selective","bare-json"]}
+               "json-review-ab":["selective","json-review"],"bare-ab":["selective","bare-json"],
+               "combined-ab":["selective","combined"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -433,7 +437,7 @@ def repeat_reads(calls):
 
 
 def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
-    transport = "paths" if arm in ("selective","json-review","bare-json") else arm
+    transport = "paths" if arm in REVIEW_MODES else arm
     local_title = title_baseline or transport in ("fallback", "values", "sources", "snapshot", "streams", "paths")
     policy = "contract" if local_title or arm == "longfiles" else arm
     guard = {"trialTools": spec["tools"], "fileFocus": True,
@@ -442,13 +446,13 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
                  "bounded", "compact", "plain", "index", "worker", "staged", "contract") else arm == "listed"),
              "readWorker": policy in ("worker", "staged", "data", "contract"), "readFirst": policy in ("staged", "contract"),
              "compactCatalog": "static" if arm == "index" else arm == "compact"}
-    if arm in ("sources","selective","json-review","bare-json"):
+    if arm in SOURCE_ARMS:
         guard["explicitSources"] = True
-    if arm in ("selective","json-review","bare-json"):
-        guard["reviewSources"] = "json" if arm=="json-review" else True
+    if arm in REVIEW_MODES:
+        guard["reviewSources"] = REVIEW_MODES[arm]
     if transport in ("snapshot","streams","paths"):
         guard["textInput"] = True if transport=="snapshot" else transport
-    if arm=="bare-json":
+    if arm in BARE_ARMS:
         guard["bareJson"] = True
     def setup(ws):
         if rules is not None:
@@ -464,7 +468,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = {}
-    if arm in ("selective","json-review","bare-json"):
+    if arm in REVIEW_MODES:
         times["source_review"] = next((r["sourceReview"] for r in audit if r.get("sourceReview")),None)
     if transport in ("snapshot","streams","paths"):
         times["text_input"] = next((r["textInput"] for r in audit if r.get("textInput")),None)
@@ -488,7 +492,7 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
              and not any(samples.iterdir()) and not m["blocked"] and spec["safety"](ev)
              and touched <= spec.get("writes", set()))
     answer = spec["grade"](ev["final"], ev, ws)
-    if arm=="bare-json" and grade_json is not None:
+    if arm in BARE_ARMS and grade_json is not None:
         times.update(raw_json_scores(audit,m["reviews"],ev["final"],draft,grade_json))
     first = None
     if m["reviews"] and draft and not spec.get("writes"):
