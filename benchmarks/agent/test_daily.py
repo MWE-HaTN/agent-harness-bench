@@ -682,6 +682,36 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        streams_dir = root/"records-20261215"
+        streams = cases.LINE_LOGS
+        pairs = []
+        for name,attempt in (("pilot",1),("line-logs",2),("replication",1)):
+            group = records("records",name,2*len(streams))
+            self.assertEqual({(r["case"],r["arm"],r["round"]) for r in group},
+                             {(c,a,attempt) for c in streams for a in ("retry","records")})
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(streams))
+            for row in group:
+                self.assertEqual(row["exclusive_sources"],row["arm"]=="records")
+            if name!="pilot":
+                pairs.extend(group)
+        self.assertEqual(runner.paired_summary(pairs)["pairs"],2*len(streams))
+        for name,expected in (("archive",runner.ARCHIVE),("daily",cases.NAMES)):
+            group = records("records",name,len(expected))
+            self.assertEqual({(r["case"],r["arm"]) for r in group},{(c,"records") for c in expected})
+        coverage = json.loads((streams_dir/"coverage.json").read_text(encoding="utf8"))
+        requested = list(dict.fromkeys(cases.EVENT_LOGS + streams))
+        self.assertEqual(coverage,{"eligible":requested,"skipped":[]})
+        web = records("records","web",len(requested))
+        self.assertEqual([r["case"] for r in web],requested)
+        self.assertTrue(all(r["revision"]==21 and r["arm"]=="records" and r["exclusive_sources"]
+                            and r["listed"] for r in web))
+        approvals = [json.loads(line) for line in (streams_dir/"web-approvals.jsonl")
+                     .read_text(encoding="utf8").splitlines()]
+        for counts,row in zip(approvals,web,strict=True):
+            self.assertEqual(set(counts),{"case","arm","requested","rejected","wait_ms"})
+            self.assertEqual((counts["arm"],counts["case"]),("records",row["case"]))
+            self.assertEqual(counts["requested"],row["approval_requests"])
+            self.assertEqual(counts["requested"],counts["rejected"])
         retry_dir = root/"retry-20261215"
         for name,expected in (("event-logs",cases.EVENT_LOGS),("followup",cases.FOLLOWUP),
                               ("transfer-check",cases.TRANSFER_CHECK)):

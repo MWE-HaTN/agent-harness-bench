@@ -1,0 +1,5 @@
+{"arm": "records", "case": "usage_export", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "records", "case": "attendance_export", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "records", "case": "telemetry_export", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "records", "case": "class_stream", "requested": 0, "rejected": 0, "wait_ms": 0}
+{"arm": "records", "case": "build_stream", "requested": 0, "rejected": 0, "wait_ms": 0}

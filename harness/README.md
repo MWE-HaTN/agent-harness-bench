@@ -148,33 +148,30 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
         readFirst: true
         skipFileLinks: false
         explicitSources: true
-        reviewSources: true
-        bareJson: false
+        reviewSources: retry
+        bareJson: true
         outputKeys: false
-        sourceClause: false
+        sourceClause: records
         textInput: paths
         log: C:/agent-harness-bench/harness/logs/web-guard.jsonl
 ```
 
 3. Đồng bộ luật bằng `python -X utf8 harness/skill_tools.py deploy` từ gốc repo. Dùng launcher hằng ngày hoặc chỉnh [file mẫu Windows](../configs/run-strata-mau.bat) cho đúng máy. Nếu máy chủ model và proxy đã chạy, mở thư mục dsh và chạy `pnpm dsh web --host 127.0.0.1 --port 3080`.
 
-   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=20` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `listedReads`, `readWorker`, `readFirst`, `skipFileLinks`, `explicitSources`, `reviewSources`, `bareJson`, `outputKeys`, `sourceClause` và `textInput` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
+   Khi nạp nóng một bản guard mới trong tiến trình đang chạy, có thể dùng URL dạng `file:///C:/agent-harness-bench/harness/guard/dsh.mjs?revision=21` để tránh dùng lại module cũ trong bộ nhớ đệm. Xác nhận `revision`, `listedReads`, `readWorker`, `readFirst`, `skipFileLinks`, `explicitSources`, `reviewSources`, `bareJson`, `outputKeys`, `sourceClause` và `textInput` trong sự kiện `web-guard-ready`. Thay đổi riêng SYSTEM.md có hiệu lực ở phiên mới sau khi đồng bộ.
 4. Chọn model local trong phiên mới và yêu cầu chạy phép tính vô hại bằng `run_python`. Kiểm tra giao diện có gọi công cụ và xem bản ghi `daily` ở `harness/logs/tool-calls.jsonl`.
 
-Máy chủ dùng mã Guard 20 với chính sách Guard 14 và [văn bản đã đọc](../results/published/snapshot-20261215/REPORT.md) khi cả `textInput` và `AGENT_TOOLS_PYTHON_CONTRACT` đặt là `paths`. Trong lượt đọc đủ điều kiện, Python nhận văn bản từ dsh qua stdin. `open` nhận đúng tên hoặc đường dẫn đã đọc và trả luồng văn bản trong bộ nhớ. Dữ liệu đã ghép dòng bằng LF, không dùng để kiểm tra byte gốc. Để tắt truyền văn bản, đặt lần lượt `false` và `compact`.
+Máy chủ dùng mã Guard 21 với chính sách đọc danh sách nguồn giới hạn và [văn bản đã đọc](../results/published/snapshot-20261215/REPORT.md) khi cả `textInput` và `AGENT_TOOLS_PYTHON_CONTRACT` đặt là `paths`. Trong lượt đọc đủ điều kiện, Python nhận văn bản từ dsh qua stdin. `open` nhận đúng tên hoặc đường dẫn đã đọc và trả luồng văn bản trong bộ nhớ. Dữ liệu đã ghép dòng bằng LF, không dùng để kiểm tra byte gốc. Để tắt truyền văn bản, đặt lần lượt `false` và `compact`.
 
 Tắt `session-title-llm` giữ vài từ đầu tin nhắn làm tiêu đề mặc định. Có thể đổi tên trước khi chia sẻ màn hình hoặc bỏ mục này để bật lại việc đặt tên bằng model. Xem [kết quả đo và lệnh thử](../results/published/titles-20261215/REPORT.md).
 
-Khi nhận diện được danh sách tệp dữ liệu tường minh và yêu cầu chỉ trả JSON, `explicitSources` giới hạn công cụ cho lượt đó. `reviewSources: true` bỏ lượt viết lại nếu đã đọc đủ, tính đúng một lần thành công và bản nháp đúng cú pháp JSON. Đây là [chính sách Guard 14](../results/published/review-20261215/REPORT.md).
+**Cấu hình đang dùng trên máy chủ** theo [kết quả Guard 21](../results/published/records-20261215/REPORT.md). Sau khi thay đổi bộ nhận dữ liệu cần nạp lại cả tiến trình Python phục vụ công cụ. Kiểm tra phiên mới trước khi dùng.
 
-**Tùy chọn thử nghiệm đang tắt** sau [đợt đo trên bài mới](../results/published/json-review-20261215/REPORT.md). Cần mở phiên mới nếu thay cấu hình.
+- `explicitSources: true` và `sourceClause: records` áp dụng khi câu đầu nêu danh sách nguồn giới hạn bằng tên tệp đơn giản và yêu cầu chỉ trả JSON. Hỗ trợ CSV, TSV, JSON, JSONL, NDJSON, TXT, LOG và MD. Các tên ở phần sau không mở rộng quyền đọc. Cơ chế này không bao quát mọi cách diễn đạt.
+- `reviewSources: retry` bỏ nhắc viết lại khi đã đọc đủ, lịch sử công cụ khớp và bản nháp JSON đạt điều kiện. Cũng giữ mảng hoặc đối tượng JSON sau một ngoại lệ tính toán Python thông thường và đúng một lần tính lại thành công có dữ liệu. Không bỏ lỗi khi chấm. Khi dsh báo hết token ở lượt đủ điều kiện, không tiếp tục nhắc kiểm. Cú pháp hợp lệ không bảo đảm nội dung đúng.
+- `bareJson: true` bỏ đúng một cặp dấu Markdown bao trọn mảng hoặc đối tượng JSON hợp lệ. Không sửa số, không trích câu trả lời từ lời bình, không áp dụng khi có lỗi hoặc lệnh bị từ chối.
 
-- `reviewSources: retry` giữ JSON sau một ngoại lệ tính toán và một lần tính lại thành công, khi lịch sử đầy đủ, không bị từ chối và không thiếu nguồn. Dừng nhắc kiểm nếu dsh đã báo hết token. Xem [49 phiên Guard 20](../results/published/retry-20261215/REPORT.md).
-- `sourceClause: first` dùng danh sách nguồn trong câu đầu làm giới hạn cho cả yêu cầu JSON. Các đường dẫn nhắc đến ở phần sau không mở rộng quyền đọc. [63 phiên Guard 19](../results/published/first-20261215/REPORT.md) đo cả độ đúng trước và sau định dạng.
-- `sourceClause: true` nhận diện thêm một số yêu cầu đọc dữ liệu có ký hiệu khoảng số và tên khóa JSON. [53 phiên Guard 18](../results/published/clause-20261215/REPORT.md) cho thấy vẫn có trường hợp bỏ sót danh sách tệp.
-- `outputKeys: true` nhận diện một số khóa có dấu gạch chéo trong mô tả đầu ra. Chỉ các tệp nêu rõ ở đầu yêu cầu mới thuộc danh sách nguồn.
-- `reviewSources: json` bỏ lượt viết lại khi đã đọc đủ, lịch sử công cụ khớp, không có lỗi và bản nháp là đối tượng hoặc mảng JSON hợp lệ. Nếu thiếu điều kiện, guard giữ ngưỡng số công cụ để nhắc kiểm tối đa một lần. Kiểm tra cú pháp không xác nhận tính đúng của dữ liệu.
-- `bareJson: true` bỏ cặp dấu Markdown bao trọn một giá trị JSON hợp lệ ở lượt đủ điều kiện. Không sửa số, không trích câu trả lời từ lời bình và không áp dụng khi có lỗi hoặc lệnh bị từ chối.
+Để quay lại [chính sách Guard 14](../results/published/review-20261215/REPORT.md), đặt `sourceClause: false`, `bareJson: false`, `reviewSources: true` và mở phiên mới. Giữ `explicitSources: true` và `textInput: paths`. Các tùy chọn cũ dùng để [đối chiếu giới hạn nguồn](../results/published/first-20261215/REPORT.md) và [chi phí tự kiểm](../results/published/retry-20261215/REPORT.md).
 
 Để đo bằng trình duyệt, dùng Python 3.14, Node, `playwright-core` và Chrome. Đặt `DSH_WEB_URL` bằng URL đăng nhập HTTP cục bộ, giữ kín tham số xác thực. Đặt `DSH_TEST_WORKSPACE` trỏ tới `default-workspace` của máy chủ thử, `CHROME_PATH` trỏ tới Chrome và `PLAYWRIGHT_CORE` tới module nếu Node chưa tìm được. Chọn `BENCH_FIXTURE_SEED` cố định cho các lần so sánh. Bộ chạy tạo các phiên thật trong lịch sử dsh, chỉ dọn các tệp thử còn nguyên vẹn.
 
