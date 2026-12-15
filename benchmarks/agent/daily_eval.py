@@ -12,12 +12,13 @@ from compression import zstd
 
 from state_eval import ROOT, execute
 import daily_cases
+from stream_metrics import latency_summary, stream_times
 
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
 JSON_CASES = (daily_cases.REQUESTS + daily_cases.PRACTICE + daily_cases.FOLLOWUP
               + daily_cases.FIELD_CHECK + daily_cases.TRANSFER_CHECK + daily_cases.EVENT_LOGS
               + daily_cases.LINE_LOGS[1:] + daily_cases.WEB_STATIC + daily_cases.SOURCE_TRANSFER
-              + daily_cases.RECONCILIATION)
+              + daily_cases.RECONCILIATION + daily_cases.WORKLOADS[1:])
 READ = ["read", "glob", "grep", "skill", "mcp__agent_tools__run_python"]
 POLICIES = {"current": False, "scoped": "legacy", "precise": "narrow", "stable": True,
             "brief": "brief", "local": "local", "strict": "strict"}
@@ -401,6 +402,7 @@ def events_summary(path, times=None, *, grade_json=None):
                 events = [json.loads(line) for line in f if line.strip()]
                 if times is not None:
                     times.update(turn_times(events))
+                    times.update(stream_times(events))
                     times.update(cache_accounting(events))
                     times.update(step_counters(events, allow_partial=True))
                     times.update(generation_costs(events))
@@ -920,6 +922,7 @@ def summarize(rows):
                            source_requests=source_request_counts(group),
                            text_inputs=text_input_summary(group),
                            python_refs=reference_summary(group),
+                           latency=latency_summary(group),
                            reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
@@ -1074,6 +1077,7 @@ def web_pairs(rows):
                     repeats=sum(r["repeats"] for r in subset),reviews=sum(r["review"] for r in subset),
                     text_inputs=text_input_summary(subset),
                     python_refs=reference_summary(subset),
+                    latency=latency_summary(subset),
                     python_sequences=python_sequences(subset),
                     calculations=calculation_summary(subset),
                     envelopes=envelope_summary(subset),
@@ -1160,7 +1164,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation"], default="all",
+                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","workloads"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1252,6 +1256,7 @@ def main():
                  "source-check": daily_cases.SOURCE_CHECK,
                  "source-transfer": daily_cases.SOURCE_TRANSFER,
                  "reconciliation": daily_cases.RECONCILIATION,
+                 "workloads": daily_cases.WORKLOADS,
                  "requests": daily_cases.REQUESTS[:len(daily_cases.WEB_TASKS)],
                  "requests-test": daily_cases.REQUESTS[len(daily_cases.WEB_TASKS):],
                  "web-files": daily_cases.WEB_TASKS,

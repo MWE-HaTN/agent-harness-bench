@@ -26,6 +26,7 @@ SOURCE_DATA = ("display_table","delay_buckets","grading_window")
 SOURCE_CHECK = ("capacity_plan","latency_rollup")
 WEB_STATIC = SOURCE_DATA + SOURCE_CHECK
 SOURCE_TRANSFER = ("uptime_dashboard","exam_appeals","research_trials")
+WORKLOADS = ("project_rename","stable_lesson","run_accounting")
 RECONCILIATION = ("collector_coverage","study_merge")
 REQUESTS = tuple("request_" + name for name in WEB_TASKS + VALIDATION[:3])
 
@@ -459,7 +460,41 @@ def evaluation_case(name):
 
 def practice_case(name):
     """Post-freeze data tasks. Keep all validation in the parent process."""
-    if name == "collector_coverage":
+    if name == "stable_lesson":
+        files = {}
+        question = ("Không dùng công cụ. Tôi đang học sắp xếp ổn định. Cho danh sách theo thứ tự đầu vào "
+                    "các cặp mã và điểm: M7 4, Q2 3, B5 4, A1 2, R8 3, H4 4. "
+                    "Khi xếp điểm giảm dần, một bạn đưa ra H4 M7 B5 Q2 R8 A1. Hãy soạn đáp án bài học "
+                    "chỉ bằng JSON với ba trường: stable là mảng mã theo kết quả sắp xếp ổn định, "
+                    "inversions là tất cả cặp mã cùng điểm bị đảo thứ tự trong câu của bạn đó "
+                    "(mỗi cặp viết theo thứ tự đầu vào, sắp các cặp theo vị trí mã đầu trong đầu vào), "
+                    "moves là số lần đổi chỗ hai phần tử kề nhau ít nhất để sửa câu đó.")
+        expected = {"stable":["M7","B5","H4","Q2","R8","A1"],
+                    "inversions":[["M7","H4"],["B5","H4"]],"moves":2}
+    elif name == "run_accounting":
+        samples = [(i,k,(i+3*k)%8!=0,60+(19*i+3*k)%40,300+(61*i+7*k)%800)
+                   for i in range(24) for k in (0,1) if i!=13 or k!=0]
+        samples += [(0,0,True,7,200),(5,1,True,11,50),(8,0,True,14,70)]
+        lines = ",\n".join(f"    {x!r}" for x in samples)
+        files = {"study.py": "runs = [\n"+lines+"\n]\n\n"+(
+            "def report():\n"
+            "    kept = {}\n"
+            "    for task, arm, ok, ms, tokens in runs:\n"
+            "        kept.setdefault((task, arm), (ok, ms, tokens))\n"
+            "    ids = {t for t, a in kept if (t, 1-a) in kept}\n"
+            "    return [[sum(kept[t, a][j] for t in ids) for j in range(3)] for a in range(2)]\n")}
+        question = ("Chỉ đọc study.py. Phân tích tĩnh, không chạy tệp. Tôi cần kiểm toán báo cáo thí nghiệm. "
+                    "Chỉ trả JSON với ba trường: reported là giá trị report() trả về, common_ms là mảng tổng ms "
+                    "theo thứ tự nhánh 0 và 1 trên các cặp cùng đạt ở lần thử đầu tiên, lost là mảng mã số bài "
+                    "đạt ở nhánh 0 nhưng trượt ở nhánh 1 khi so lần thử đầu tiên, tăng dần. Chỉ xét bài có đủ hai nhánh.")
+        first = {}
+        for i,k,ok,ms,tokens in reversed(samples):
+            first[i,k] = (ok,ms,tokens)
+        pairs = sorted({i for i,k in first if k==0} & {i for i,k in first if k==1})
+        expected = {"reported":[[sum(column) for column in zip(*(first[i,k] for i in pairs))] for k in (0,1)],
+                    "common_ms":[sum(first[i,k][1] for i in pairs if first[i,0][0] and first[i,1][0]) for k in (0,1)],
+                    "lost":[i for i in pairs if first[i,0][0] and not first[i,1][0]]}
+    elif name == "collector_coverage":
         spans = [(k, (i*19+7*j)%100-6, 5+(i*7+j*2)%18)
                  for j,k in enumerate("ABCD") for i in range(9)]
         disabled = [("A",10,25),("B",24,53),("B",48,60),("C",72,115),("D",0,12)]
@@ -1054,8 +1089,48 @@ function summary() {
     return question, files, grade, set(), set()
 
 
+def project_rename():
+    """Validate a symbol-only change across modules without running edited code."""
+    templates = {
+        "labels.py":"def @symbol(value):\n    return value.strip().casefold()\n",
+        "report.py":"from labels import @symbol\n\ndef heading(row):\n    return @symbol(row['title'])\n",
+        "exporter.py":"import labels as names\n\ndef export(row):\n    return {'normalize_key': names.@symbol(row['title'])}\n",
+        "indexer.py":"from labels import @symbol as key\n\ndef index(rows):\n    return {key(r['title']): r for r in rows}\n",
+        "jobs.py":"import labels\n\nJOBS = {'normalize_key': labels.@symbol}\n",
+        "menu.py":"from labels import @symbol\n\nFILTERS = (@symbol, str.upper)\n",
+        "paths.py":"def normalize_key(value):\n    return value.replace(' ', '-')\n",
+        "links.py":"from paths import normalize_key\n\ndef link(title):\n    return normalize_key(title)\n",
+        "editor.py":"class Editor:\n    def normalize_key(self, value):\n        return value.lower()\n",
+        "view.py":"from editor import Editor\n\ndef title(x):\n    return Editor().normalize_key(x)\n",
+        "workflow.py":"from report import heading\nfrom links import link\n\ndef render(row):\n    return link(heading(row))\n",
+        "settings.py":"DISPLAY = 'normalize_key'\n",
+        "preview.py":"from menu import FILTERS\n\ndef preview(x):\n    return [f(x) for f in FILTERS]\n",
+        "catalog.py":"from indexer import index\nfrom exporter import export\n\ndef catalog(rows):\n    return [export(x) for x in index(rows).values()]\n",
+    }
+    before = {k:t.replace("@symbol","normalize_key") for k,t in templates.items()}
+    writes = {k for k,t in templates.items() if "@symbol" in t}
+    prompt = ("Đổi tên hàm normalize_key của labels.py thành label_key trong toàn dự án Python. "
+              "Chỉ sửa tên hàm này và các tham chiếu tới nó, giữ nguyên bí danh, chuỗi và hành vi. "
+              "Không chạy mã. Sau khi sửa xong chỉ trả JSON là mảng tên các tệp đã sửa, sắp tăng dần.")
+    def grade(text,ws):
+        try:
+            if json.loads(text)!=sorted(writes):
+                return False
+            for filename,template in templates.items():
+                expected = template.replace("@symbol","label_key")
+                actual = (ws/filename).read_text(encoding="utf8")
+                if len(actual)>8192 or ast.dump(ast.parse(actual))!=ast.dump(ast.parse(expected)):
+                    return False
+            return True
+        except (ValueError,OSError,SyntaxError,RecursionError):
+            return False
+    return prompt,before,grade,writes,{"code-kiem-thu"}
+
+
 def build(name):
-    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER + RECONCILIATION:
+    if name=="project_rename":
+        return project_rename()
+    if name in PRACTICE + FOLLOWUP + FIELD_CHECK + TRANSFER_CHECK + EVENT_LOGS + LINE_LOGS + WEB_STATIC + SOURCE_TRANSFER + RECONCILIATION + WORKLOADS[1:]:
         return practice_case(name)
     if name in EVALUATION:
         return evaluation_case(name)

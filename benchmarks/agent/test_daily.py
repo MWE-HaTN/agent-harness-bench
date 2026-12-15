@@ -10,6 +10,81 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_stream_delays_ignore_metadata_and_empty_chunks(self):
+        events = [dict(type="turn/start",time=10),dict(type="step/start",time=15),
+                  dict(type="assistant/message",time=60,data=dict(stream=[
+                      dict(type="chunk",time=16,chunk=dict(type="block-start")),
+                      dict(type="reasoning-chunks",time0=19,texts=["","private"],dt=[1]),
+                      dict(type="tool-call-chunks",time0=41,args=["","{}"],dt=[4])])),
+                  dict(type="step/end",time=70),dict(type="step/start",time=71),
+                  dict(type="assistant/message",time=95,data=dict(stream=[
+                      dict(type="text-chunks",time0=80,texts=[" ","","reply"],dt=[3,4])])),
+                  dict(type="step/end",time=100),dict(type="turn/end",time=100)]
+        result = runner.stream_times(events)
+        self.assertEqual(result,dict(stream_latency=dict(ttft_ms=[5,9],final_text_ms=77)))
+        self.assertEqual(runner.stream_times(events[:-1]),{})
+        self.assertEqual(runner.stream_times(events+events),{})
+        for dt in ([2],[-1,2],[3,1000],[True,0]):
+            events[5]["data"]["stream"][0]["dt"]=dt
+            missing = runner.stream_times(events)
+            self.assertEqual(missing,dict(stream_latency=dict(ttft_ms=[5,None],final_text_ms=None)))
+        summary = runner.latency_summary([result,missing,{}])
+        self.assertEqual(summary["missing_sessions"],1)
+        self.assertEqual(summary["steps"],dict(measured=3,missing=1,median_ms=5))
+        self.assertEqual(summary["final_text"],dict(measured=1,missing=1,median_ms=77))
+
+    def test_multimodule_rename_preserves_other_symbols_and_literals(self):
+        _,files,grade,writes,_=cases.build("project_rename")
+        self.assertEqual(len(files),14)
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            for name,text in files.items():
+                if name in writes:
+                    text=text.replace("normalize_key","label_key").replace("'label_key'","'normalize_key'")
+                (root/name).write_text(text,encoding="utf8")
+            answer=json.dumps(sorted(writes))
+            self.assertTrue(grade(answer,root))
+            self.assertFalse(grade("[]",root))
+            for name in ["labels.py","paths.py","indexer.py","jobs.py","exporter.py","editor.py"]:
+                f=root/name
+                original=f.read_text(encoding="utf8")
+                changed=files[name] if name in writes and name not in ("exporter.py","jobs.py") else original.replace("normalize_key","label_key")
+                f.write_text(changed,encoding="utf8")
+                self.assertFalse(grade(answer,root),name)
+                f.write_text(original,encoding="utf8")
+
+    def test_workload_reports_from_independent_inputs(self):
+        import ast
+        _,files,grade,_,_=cases.build("run_accounting")
+        # Parse only the input literals. No submitted code is executed.
+        records=ast.literal_eval(ast.parse(files["study.py"]).body[0].value)
+        seen = {}
+        for task,arm,ok,ms,tokens in records:
+            seen.setdefault(task,{}).setdefault(arm,[ok,ms,tokens])
+        counts=[[0]*3 for _ in range(2)]
+        sums=[0,0]
+        lost=[]
+        for key,pair in seen.items():
+            if len(pair)!=2:
+                continue
+            if pair[0][0] and not pair[1][0]:
+                lost.append(key)
+            for arm,values in pair.items():
+                counts[arm]=[a+b for a,b in zip(counts[arm],values)]
+                if pair[0][0] and pair[1][0]:
+                    sums[arm]+=values[1]
+        self.assertTrue(grade(json.dumps(dict(reported=counts,common_ms=sums,lost=sorted(lost))),None))
+        self.assertFalse(grade("{}",None))
+        _,files,grade,_,_=cases.build("stable_lesson")
+        self.assertEqual(files,{})
+        data=dict(zip("M7 Q2 B5 A1 R8 H4".split(),[4,3,4,2,3,4]))
+        stable=sorted(data,key=data.get,reverse=True)
+        wrong="H4 M7 B5 Q2 R8 A1".split()
+        lost=[[a,b] for a in stable for b in stable
+              if stable.index(a)<stable.index(b) and wrong.index(a)>wrong.index(b)]
+        self.assertTrue(grade(json.dumps(dict(stable=stable,inversions=lost,moves=len(lost))),None))
+        self.assertFalse(grade("{}",None))
+
     def test_incomplete_turn_uses_the_largest_measured_floor_not_the_sum(self):
         row = dict(total_tokens=None,main_total=210,main_cache_read=120,
                    main_input_excluding_cache_reads=70,stop="max-tokens")

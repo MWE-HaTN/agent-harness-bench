@@ -278,6 +278,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                     review=info["review"], stop=info["stop"], flags=info["flags"],
                     scope_ok=scope, state_ok=state, answer_ok=correct, passed=passed,
                     **daily_eval.turn_times(turn), **daily_eval.generation_costs(turn),
+                    **daily_eval.stream_times(turn), **daily_eval.cache_accounting(turn),
                     **daily_eval.request_costs(all_events))
     finally:
         for path,data in created.items():

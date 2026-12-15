@@ -1,5 +1,40 @@
 # Nghiên cứu harness cho dsh · Độ đúng, thời gian và token
 
+## Kiểm tra 24 góp ý về kiến trúc · 15/12/2026
+
+Đối chiếu mã tại [1ebd522](https://github.com/MWE-HaTN/agent-harness-bench/tree/1ebd52274a6d5dd5e1044e7987120d721493bafd). Cột cuối phân biệt phần đã đo, quyết định thiết kế và việc cần làm. Một khả năng của bộ chấm ngoại tuyến chưa chắc đã có trong dsh Web. Strata giữ vai trò máy chủ cung cấp API cho dsh. [Proxy dùng hằng ngày](../harness/proxy.py) tách khỏi [script tự chọn mức suy luận](../scripts/auto_thinking_proxy.py).
+
+| # | Nhận định sau kiểm tra | Quyết định và cách kiểm chứng |
+|---|---|---|
+| 1 | [Công cụ Python](../harness/agent_tools.py) giới hạn mạng và tiến trình. Có công cụ đọc web riêng. | Giữ Python cách ly. Không cấp shell tổng quát, quét chủ động hay chạy mẫu trên máy cá nhân. Dùng bộ kiểm tra mã không thực thi và nhật ký mô phỏng. |
+| 2 | `READER_URL`, `READER_MODEL`, `READER_EFFORT` đã cấu hình được. [Guard](../harness/guard/file-focus.mjs) lọc đúng tên nhà cung cấp nội bộ. | Thiếu danh mục khai báo khả năng của từng dịch vụ. Phải tách cấu hình đọc tài liệu, model chính và dịch vụ dự phòng. Không tự chuyển dữ liệu riêng ra ngoài. |
+| 3 | Đổi trọng số có thể đổi hành vi từ chối. Không có cơ chế thống kê đáng tin cậy. | Ghi nhận từ chối riêng với hết giờ hoặc lỗi xác thực. Không tự diễn đạt lại để vượt từ chối hoặc chuyển dịch vụ để lách chính sách. |
+| 4 | Có danh sách tệp, lọc URL và rào chắn truy cập. Chưa có chính sách mục tiêu theo từng dự án. | Đầu vào ngoài danh sách phải bị từ chối trước tác dụng phụ. Tách kiểm tra ý định, lần thử và hành động đã thực hiện. |
+| 5 | `clip` giữ 12.000 ký tự đầu. `sample_add` giới hạn 200 MiB. | Cần lưu đầu ra lớn có hạn mức, băm, đọc theo đoạn và cách ly phiên. Không tự tăng giới hạn mẫu hay chuyển dữ liệu lên GitHub. |
+| 6 | [Quan sát phiên](../benchmarks/agent/observe.py) và [đối chiếu trạng thái](../benchmarks/agent/state_eval.py) có sẵn. Chúng chưa cung cấp khôi phục công việc đang dở. | Cần phiên bản lược đồ, dấu vết bước, băm đầu vào và kiểm tra lại trạng thái trước khi tiếp tục. Không tự chạy lại lệnh có tác dụng phụ. |
+| 7 | [Kiểm tra câu trả lời](../harness/guard/answer-check.mjs) đã xét cấu trúc, thứ tự và lỗi, ngoài ngưỡng số lần gọi. Chưa chứng minh nội dung. | Ưu tiên kiểm tra xác định được bằng mã. [Đợt 25](../results/published/recovered-20261215/REPORT.md) có một lần kiểm định dạng cứu câu sai. Không coi JSON hợp lệ là đáp án đúng. |
+| 8 | [Proxy](../harness/proxy.py) có mốc 900 giây, ngưỡng nhóm và tổng lượt gọi. CLI có thời hạn riêng. Không tương đương ngân sách chi phí toàn phiên. | Cần ngân sách đầu vào, đầu ra, số lần thử, tiền và thời gian trước mỗi lượt. Giá chưa cấu hình phải ghi là chưa biết. |
+| 9 | [Triage](../harness/tools/triage.py) đã đọc PE và ELF. Có `sample_triage` và `yara_test` ngoài PyInstaller. | Không suy rộng nhận dạng định dạng thành khả năng dịch ngược. Chỉ kiểm tra dữ liệu tĩnh lành tính, không chạy mẫu. |
+| 10 | Có băm mẫu. Không thấy chỉ mục chống trùng theo tình huống. | Có thể dùng dấu vân tay tài liệu phòng thủ và mã sự cố nội bộ kèm phiên bản. Không tự coi hai nguồn có cùng tiêu đề là một. |
+| 11 | Có tệp lịch sử skill. Chưa có truy xuất ghi chú theo dự án với nguồn gốc rõ ràng. | Nếu lưu ghi chú, giới hạn theo workspace, thời hạn lưu và gắn nhãn dữ liệu không tin cậy. Không đưa bộ đề hay đáp án vào bộ nhớ. |
+| 12 | [Bộ xử lý yêu cầu](../harness/proxy.py) dùng cả `logit_bias` và `script_filter` theo cấu hình. | Cần tách trường hỗ trợ theo nhà cung cấp, ghi trường bị bỏ qua. Phản hồi HTTP thành công chưa chứng minh model tuân thủ tham số. |
+| 13 | `web_fetch` đã báo đích chuyển hướng và yêu cầu gọi lại. Không tự theo redirect. | Giữ kiểm tra lại URL, địa chỉ và rò dữ liệu. Đích chuyển hướng cũng là văn bản không tin cậy. Không cho URL mới tự mở rộng phạm vi. |
+| 14 | `_reader` yêu cầu trích nguyên văn. Không có đối chiếu đoạn bằng mã. | Cần mã đoạn, băm nguồn và kiểm tra nguyên văn. Không tìm được bằng chứng thì đánh dấu chưa kiểm chứng. |
+| 15 | `loop_guard` đếm nhóm 15, 45, tổng 100. Lượt mới trong cùng nhóm có thể vẫn tạo thông tin mới. | Đo tham số và kết quả lặp, giữ ngoại lệ cho lần đọc sau sửa. Không kết luận mắc vòng lặp chỉ từ số lần đọc. |
+| 16 | Bộ chấm đã so trạng thái file. Chưa có bằng chứng mọi lần sửa trên Web đều được kiểm tra. | Bài mới kiểm tra AST toàn dự án, không chạy mã do model viết. Phải tách việc kiểm tra cú pháp khỏi kiểm tra hành vi. |
+| 17 | [cmd_apply](../harness/skill_tools.py) kiểm tra lỗi, hiện diff và lưu lịch sử rồi gọi deploy ngay. | Tách đề xuất khỏi phát hành. Cổng đo cần gắn đúng băm bản thử và kết quả đối chứng. Không cho phép tái dùng kết quả khi nội dung đã đổi. |
+| 18 | `scripts_allowed` đã xét chữ trong nguồn và yêu cầu ngôn ngữ Nhật, Hàn, Trung. | Đo thêm trích dẫn nguyên văn đa ngôn ngữ. Tránh tắt toàn bộ bộ lọc chỉ vì một tài liệu có chữ ngoài tiếng Việt. |
+| 19 | Host mode là tiến trình tài khoản hiện hành. Rào chắn ứng dụng không tạo biên cách ly của hệ điều hành. | Giữ dsh Web cục bộ, không chạy nội dung lạ, không cấp quyền mới hoặc mở máy chủ ra ngoài. |
+| 20 | Cấu hình, thư mục phiên và khóa hiện phục vụ một người dùng. | Repo công khai không đồng nghĩa dịch vụ dùng chung. Trước khi chia sẻ dịch vụ cần tách khóa, lưu trữ và hạn mức từng người dùng. |
+| 21 | [daily_eval](../benchmarks/agent/daily_eval.py) và [web_eval](../benchmarks/agent/web_eval.py) kiểm tra trực tiếp layout và cấu hình dsh. | Giữ đối chiếu mã và cấu hình, về sau tách giao diện chạy khỏi giao diện chấm bằng hợp đồng sự kiện có phiên bản. |
+| 22 | Có bài đọc mã, sửa file, bài học, dữ liệu SOC và phân tích tĩnh. Chưa đủ căn cứ về dịch vụ cloud hoặc nghiệp vụ thực địa. | Bổ sung nhóm công việc khác nhau, chấm thao tác thật và giữ kết quả trượt. Không dùng bài dữ liệu để khẳng định năng lực tác nghiệp chủ động. |
+| 23 | [trial_report](../benchmarks/agent/trial_report.py) đã có TTFT ở proxy. CLI có số đọc cache của model chính. Web còn thiếu so sánh cùng thời điểm. | Đo thời gian từ đầu bước đến phần sinh đầu tiên của dsh, thời gian đến câu cuối, đầu vào chưa cache và số lần đọc lại. Báo riêng khi dữ liệu thiếu. |
+| 24 | Độ trễ lớn ở bước sinh là có thật. Chưa có phép đo tải bộ nhớ, băng thông và phân bổ expert theo bước để quy nguyên nhân cho CPU. | So sánh tiền tố, số token đầu vào mới và token sinh trước khi đổi cài đặt. Không suy diễn vị trí chạy expert chỉ từ dung lượng VRAM. |
+
+**Giới hạn bằng chứng.** Các đề là dữ liệu mô phỏng có đáp án xác định. Đo lại đề cũ giúp đánh giá dao động. Đề mới do cùng bên xây dựng vẫn có thể thiên lệch. Các quyết định cho dịch vụ nhiều người dùng và cloud cần kiểm chứng riêng. Giữ nguyên chuẩn hóa văn bản, lọc lệnh chèn, nhãn dữ liệu, chống rò qua URL, hạn chế IP nội bộ, băm và ghi nhật ký.
+
+## Các đợt đo trước
+
 **[Đo công việc hàng ngày trên Qwen 4, 15/12/2026](#nghien-cuu-hang-ngay)** · So sánh khả năng làm việc khi giới hạn quyền theo yêu cầu, có chấm hành động và số bước. [Bản ghi và sai lệch](../results/published/daily-20261215/REPORT.md)
 
 **[Tối ưu và kiểm chứng 14/12/2026](#toi-uu-file)** · Trên bốn đề ban đầu, bản mới đạt 4/4, mất 35,26 giây và 52.919 token. Harness trước đó đạt 3/4, mất 57,09 giây và 196.247 token. [Đối chứng trên ba đề mới](../results/published/focus-20261214/REPORT.md) · [Lần đo gốc](#kiem-tra-file) · [Tự thử qua Web](QUY-TRINH-TEST.md#kiem-file-web)
