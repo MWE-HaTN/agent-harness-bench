@@ -1,9 +1,10 @@
 # Agent Harness Bench
 
-**[Cấu hình dsh Web](harness/README.md)** · Guard 31 giữ kiểm tra sau sửa và bật kiểm tra giới hạn từ cho yêu cầu không dùng công cụ. [Kết quả gần nhất](results/published/typed-input-20261215/REPORT.md) có hai lượt viết lại cứu được bài trên CLI. Giữ mô tả Python cũ vì bản thử chậm hơn.
+**[Cấu hình dsh Web](harness/README.md)** · Guard 31 kiểm tra sau sửa và giới hạn từ. [Đo hiệu quả Guard 31](results/published/typed-input-20261215/REPORT.md) · [Phân tích 295 phiên cũ và bốn phiên mới](results/published/trajectory-20261215/REPORT.md).
 
 | Đợt đo | Lượt mới | Nội dung |
 |---|---:|---|
+| [Đọc lại chi phí theo bước](results/published/trajectory-20261215/REPORT.md) | 4 | Dựng lại 295 phiên Web cũ sau khi loại tám dòng trùng. Bốn phiên mới đạt, một lần khắc phục lỗi Python |
 | [Dữ liệu Python và trả lời ngắn](results/published/typed-input-20261215/REPORT.md) | 62 | 11 cặp thử mô tả dữ liệu, 16 cặp về giới hạn từ và 8 lượt kiểm tra trực tiếp sau khi bật trên Web |
 | [Sửa dự án trực tiếp trên Web](results/published/web-edits-20261215/REPORT.md) | 44 | 12 cặp Web, 6 lượt sửa dự án CLI và 14 lượt hồi quy. Tách thời gian tạo lệnh, ghi tệp và đọc lại |
 | [Giới hạn độ dài câu trả lời](results/published/brief-20261215/REPORT.md) | 45 | 14 cặp CLI, 4 cặp Web, 9 lượt hồi quy. Chưa có bản nháp vượt giới hạn trong nhóm đối chiếu |

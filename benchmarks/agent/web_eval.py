@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 import daily_cases
 import daily_eval
 import observe
+import trajectory
 
 BROWSER = r"""
 const fs = require("node:fs")
@@ -258,6 +259,7 @@ def timed_out_row(name, arm, ready, all_events, turn, info, workspace, files, st
                 review=info["review"], stop=info["stop"], flags=[*info["flags"],"web_timeout"],
                 scope_ok=scope, state_ok=state, answer_ok=False, passed=False, **evidence,
                 **daily_eval.turn_times(turn), **daily_eval.generation_costs(turn), **daily_eval.python_outcomes(turn),
+                **trajectory.capture(turn),
                 **daily_eval.stream_times(turn), **daily_eval.cache_accounting(turn),
                 **daily_eval.request_costs(all_events))
 
@@ -542,6 +544,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                     review=info["review"], stop=info["stop"], flags=info["flags"],
                     scope_ok=scope, state_ok=state, answer_ok=correct, passed=passed,
                     **daily_eval.turn_times(turn), **daily_eval.generation_costs(turn), **daily_eval.python_outcomes(turn),
+                    **trajectory.capture(turn),
                     **daily_eval.stream_times(turn), **daily_eval.cache_accounting(turn),
                     **daily_eval.request_costs(all_events))
     finally:

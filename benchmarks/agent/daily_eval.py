@@ -12,6 +12,7 @@ from compression import zstd
 
 from state_eval import ROOT, execute
 import daily_cases
+import trajectory
 from stream_metrics import latency_summary, stream_times
 
 ARCHIVE = ("re3_ps1_config", "re2_js_config")
@@ -538,6 +539,7 @@ def events_summary(path, times=None, *, grade_json=None):
                     times.update(step_counters(events, allow_partial=True))
                     times.update(generation_costs(events))
                     times.update(python_outcomes(events))
+                    times.update(trajectory.capture(events))
                     times.update(request_costs(events))
                     change = review_structure(events)
                     if change is not None:

@@ -39,6 +39,7 @@
 
 | Góp ý | Phần đã có trong mã | Giới hạn bằng chứng |
 |---|---|---|
+| 6, 8, 15, 21 | [Bản ghi bước phiên bản 1](../benchmarks/agent/trajectory.py) lưu chi phí, trạng thái lệnh và so tham số của bước đơn liên tiếp. Đọc lại ngoại tuyến không gọi model. | [295 phiên Web và bốn phiên mới](../results/published/trajectory-20261215/REPORT.md). Nếu áp trần 20.000 token ở cuối bước, 44/52 lượt bị ảnh hưởng vốn đạt. Chưa khôi phục được tác vụ, tính chi phí tiền hoặc tự giới hạn theo người dùng. |
 | 2, 8, 12 | [Định tuyến](../harness/guard/routes.py) theo bí danh, khóa tách biệt, giới hạn kích thước và số yêu cầu, khai báo khả năng, báo trường bị loại. Chỉ dự phòng trước khi gửi giữa dịch vụ cục bộ. | Đã kiểm thử giả lập, chưa thử cloud, chưa tính ngân sách tiền toàn tác vụ. |
 | 5 | [Kho đầu ra](../harness/guard/artifacts.py) theo tiến trình MCP, giới hạn dung lượng, thời hạn và tìm chuỗi. | Thử hai tiến trình với dữ liệu tổng hợp. Tắt trên Web dùng chung, không khôi phục phần bị cắt trước khi vào kho. |
 | 7, 16 | [Bộ kiểm tra sau sửa](../harness/guard/postedit.mjs) đọc kết quả của công cụ, giữ trạng thái chưa biết khi dữ liệu thiếu. | [22 lượt kiểm tệp](../results/published/edits-20261215/REPORT.md) trên CLI. [24 phiên Web](../results/published/web-edits-20261215/REPORT.md) đối chiếu phạm vi, tệp và câu trả lời trên 6 dự án tổng hợp. Chưa chạy mã do model sửa. |

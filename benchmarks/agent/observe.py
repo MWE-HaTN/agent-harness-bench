@@ -12,6 +12,7 @@ import time
 
 import metrics
 import state_eval
+import trajectory
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -174,7 +175,8 @@ def evaluate(header, events, cases=CASES):
                 calls=calls, repeats=repeats, tokens=tokens, focused=focused,
                 output=metrics.summed(usage,"completion") if tokens is not None else None,
                 review=review_at is not None, review_tokens=total(usage[review_at:]) if review_at is not None else 0,
-                case=case["id"] if case else None, verified=verified, flags=sorted(set(flags)))
+                case=case["id"] if case else None, verified=verified, flags=sorted(set(flags)),
+                **trajectory.capture(events))
 
 
 def read_session(path, since, cases=CASES):
