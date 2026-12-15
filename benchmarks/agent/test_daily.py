@@ -58,6 +58,13 @@ class DailyBenchTests(unittest.TestCase):
             dict(single=True,files=False,opened=False),dict(single=False,files=True,opened=True),
             dict(single=False,files=False,opened=False),None,None])
 
+    def test_reference_summary_counts_overlaps_and_keeps_unknowns(self):
+        refs = runner.python_refs([dict(tool="run_python",input=dict(code=code)) for code in
+                                   ("print(FILES,open('a'))", "print(SOURCE_TEXT)", "42", "(")])
+        data = [{},dict(python_refs=None),dict(python_refs=[]),dict(python_refs=refs)]
+        self.assertEqual(runner.reference_summary(data),dict(tracked=2,missing_sessions=2,
+            calls=4,unknown_calls=1,single=1,files=1,opened=1,none=1))
+
     def test_python_payloads_are_counts_only(self):
         calls = [{"tool":"read","input":{}},
                  {"tool":"mcp__agent_tools__run_python","input":{"code":"x=[1, 2,0xff,4]"}},
@@ -834,6 +841,51 @@ class DailyBenchTests(unittest.TestCase):
                         self.assertEqual(row["total_tokens"], row["input_tokens"]+row["all_output_tokens"])
             return rows
         cohort = set(runner.ARCHIVE + cases.NAMES + cases.CHALLENGE + cases.TRANSFER)
+        one_dir = root/"single-20261215"
+        all_rows = []
+        for name,expected in (("archive",runner.ARCHIVE),("source-data",cases.SOURCE_DATA),
+                              ("source-check",cases.SOURCE_CHECK),("source-transfer",cases.SOURCE_TRANSFER)):
+            group = records("single",name,2*len(expected))
+            order = [(n,a,1) for j,n in enumerate(expected)
+                     for a in (("static-json","single") if j%2==0 else ("single","static-json"))]
+            self.assertEqual([(r["case"],r["arm"],r["round"]) for r in group],order)
+            self.assertEqual(runner.paired_summary(group)["pairs"],len(expected))
+            all_rows.extend(group)
+        daily = records("single","daily",len(cases.NAMES))
+        self.assertEqual({(r["case"],r["arm"]) for r in daily},{(c,"single") for c in cases.NAMES})
+        cov = json.loads((one_dir/"coverage.json").read_text(encoding="utf8"))
+        self.assertEqual(cov["eligible"],list(cases.WEB_STATIC[2:]))
+        self.assertEqual(cov["skipped"],list(cases.WEB_STATIC[:2]))
+        web = records("single","web",len(cov["eligible"]))
+        self.assertEqual([r["case"] for r in web],cov["eligible"])
+        self.assertTrue(all(r["revision"]==24 and r["arm"]=="single" and r["listed"]
+                            and r["exclusive_sources"] for r in web))
+        approvals = [json.loads(line) for line in (one_dir/"web-approvals.jsonl")
+                     .read_text(encoding="utf8").splitlines()]
+        for counts,row in zip(approvals,web,strict=True):
+            self.assertEqual(set(counts),{"case","arm","requested","rejected","wait_ms"})
+            self.assertEqual((counts["arm"],counts["case"]),("single",row["case"]))
+            self.assertEqual(counts["requested"],row["approval_requests"])
+            self.assertEqual(counts["requested"],counts["rejected"])
+        descriptions = [json.loads(line) for line in (one_dir/"tool-headers.jsonl").read_text(encoding="utf8").splitlines()]
+        self.assertEqual(len(descriptions),13)
+        self.assertEqual(len({(r["case"],r["arm"]) for r in descriptions}),13)
+        for item in descriptions:
+            self.assertEqual(set(item),{"case","arm","headers"})
+            self.assertIn((item["case"],item["arm"]),[(r["case"],r["arm"]) for r in all_rows])
+            self.assertIn(item["headers"][0],("none","base"))
+            self.assertEqual(item["headers"][1:],["single" if item["arm"]=="single" else "files"])
+        for row in all_rows + daily + web:
+            n = (row["tools"] if "tools" in row else row["calls"]).count("run_python")
+            self.assertEqual(len(row["python_refs"]),n)
+            self.assertEqual(len(row["python_payloads"]),n)
+            for ref in row["python_refs"]:
+                if ref is not None:
+                    self.assertEqual(set(ref),{"files","single","opened"})
+                    self.assertTrue(all(type(v) is bool for v in ref.values()))
+            for item in row["python_payloads"]:
+                if item is not None:
+                    self.assertEqual(set(item),{"chars","integer_run"})
         static_dir = root/"static-json-20261215"
         for name,expected,rounds in (("source-data",cases.SOURCE_DATA,2),("source-check",cases.SOURCE_CHECK,1)):
             group = records("static-json",name,2*len(expected)*rounds)

@@ -843,6 +843,27 @@ def source_request_counts(group):
                 missing_scope=sum("exclusive_sources" not in r for r in rows))
 
 
+def reference_summary(group):
+    """Count lexical reads per call. Never infer execution or file access."""
+    result = dict(tracked=0, missing_sessions=0, calls=0, unknown_calls=0,
+                  single=0, files=0, opened=0, none=0)
+    for row in group:
+        refs = row.get("python_refs")
+        if not isinstance(refs,list):
+            result["missing_sessions"] += 1
+            continue
+        result["tracked"] += 1
+        result["calls"] += len(refs)
+        for ref in refs:
+            if ref is None:
+                result["unknown_calls"] += 1
+                continue
+            for name in ("single","files","opened"):
+                result[name] += ref[name]
+            result["none"] += not any(ref.values())
+    return result
+
+
 def text_input_summary(group):
     """Keep unobserved attempts separate from verified zero transfers."""
     rows = [r for r in group if "text_input" in r]
@@ -894,6 +915,7 @@ def summarize(rows):
                            review_generations=review_generation_costs(group),
                            source_requests=source_request_counts(group),
                            text_inputs=text_input_summary(group),
+                           python_refs=reference_summary(group),
                            reads=read_summary(group),
                            seconds_per_success=round(sum(r["seconds"] for r in group)/wins, 2) if wins else None,
                            consistent=sum(all(r["passed"] for r in items) for items in by_task.values()),
@@ -1047,6 +1069,7 @@ def web_pairs(rows):
                     steps=sum(r["steps"] for r in subset),calls=sum(len(r["tools"]) for r in subset),
                     repeats=sum(r["repeats"] for r in subset),reviews=sum(r["review"] for r in subset),
                     text_inputs=text_input_summary(subset),
+                    python_refs=reference_summary(subset),
                     python_sequences=python_sequences(subset),
                     calculations=calculation_summary(subset),
                     envelopes=envelope_summary(subset),

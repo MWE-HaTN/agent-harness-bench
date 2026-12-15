@@ -1,0 +1,13 @@
+{"case":"display_table","arm":"static-json","headers":["base","files"]}
+{"case":"display_table","arm":"single","headers":["base","single"]}
+{"case":"delay_buckets","arm":"single","headers":["base","single"]}
+{"case":"delay_buckets","arm":"static-json","headers":["base","files"]}
+{"case":"grading_window","arm":"static-json","headers":["none","files"]}
+{"case":"capacity_plan","arm":"static-json","headers":["none","files"]}
+{"case":"capacity_plan","arm":"single","headers":["none","single"]}
+{"case":"latency_rollup","arm":"single","headers":["none","single"]}
+{"case":"uptime_dashboard","arm":"static-json","headers":["none","files"]}
+{"case":"uptime_dashboard","arm":"single","headers":["none","single"]}
+{"case":"exam_appeals","arm":"single","headers":["none","single"]}
+{"case":"exam_appeals","arm":"static-json","headers":["none","files"]}
+{"case":"research_trials","arm":"static-json","headers":["base","files"]}

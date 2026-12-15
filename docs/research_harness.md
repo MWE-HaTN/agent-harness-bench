@@ -217,6 +217,8 @@ Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay 
 <a id="nghien-cuu-hang-ngay"></a>
 ### Giảm công cụ và chi phí tự kiểm trên công việc hàng ngày
 
+**[Guard 24, 28 phiên mới](../results/published/single-20261215/REPORT.md)**. Mô tả công cụ đã thay đổi trong cả sáu phiên ứng viên có bản ghi tiêu đề yêu cầu. Qwen tham chiếu `SOURCE_TEXT` ở 1/16 lệnh Python trên các cặp CLI và 4/4 lệnh Web. Mười cặp giảm 24,9% thời gian và 8,5% token, cùng đạt 9/10 toàn quá trình. Riêng tám cặp cùng đạt, token giảm 0,5%, tăng 1,3% sau trừ đọc cache. Trong một phiên tính toán, tự kiểm tốn 26.624 token sau khi đã khắc phục lỗi và trả lại nguyên câu đúng. Cần đo việc sử dụng dữ liệu thực và ghi lại quyết định tự kiểm trước khi thay đổi cơ chế mặc định.
+
 **[Guard 23 trên 26 phiên](../results/published/static-json-20261215/REPORT.md).** Tám cặp CLI cho cùng 8/8 đáp án đúng khi giao. Bản 23 đạt 8/8 theo bộ chấm CLI, bản 22 đạt 7/8. Nếu tính thêm điều kiện không có lỗi công cụ, cả hai cùng 6/8. Thời gian giảm 3,8%, token giảm 21,9% nhưng lượt chậm nhất tăng 29,36 giây. Một lần sinh cuối dùng 18.253 token cho 38 ký tự hiển thị. Chỉ đếm bước không phản ánh được chi phí này. Web đạt 2/3 vì một lỗi kiểm tra dữ liệu dù câu trả lời đúng.
 
 **[Guard 22 trên 24 phiên](../results/published/source-text-20261215/REPORT.md).** Ở bài JavaScript cũ, đối chứng chép dãy 508 số hai lần rồi hết giờ. Phiên có văn bản nguồn trong bộ nhớ chỉ cần một lệnh và đạt trong 50,17 giây. Ba bài mới vẫn chỉ đạt 2/3 ở cả hai nhánh. Một bài chép lại dãy 240 số hai lần dù đã có dữ liệu. Hai đáp án C++ đúng nội dung đều bị loại vì dấu Markdown. Cần phân biệt khả năng cung cấp dữ liệu với việc model có thật sự dùng nó.
