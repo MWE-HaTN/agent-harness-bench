@@ -59,14 +59,14 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in range(10,21) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,22) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
     requests = []
     mode = ready.get("sourceClause", False)
-    if (mode not in (False, True, "first") or mode and ready["revision"]<18
-            or mode=="first" and ready["revision"]<19):
+    if (mode not in (False, True, "first", "records") or mode and ready["revision"]<18
+            or mode=="first" and ready["revision"]<19 or mode=="records" and ready["revision"]<21):
         raise ValueError("Unexpected source policy for this guard revision")
     for name in names:
         prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
@@ -167,7 +167,7 @@ def source_audit(trace, arm, reviewed):
         raise RuntimeError("Missing source restriction")
     if arm in daily_eval.REVIEW_MODES:
         allowed = {"clean","error","format","unavailable","incomplete","trajectory"}
-        if arm=="retry":
+        if daily_eval.REVIEW_MODES[arm]=="retry":
             allowed.update(("retried","limit"))
         if guard.get("sourceReview") not in allowed:
             raise RuntimeError("Missing review decision")
@@ -275,10 +275,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
+    parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
-    if (args.followup or args.field_check) and args.arm not in daily_eval.SOURCE_ARMS:
+    if args.event_logs and (args.followup or args.field_check):
+        parser.error("Run event exports separately")
+    if (args.followup or args.field_check or args.event_logs) and args.arm not in daily_eval.SOURCE_ARMS:
         parser.error("Additional Web suites require explicit source restrictions")
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
@@ -312,6 +315,8 @@ def main():
         requested = daily_cases.REQUESTS + (daily_cases.FOLLOWUP if args.followup else ())
         if args.field_check:
             requested += daily_cases.FIELD_CHECK
+        if args.event_logs:
+            requested = daily_cases.EVENT_LOGS
         names = eligible_requests(seed, ready, requested)
         coverage = dict(eligible=names,skipped=[name for name in requested if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")

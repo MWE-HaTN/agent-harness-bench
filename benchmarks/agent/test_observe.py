@@ -96,6 +96,17 @@ class TraceTests(unittest.TestCase):
         """
         subprocess.run(["node","--input-type=module","-e",script],check=True,timeout=10)
 
+    def test_record_policy_only_submits_complete_lists(self):
+        ready = dict(revision=21,explicitSources=True,fileFocus=True,dailyFocus="legacy",
+                     listedReads="direct",readFirst=True,sourceClause="records")
+        cases = web_eval.daily_cases
+        names = cases.EVENT_LOGS
+        self.assertEqual(web_eval.eligible_requests("fresh",ready,names),list(names))
+        prior = dict(ready,sourceClause="first")
+        self.assertEqual(web_eval.eligible_requests("fresh",prior,names),list(names[1:]))
+        with self.assertRaises(ValueError):
+            web_eval.eligible_requests("fresh",dict(ready,revision=20),names)
+
     def test_first_sentence_policy_recognizes_all_strict_web_fixtures(self):
         ready = dict(revision=19,explicitSources=True,fileFocus=True,dailyFocus="legacy",
                      listedReads="direct",readFirst=True,sourceClause="first")
