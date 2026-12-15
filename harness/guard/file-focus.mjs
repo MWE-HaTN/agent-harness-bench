@@ -103,10 +103,23 @@ function readList(message, intro = /(?:chỉ đọc|only read|read only)\s+/iu) 
 
 // A direct, exclusive list of local data sources can stand on its own.
 // Preserve the normal catalog for discovery, mixed work and ambiguous text.
+const sourceIntro = /^\s*(?:chỉ (?:đọc|(?:sử dụng|dùng)(?: dữ liệu)? (?:trong|từ))|dựa (?:duy nhất|hoàn toàn) vào|read only|only read|use only(?: data from)?|based only on)\s+/iu
 function explicitInputs(message, outputKeys=false, sourceClause=false) {
   if (message?.source?.kind !== 'user' || message.content?.length !== 1 ||
       message.content[0].type !== 'text') return
   let text = message.content[0].text
+  if (sourceClause === 'first') {
+    // A complete exclusive first sentence is a ceiling on file access.
+    // Later syntax (including paths, examples and output notation) may
+    // neither expand its permissions nor restore the unrestricted catalog.
+    const boundary = text.search(/\.(?=\s)/u)
+    if (boundary > 0 && boundary < 2400 && jsonOutput(text)) {
+      const head = text.slice(0,boundary+1)
+      const files = readList({content:[{text:head}]},sourceIntro)
+      if (files) return [...new Set(files)]
+    }
+    return
+  }
   if (text.length > 2400 || /[\x60$@<>]|https?:|www\./iu.test(text)) return
   if (sourceClause) {
     // Only the first sentence can grant reads. Interpret numeric intervals
@@ -123,7 +136,7 @@ function explicitInputs(message, outputKeys=false, sourceClause=false) {
   if (/\b(?:api|online|web|browser|internet|network|search|git|shell|powershell|terminal|npm|plugin|skill|subagent|run|execute|script|python|sql|excel|command|tools?)\b/iu.test(text)) return
   if (/tra cứu|tìm kiếm|trình duyệt|mạng|công cụ|chạy |gửi |đăng |sửa |tạo |cập nhật |xóa |xoá |lưu (?:vào|ra|tệp|file)|ghi (?:vào|ra|đè|tệp|file)|viết (?:vào|ra|tệp|file)/iu.test(text)) return
   if (/\b(?:write|save|send|create|upload|download|delete|update|modify|edit|patch|append|rename|move|copy)\b/iu.test(text)) return
-  const intro = /^\s*(?:chỉ (?:đọc|(?:sử dụng|dùng)(?: dữ liệu)? (?:trong|từ))|dựa (?:duy nhất|hoàn toàn) vào|read only|only read|use only(?: data from)?|based only on)\s+/iu
+  const intro = sourceIntro
   if (!intro.test(text) || !jsonOutput(text)) return
   if (outputKeys || sourceClause) {
     // A slash between two identifiers in the final JSON output specification
@@ -196,7 +209,8 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     release(agent)
     if (agent.model?.current()?.provider !== 'strata-local') return
     const original = daily ? taskScope(message, daily) : undefined
-    const exclusive = !original && daily && listedReads === 'direct' && explicitSources
+    const exclusive = (!original || (sourceClause === 'first' && original === 'read')) &&
+        daily && listedReads === 'direct' && explicitSources
       ? explicitInputs(message, outputKeys, sourceClause) : undefined
     const scope = exclusive ? 'read' : original
     if (!scope && !offlineFiles(message)) return
@@ -206,7 +220,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const files = exclusive ?? (listedReads && scope === 'read' ? readList(message) : undefined)
     const dataOnly = !!files && listedReads === 'data' &&
       !/\b(?:python|run_python|script|code)\b/iu.test(message.content[0].text)
-    const skipSearch = files && (listedReads === 'direct' || listedReads === 'data') &&
+    const skipSearch = (exclusive && sourceClause === 'first') || files && (listedReads === 'direct' || listedReads === 'data') &&
       !/\b(?:grep|search|pattern|regex|match|filter|find)\b|tìm|lọc|khớp|biểu thức chính quy/iu.test(message.content[0].text)
     const allow = tools.getAll(agent).map(t => t.name).filter(name => scope
       ? scopedTools[scope].includes(name) && !(files && name === 'glob') && !(skipSearch && name === 'grep')

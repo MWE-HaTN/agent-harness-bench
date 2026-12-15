@@ -35,10 +35,23 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
     await editor.click()
     await page.keyboard.insertText(input.prompt)
     await page.getByRole('button',{name:'Send message',exact:true}).click()
-    const stop = page.locator('[aria-label="Stop generation"],[aria-label="Stop response"],[aria-label="Stop"]').first()
+    const stop = page.locator('[aria-label="Stop generating"],[aria-label="Stop generation"],[aria-label="Stop response"],[aria-label="Stop"]').first()
     await stop.waitFor({state:'visible',timeout:5000}).catch(()=>{})
     await page.waitForTimeout(1500)
-    await stop.waitFor({state:'hidden',timeout:182000})
+    // A read-only trial cannot approve extra permissions. Only reject on the
+    // page that this process opened, while the exact synthetic prompt is shown.
+    const trialURL = page.url()
+    const reject = page.getByRole('button',{name:'Reject',exact:true})
+    const deadline = Date.now()+182000
+    while (await stop.isVisible()) {
+      if (Date.now()>=deadline) throw Error('turn timeout')
+      if (await reject.count()===1 && await reject.isVisible()) {
+        const shown = (await page.locator('body').innerText()).replace(/\s+/gu,' ')
+        if (page.url()!==trialURL || !shown.includes(input.prompt.replace(/\s+/gu,' '))) throw Error('unexpected session')
+        await reject.click({timeout:2000})
+      }
+      await page.waitForTimeout(350)
+    }
   } finally { await browser.close() }
 })().catch(()=>{process.exitCode=1})
 """
@@ -46,13 +59,15 @@ const input = JSON.parse(fs.readFileSync(0,'utf8'))
 
 def eligible_requests(seed, ready, names=daily_cases.REQUESTS):
     """Only submit requests whose tool boundary matches every fixture on the shared Web workspace."""
-    if not (ready.get("revision") in (10,11,12,13,14,15,16,17,18) and ready.get("explicitSources") and ready.get("fileFocus")
+    if not (ready.get("revision") in range(10,20) and ready.get("explicitSources") and ready.get("fileFocus")
             and ready.get("dailyFocus")=="legacy" and ready.get("listedReads")=="direct"
             and ready.get("readFirst")):
         raise ValueError("Unverified Web source restriction")
     requests = []
-    if ready.get("sourceClause") and ready.get("revision")!=18:
-        raise ValueError("Source clause handling requires Guard 18")
+    mode = ready.get("sourceClause", False)
+    if (mode not in (False, True, "first") or mode and ready["revision"]<18
+            or mode=="first" and ready["revision"]<19):
+        raise ValueError("Unexpected source policy for this guard revision")
     for name in names:
         prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
         question, files, *_ = daily_cases.with_prefix(name,prefix)
@@ -65,7 +80,7 @@ const tools = {getAll:()=>["read","write","glob","skill","mcp__agent_tools__run_
   restrict:()=>()=>{}}
 const agent = {ctx:{tools},session:{},model:{current:()=>({provider:"strata-local"})}}
 const active = installFileFocus({on:(n,fn)=>{hooks[n]=fn}},"inline","legacy","direct",false,true,false,true,
-                                false,false,process.argv[1]==="1",process.argv[2]==="1")
+                                false,false,process.argv[1]==="1",JSON.parse(process.argv[2]))
 const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
   const message = {source:{kind:"user"},content:[{type:"text",text}]}
   hooks["agent/inbox/claimed"]({agent,message,turn:1})
@@ -77,7 +92,7 @@ const matches = JSON.parse(readFileSync(0,"utf8")).map(([text,files])=>{
 process.stdout.write(JSON.stringify(matches))
 """
     run = subprocess.run(["node","--input-type=module","-e",check,"1" if ready.get("outputKeys") else "0",
-                          "1" if ready.get("sourceClause") else "0"],
+                          json.dumps(mode)],
                          input=json.dumps(requests).encode(),
                          cwd=observe.ROOT,capture_output=True,check=True,timeout=15)
     checks = json.loads(run.stdout)
@@ -237,6 +252,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                           regression=first is True and not correct,rescued=first is False and correct,
                           review_tokens=info["review_tokens"])
         return dict(case=name, arm=arm, revision=ready["revision"], verified_rules=True,
+                    approval_requests=sum(e["type"]=="approval/asked" for e in turn),
                     exclusive_sources=bool(guard.get("exclusive")),
                     listed=bool(guard.get("listed")), opened=guard.get("opened"),
                     read_guard=guard.get("readGuard"), omitted_ui_chars=guard.get("omittedUiChars",0),
@@ -256,10 +272,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
+    parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
-    if args.followup and args.arm not in daily_eval.SOURCE_ARMS:
-        parser.error("--followup requires explicit source restrictions")
+    if (args.followup or args.field_check) and args.arm not in daily_eval.SOURCE_ARMS:
+        parser.error("Additional Web suites require explicit source restrictions")
     workspace = args.workspace.resolve(strict=True)
     if workspace.name!="default-workspace" or not workspace.is_dir():
         parser.error("Select the server's default-workspace")
@@ -277,7 +294,7 @@ def main():
             and ready.get("reviewSources",False) == review_mode
             and bool(ready.get("bareJson")) == (args.arm in daily_eval.BARE_ARMS)
             and bool(ready.get("outputKeys")) == (args.arm=="combined")
-            and bool(ready.get("sourceClause")) == (args.arm=="clause")
+            and ready.get("sourceClause",False) == daily_eval.CLAUSE_MODES.get(args.arm,False)
             and bool(ready.get("explicitSources")) == (args.arm in daily_eval.SOURCE_ARMS)):
         parser.error("Guard settings do not match the requested arm")
     rules = (root/"harness/SYSTEM.md").read_text(encoding="utf8").strip()
@@ -290,6 +307,8 @@ def main():
     names = daily_cases.WEB_TASKS
     if args.arm in daily_eval.SOURCE_ARMS:
         requested = daily_cases.REQUESTS + (daily_cases.FOLLOWUP if args.followup else ())
+        if args.field_check:
+            requested += daily_cases.FIELD_CHECK
         names = eligible_requests(seed, ready, requested)
         coverage = dict(eligible=names,skipped=[name for name in requested if name not in names])
         (path.parent/"coverage.json").write_text(json.dumps(coverage),encoding="utf8")

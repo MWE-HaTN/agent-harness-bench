@@ -64,6 +64,16 @@ class TraceTests(unittest.TestCase):
                 path.write_bytes(json.dumps(dict(row,**diff)).encode())
                 self.assertIsNone(web_eval.transport_counts(path,0,["run_python"]))
 
+    def test_first_sentence_policy_recognizes_all_strict_web_fixtures(self):
+        ready = dict(revision=19,explicitSources=True,fileFocus=True,dailyFocus="legacy",
+                     listedReads="direct",readFirst=True,sourceClause="first")
+        cases = web_eval.daily_cases
+        names = cases.REQUESTS + cases.FOLLOWUP + cases.FIELD_CHECK
+        self.assertEqual(web_eval.eligible_requests("fresh",ready,names),list(names))
+        for change in (dict(revision=18),dict(sourceClause="unknown")):
+            with self.assertRaises(ValueError):
+                web_eval.eligible_requests("fresh",ready|change,names)
+
     def test_post_freeze_web_sources_require_matching_policy(self):
         ready = dict(revision=18,explicitSources=True,fileFocus=True,dailyFocus="legacy",
                      listedReads="direct",readFirst=True,sourceClause=True)

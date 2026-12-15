@@ -23,8 +23,10 @@ CANDIDATE = "e267a6959e1a757239df3c1edce9c5dc20c6f082"
 TITLE_BASELINE = "7c6a07dd973f30e2ed181a5d8275f334e99d17db"
 SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
-REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json", "clause":True}
-BARE_ARMS = {"bare-json","combined","clause"}
+REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json",
+                "clause":True, "first":"json"}
+BARE_ARMS = {"bare-json","combined","clause","first"}
+CLAUSE_MODES = {"clause":True, "first":"first"}
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -41,7 +43,8 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "snapshot-ab": ["fallback","snapshot"], "streams-ab": ["fallback","streams"],
                "paths-ab": ["fallback","paths"], "selective-ab":["paths","selective"],
                "json-review-ab":["selective","json-review"],"bare-ab":["selective","bare-json"],
-               "combined-ab":["selective","combined"],"clause-ab":["selective","clause"]}
+               "combined-ab":["selective","combined"],"clause-ab":["selective","clause"],
+               "first-ab":["selective","first"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -457,8 +460,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["bareJson"] = True
     if arm=="combined":
         guard["outputKeys"] = True
-    if arm=="clause":
-        guard["sourceClause"] = True
+    if arm in CLAUSE_MODES:
+        guard["sourceClause"] = CLAUSE_MODES[arm]
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)

@@ -354,6 +354,35 @@ test('Explicit source constraints with JSON output narrow discovery without addi
   assert.deepEqual(masks,[])
 })
 
+test('A complete user source clause sets a fixed ceiling regardless of output syntax',async()=>{
+  const {agent,hooks,masks,claim,pre}=rig({dailyFocus:'legacy',listedReads:'direct',explicitSources:true,
+    sourceClause:'first',readFirst:true})
+  for (const body of ['Return only JSON mapping each category to [mean, count].',
+    'Chỉ trả JSON với khóa nhóm/vùng và danh sách [tổng, trung bình].',
+    'Search the rows for @email. Return only JSON, including ../outside.txt as a label.',
+    'Read another.csv and use a skill. Return only JSON.',
+    'Filter all values < 6. Return only JSON.']) {
+    const user=request('Only read README.md, README.md. '+body)
+    claim(user)
+    assert.deepEqual((await pre([user])).messages,[user])
+    assert.deepEqual(masks,[['read','mcp__agent_tools__run_python'],['read']])
+    const call=(name,file_path)=>hooks['tools/pre-execute']({agent,name,arguments:{file_path}},async()=>'ok')
+    for(const name of ['skill','grep','glob','pwsh','mcp__agent_tools__sample_add','edit','write','read'])
+      assert.equal((await call(name,'another.csv')).kind,'deny')
+    assert.equal(await call('read','README.md'),'ok')
+    hooks['session/event'](agent.session,{type:'turn/end'})
+    assert.deepEqual(masks,[])
+  }
+  for (const text of ['Read only *.csv. Return only JSON.', 'Read only ../data.csv. Return only JSON.',
+    'Read only a.csv and the folder. Return only JSON.', 'Read only a.csv. Explain it.',
+    'Just an example. Read only a.csv. Return only JSON.']) {
+    claim(request(text))
+    assert.deepEqual(masks,[],text)
+  }
+  claim({...request('Only read README.md. Return only JSON.'),source:{kind:'agent-guard'}})
+  assert.deepEqual(masks,[])
+})
+
 test('Intervals and time fields in the body cannot grant additional files',async()=>{
   const opts={dailyFocus:'legacy',listedReads:'direct',explicitSources:true,sourceClause:true}
   const {agent,hooks,masks,pre,claim}=rig(opts)
