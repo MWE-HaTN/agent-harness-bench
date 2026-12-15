@@ -26,9 +26,9 @@ TITLE_BASELINE = "7c6a07dd973f30e2ed181a5d8275f334e99d17db"
 SCOPE_TRIAL = ROOT / "results/published/scope-20261215/rules.txt"
 RULES_PAIR = {"previous": "legacy", "candidate": "legacy"}
 REVIEW_MODES = {"selective":True, "json-review":"json", "bare-json":True, "combined":"json",
-                "clause":True, "first":"json", "retry":"retry", "records":"retry", "source-text":"retry","static-json":"retry"}
-BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json"}
-CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records","static-json":"records"}
+                "clause":True, "first":"json", "retry":"retry", "records":"retry", "source-text":"retry","static-json":"retry","single":"retry"}
+BARE_ARMS = {"bare-json","combined","clause","first","retry","records","source-text","static-json","single"}
+CLAUSE_MODES = {"clause":True, "first":"first", "retry":"first", "records":"records","source-text":"records","static-json":"records","single":"records"}
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 LIVE_POLICIES = {**POLICIES, "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
@@ -47,7 +47,8 @@ EXPERIMENTS = {"listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "boun
                "json-review-ab":["selective","json-review"],"bare-ab":["selective","bare-json"],
                "combined-ab":["selective","combined"],"clause-ab":["selective","clause"],
                "first-ab":["selective","first"],"retry-ab":["first","retry"],"records-ab":["retry","records"],
-               "source-text-ab":["records","source-text"],"static-json-ab":["source-text","static-json"]}
+               "source-text-ab":["records","source-text"],"static-json-ab":["source-text","static-json"],
+               "single-ab":["static-json","single"]}
 WEB_POLICIES = [*EXPERIMENTS.values(), ["fallback","json-ui"]]
 
 
@@ -443,6 +444,27 @@ def repeat_reads(calls):
     return {"reread_without_write": same, "reread_after_write_call": after}
 
 
+def python_refs(calls):
+    """Count syntax only, never execute or retain the submitted code."""
+    import ast
+    result = []
+    for call in calls:
+        if call["tool"].removeprefix("mcp__agent_tools__") != "run_python":
+            continue
+        code = (call.get("input") or {}).get("code")
+        if not isinstance(code,str) or len(code)>65536:
+            result.append(None)
+            continue
+        try:
+            tree = ast.parse(code)
+        except (SyntaxError,ValueError,RecursionError,OverflowError):
+            result.append(None)
+            continue
+        names = {n.id for n in ast.walk(tree) if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load)}
+        result.append(dict(single="SOURCE_TEXT" in names,files="FILES" in names,opened="open" in names))
+    return result
+
+
 def python_payloads(calls):
     """Estimate literal transcription from tool inputs, without retaining any content."""
     result = []
@@ -484,8 +506,9 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["outputKeys"] = True
     if arm in CLAUSE_MODES:
         guard["sourceClause"] = CLAUSE_MODES[arm]
-    if arm in ("source-text","static-json"):
-        guard["staticText"] = "json" if arm=="static-json" else True
+    static_modes = {"source-text":True,"static-json":"json","single":"single"}
+    if arm in static_modes:
+        guard["staticText"] = static_modes[arm]
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
@@ -513,8 +536,10 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         grade_json = lambda text: spec["grade"](text,ev,ws)
     draft, prior, errors, syntax_errors = events_summary(events, times, grade_json=grade_json)
     calls = ev["calls"]
-    if arm in ("records","source-text","static-json"):
+    if arm in ("records",*static_modes):
         times["python_payloads"] = python_payloads(calls)
+        if arm in ("static-json","single"):
+            times["python_refs"] = python_refs(calls)
     names = [c["tool"] for c in calls]
     signature = [(c["tool"], json.dumps(c["input"], sort_keys=True)) for c in calls]
     skills = [c["input"].get("name", c["input"].get("skill", "")) for c in calls if c["tool"] == "skill"]

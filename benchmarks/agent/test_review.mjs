@@ -140,12 +140,12 @@ test('Delay read-only review, keep mixed-tool review', async () => {
 import { installFileFocus, offlineFiles, taskScope } from '../../harness/guard/file-focus.mjs'
 import { readText } from '../../harness/guard/read-text.mjs'
 
-function textRig(files=['a.csv'],streams=false) {
+function textRig(files=['a.csv'],streams=false,singleText=false) {
   let tool, live=true
   const name = 'mcp__agent_tools__run_python'
   const agent = {ctx:{tools:{get:()=>({name,execute:args=>args}),
     register(def){tool=def;return ()=>{tool=undefined}}}}}
-  const state={files,permitted:[name]}
+  const state={files,permitted:[name],singleText}
   const cache=readText(agent,state,()=>live,streams)
   function read(file, value={}, options={}) {
     const exec={name:'read',token:{},agent,arguments:{file_path:file}}
@@ -257,6 +257,17 @@ test('Static JSON delivery requires a bare answer request, not a change of permi
     for await (const part of resp) data.push(part)
     assert.equal(data[1].text,unbox?'{"n":7}':raw)
     hooks['session/event'](session,{type:'turn/end'})
+  }
+})
+
+test('A direct text variable is advertised only with one complete, opted-in path input',()=>{
+  for (const [names,enabled,exposed] of [[['a.ts'],true,true],[['a.ts'],false,false],[['a.csv','b.csv'],true,false]]) {
+    const r=textRig(names,'paths',enabled)
+    for(const name of names) r.read(name,{path:fileURLToPath(new URL('./'+name,import.meta.url))})
+    assert.equal(r.tool.description.includes('SOURCE_TEXT'),exposed)
+    const result=r.tool.execute({code:'print(0)'},{agent:r.agent})
+    assert.equal(result._turn_text.single===true,exposed)
+    assert.deepEqual(Object.keys(result._turn_text.text),names)
   }
 })
 

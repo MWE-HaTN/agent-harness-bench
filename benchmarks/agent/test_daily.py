@@ -50,6 +50,14 @@ class DailyBenchTests(unittest.TestCase):
         self.assertEqual(runner.calculation_summary(rows),dict(tracked=3,missing=1,calls=2,
             during_review=1,outcomes=dict(matches=1,other_json=1,not_json=0,error=0,unknown=0)))
 
+    def test_reference_counts_are_syntax_only(self):
+        calls = [dict(tool="read",input={})]+[dict(tool="mcp__agent_tools__run_python",input={"code":s})
+                for s in ("print(SOURCE_TEXT)", "print(FILES,open('a'))", "x='FILES' # open\nSOURCE_TEXT = x",
+                          "print(", "x"*65537)]
+        self.assertEqual(runner.python_refs(calls),[
+            dict(single=True,files=False,opened=False),dict(single=False,files=True,opened=True),
+            dict(single=False,files=False,opened=False),None,None])
+
     def test_python_payloads_are_counts_only(self):
         calls = [{"tool":"read","input":{}},
                  {"tool":"mcp__agent_tools__run_python","input":{"code":"x=[1, 2,0xff,4]"}},

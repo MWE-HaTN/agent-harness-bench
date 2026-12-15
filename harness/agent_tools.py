@@ -215,9 +215,11 @@ def _text_input(payload):
     contract = ENV("AGENT_TOOLS_PYTHON_CONTRACT")
     files = payload
     if contract == "paths":
-        if type(payload) is not dict or set(payload)!={"text","aliases"}:
+        if type(payload) is not dict or set(payload) not in ({"text","aliases"},{"text","aliases","single"}):
             raise ValueError("Invalid input envelope")
         files = payload["text"]
+        if "single" in payload and (payload["single"] is not True or type(files) is not dict or len(files)!=1):
+            raise ValueError("Invalid single text input")
     if (contract not in ("snapshot","streams","paths") or MODE != "host"
             or type(files) is not dict or not 1 <= len(files) <= 16):
         raise ValueError("Invalid text input")

@@ -29,9 +29,10 @@ export function readText(agent, state, current, streams=false, names=state.files
   const data = new Map()
   const aliases = new Map()
   const paths = streams === 'paths'
+  const single = paths && files.size === 1 && state.singleText === true
   function payload() {
     const text = Object.fromEntries(data)
-    return paths ? {text, aliases:Object.fromEntries(aliases)} : text
+    return paths ? {text, aliases:Object.fromEntries(aliases), ...(single ? {single:true} : {})} : text
   }
   const pending = new Map()
   const stats = state.textInput = {ready:false, calls:0, count:0}
@@ -48,7 +49,11 @@ export function readText(agent, state, current, streams=false, names=state.files
   function register() {
     const base = tools.get(python, agent)
     if (!base?.execute || base.name !== python || !state.permitted.includes(python)) return clear()
-    const description = streams
+    const description = single
+      ? 'Python 3.14. SOURCE_TEXT là biến str có sẵn chứa toàn bộ văn bản vừa đọc, ngắt dòng LF. ' +
+        'FILES và open(tên) chỉ đọc bản trong bộ nhớ. Không truy cập workspace, mạng, tiến trình con, DLL ' +
+        'hoặc thực thi nội dung tệp. In bằng print().'
+      : streams
       ? 'Python 3.14. FILES chứa văn bản đã đọc. open(tên) chỉ đọc bản trong bộ nhớ theo đúng tên' +
         (paths ? ' hoặc đường dẫn đã đọc' : '') + ', UTF-8, dòng cách nhau bằng LF. ' +
         'Không truy cập workspace, mạng, tiến trình con, DLL hoặc thực thi nội dung tệp. In bằng print().'

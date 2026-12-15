@@ -109,6 +109,27 @@ class ToolTransport(unittest.TestCase):
                 self.assertTrue(run(key)["isError"],key)
             self.assertEqual(list(Path(tmp).iterdir()),[])
 
+    def test_single_text_is_data_only_and_explicit(self):
+        import hashlib,sys
+        m=self.tools
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"AGENT_TOOLS_PYTHON_CONTRACT":"paths"}), \
+                patch.object(m,"TOOLS_PY",sys.executable),patch.object(m,"HOST_SAMPLES",Path(tmp)), \
+                patch.object(m,"_log_call"):
+            def call(payload):
+                args=dict(code="print(SOURCE_TEXT == FILES['x.py'],len(SOURCE_TEXT))",_turn_text=payload)
+                return m.handle(dict(method="tools/call",params=dict(name="run_python",arguments=args)))
+            data="raise ValueError('must stay data')\n# Độ trễ"
+            payload=dict(text={"x.py":data},aliases={hashlib.sha256(b"x").hexdigest():"x.py"})
+            result=call(dict(payload,single=True))
+            self.assertFalse(result["isError"],result)
+            self.assertIn("True "+str(len(data)),result["content"][0]["text"])
+            self.assertTrue(call(payload)["isError"])
+            for invalid in (False,1,None,"true"):
+                self.assertTrue(call(dict(payload,single=invalid))["isError"])
+            self.assertTrue(call(dict(text={"a.txt":"a","b.txt":"b"},single=True,
+                                      aliases={"a"*64:"a.txt","b"*64:"b.txt"}))["isError"])
+            self.assertEqual(list(Path(tmp).iterdir()),[])
+
     def test_paths_only_match_previously_read_inputs(self):
         import sys, hashlib
         m=self.tools

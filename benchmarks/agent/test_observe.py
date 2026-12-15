@@ -102,6 +102,10 @@ class TraceTests(unittest.TestCase):
                      staticText="json",textInput="paths")
         names = web_eval.daily_cases.WEB_STATIC
         self.assertEqual(web_eval.eligible_requests("fresh",ready,names),list(names[2:]))
+        self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,revision=24,staticText="single"),names),
+                         list(names[2:]))
+        with self.assertRaises(ValueError):
+            web_eval.eligible_requests("fresh",dict(ready,staticText="single"),names)
         self.assertEqual(web_eval.eligible_requests("fresh",dict(ready,staticText=True),names),[])
         with self.assertRaises(ValueError):
             web_eval.eligible_requests("fresh",dict(ready,revision=22),names)

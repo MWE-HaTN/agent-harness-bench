@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { inspectDraft, repairMessage, formatRequest, recoveredOutput, sourceReviewReason } from './answer-check.mjs?output-v4'
-import { installFileFocus } from './file-focus.mjs?scope-v23'
+import { installFileFocus } from './file-focus.mjs?scope-v24'
 import { readWorker } from './read-worker.mjs'
 
 export const name = 'agent-guard'
@@ -50,7 +50,7 @@ export function apply(ctx, config = {}) {
       ['streams','paths'].includes(config.textInput) ? config.textInput : config.textInput === true,
       config.bareJson === true, config.outputKeys === true,
       ['first','records'].includes(config.sourceClause) ? config.sourceClause : config.sourceClause === true,
-      config.staticText === 'json' ? 'json' : config.staticText === true) : undefined
+      ['json','single'].includes(config.staticText) ? config.staticText : config.staticText === true) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)

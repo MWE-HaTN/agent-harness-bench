@@ -86,6 +86,8 @@ if sys.argv[4:] in (["--text-stdin"], ["--read-streams"], ["--read-paths"]):
     aliases = {}
     if sys.argv[4]=="--read-paths":
         import hashlib
+        if texts.get("single") is True:
+            (g["SOURCE_TEXT"],) = texts["text"].values()
         aliases, texts = texts["aliases"], texts["text"]
     g["FILES"] = texts.copy()
     if sys.argv[4] in ("--read-streams","--read-paths"):

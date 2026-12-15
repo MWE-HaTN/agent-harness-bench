@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { jsonStream } from './json-stream.mjs?stream-v17'
-import { readText } from './read-text.mjs?mode=22'
+import { readText } from './read-text.mjs?mode=24'
 
 // Narrow inherited tools only for user-requested offline data-file work.
 const guidance = 'Trong lượt này, đọc trực tiếp các tệp đã nêu, có thể đọc song song. ' +
@@ -225,7 +225,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
     const original = daily ? taskScope(message, daily) : undefined
     const sourceNames = staticText && original === 'static' && textInput === 'paths'
       ? singleSource(message.content[0].text) : undefined
-    const staticJson = staticText === 'json' && sourceNames && jsonOutput(message.content[0].text)
+    const staticJson = ['json','single'].includes(staticText) && sourceNames && jsonOutput(message.content[0].text)
     // A request for bare JSON affects only the output. Change tool scope
     // only when the user separately gives an exclusive source list.
     const soleSource = staticJson && explicitSources && sourceClause === 'records' &&
@@ -261,6 +261,7 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
       state.jsonOnly = true
     }
     const compute = 'mcp__agent_tools__run_python'
+    state.singleText = staticText === 'single' && !!sourceNames
     if (sourceNames && scope === 'static' && allow.includes(compute)) {
       state.snapshot = readText(agent, state, () => active.get(agent) === state, 'paths', sourceNames)
     }
