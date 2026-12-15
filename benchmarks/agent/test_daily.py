@@ -57,6 +57,23 @@ class DailyBenchTests(unittest.TestCase):
         events[3]["data"]["message"]["isError"]=True
         self.assertFalse(runner.edit_review_evidence(events))
 
+    def test_handoffs_count_standalone_numbers_and_exclude_time_fragments(self):
+        examples={
+            "queue_update":"240 cảnh báo, đóng 210, còn 30 (12,5%). Kiểm tra lại 16:30.",
+            "release_update":"Hold release. 120 passed, 5 failed, 96% passed. Jo, retry failures by 14:00.",
+        }
+        for name,text in examples.items():
+            _,files,grade,writes,skills=cases.build(name)
+            self.assertFalse(files or writes or skills)
+            self.assertTrue(grade(text,None))
+            self.assertFalse(grade(text+" extra"*30,None))
+            self.assertFalse(grade(text.replace(" 30 "," ").replace(" 5 "," "),None))
+        _,_,grade,_,_=cases.build("sampling_lesson")
+        for text in ("A, B: 90%. Mẫu nào ít bất định hơn?", "90%?", "A B đều 90%. Mẫu nào lớn hơn?"):
+            checks=cases.sampling_diagnostics(text)
+            self.assertEqual(all(checks.values()),grade(text,None))
+            self.assertTrue(all(type(val) is bool for val in checks.values()))
+
     def test_short_briefs_count_visible_words_and_never_require_tools(self):
         examples={
             "support_note":"Xin lỗi, đã giao 4 hộp. Anh muốn hoàn 140.000 đồng qua kênh nào?",

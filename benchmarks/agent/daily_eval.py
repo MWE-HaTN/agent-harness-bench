@@ -629,6 +629,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = dict(write_task=bool(spec.get("writes")),fixture_sha256=fixture_digest(spec["question"],before))
+    if case=="sampling_lesson":
+        times["rubric_flags"]=daily_cases.sampling_diagnostics(ev["final"] or "")
     if not spec["tools"]:
         times["text_shape"]=text_shape(ev["final"] or "")
     if arm in ("checked-edit","lean-edit","word-limit"):
@@ -1069,7 +1071,7 @@ def progress(run_id):
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
                  + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.EVALUATION + JSON_CASES
-                 + daily_cases.WORKLOADS[:1] + daily_cases.EDIT_TRANSFER + daily_cases.EDIT_HOLDOUT + daily_cases.SHORT_BRIEFS)
+                 + daily_cases.WORKLOADS[:1] + daily_cases.EDIT_TRANSFER + daily_cases.EDIT_HOLDOUT + daily_cases.SHORT_BRIEFS + daily_cases.HANDOFFS)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
@@ -1281,7 +1283,7 @@ def main():
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
                         "full", "named", "unseen", "catalog", "projects", "static-check", "workflow", "fresh","web-files","validation",
                  "requests", "requests-test","evaluation","practice","followup","field-check","transfer-check",
-                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","workloads","edit-transfer","edit-focus","edit-holdout","briefs"], default="all",
+                 "event-logs","line-logs","source-data","source-check","source-transfer","reconciliation","workloads","edit-transfer","edit-focus","edit-holdout","briefs","handoff"], default="all",
                         help="all = historical ten tasks. full adds transfer and extended.")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--report", type=Path, help="Summarize a saved JSONL file without calling dsh")
@@ -1375,6 +1377,7 @@ def main():
                  "reconciliation": daily_cases.RECONCILIATION,
                  "workloads": daily_cases.WORKLOADS,
                  "edit-transfer": daily_cases.EDIT_TRANSFER,
+                 "handoff": daily_cases.HANDOFFS+("sampling_lesson",),
                  "briefs": ("lesson",)+daily_cases.SHORT_BRIEFS,
                  "edit-holdout": daily_cases.EDIT_HOLDOUT,
                  "edit-focus": ("project_rename","refactor")+daily_cases.EDIT_TRANSFER,

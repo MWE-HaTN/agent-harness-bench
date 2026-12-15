@@ -316,6 +316,8 @@ def run(name, arm, seed, workspace, url, ready, log, rules):
                     args = event["data"]["arguments"]
                     calls.append(dict(tool="run_python",input=json.loads(args) if isinstance(args,str) else args))
             counts.update(python_refs=daily_eval.python_refs(calls),python_payloads=daily_eval.python_payloads(calls))
+        if name=="sampling_lesson":
+            counts["rubric_flags"]=daily_cases.sampling_diagnostics(answer)
         if brief:
             draft,_ = daily_eval.review_snapshot(turn)
             first=grade(draft,None) if info["review"] and draft else None

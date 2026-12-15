@@ -26,6 +26,7 @@ SOURCE_DATA = ("display_table","delay_buckets","grading_window")
 SOURCE_CHECK = ("capacity_plan","latency_rollup")
 WEB_STATIC = SOURCE_DATA + SOURCE_CHECK
 SOURCE_TRANSFER = ("uptime_dashboard","exam_appeals","research_trials")
+HANDOFFS = ("queue_update","release_update")
 SHORT_BRIEFS = ("support_note","service_brief","sampling_lesson")
 EDIT_HOLDOUT = ("result_schema","soc_retention")
 EDIT_TRANSFER = ("config_contract","keyword_migration")
@@ -1092,6 +1093,42 @@ function summary() {
     return question, files, grade, set(), set()
 
 
+def handoff(name):
+    if name=="queue_update":
+        prompt=("Không dùng công cụ. Gửi tin bàn giao ca SOC cho người trực tiếp theo. Trong 240 cảnh báo, "
+                "đã đóng 210, còn lại đang xử lý. Nêu tổng số, số đã đóng, số còn lại và tỷ lệ còn lại. "
+                "Đề nghị kiểm tra lại lúc 16:30. Tối đa 19 từ.")
+        def rubric(t):
+            numeric=re.findall(r"(?<![\w:])\d+(?:[.,:]\d+)?(?![\d:])",t)
+            return (all(x in numeric for x in ("240","210","30","16:30"))
+                    and bool(re.search(r"(?<!\d)12[.,]5\s*%",t)) and "đóng" in t
+                    and any(k in t for k in ("kiểm","soát","xem","rà","check")))
+        limit=19
+    elif name=="release_update":
+        prompt=("No tools. Post a release update in English. Of 125 checks, 120 passed and the rest failed. "
+                "Give the pass count, failure count and pass rate, ask Jo to retry failures by 14:00 "
+                "and keep the release on hold. At most 16 words.")
+        def rubric(t):
+            return (all(re.search(r"(?<![\w:])"+x+r"(?!\w)",t) for x in ("120","5","14:00","jo"))
+                    and bool(re.search(r"(?<!\d)96\s*%",t))
+                    and any(k in t for k in ("hold","block","pause","wait"))
+                    and any(k in t for k in ("retry","rerun","re-run","retest","re-test")))
+        limit=16
+    else:
+        raise ValueError(name)
+    return prompt,{},lambda t,ws:0<len(t.split())<=limit and bool(rubric(t.casefold())),set(),set()
+
+
+def sampling_diagnostics(text):
+    """Independent of the grade. Report literal markers, never the student's text."""
+    t=text.casefold()
+    return dict(percent=bool(re.search(r"(?<!\d)90\s*%",t)),
+                labels=all(re.search(r"\b"+letter+r"\b",t) for letter in ("a","b")),
+                question="?" in t,within_length=0<len(t.split())<=45,
+                sample=any(k in t for k in ("mẫu","lượt","quan sát","dữ liệu")),
+                uncertainty=any(k in t for k in ("chắc","tin cậy","bất định","ổn định","sai số","dao động")))
+
+
 def short_brief(name):
     """Minimum factual markers only. Do not infer teaching quality from a pass."""
     if name=="support_note":
@@ -1268,6 +1305,8 @@ def project_rename():
 
 
 def build(name):
+    if name in HANDOFFS:
+        return handoff(name)
     if name in SHORT_BRIEFS:
         return short_brief(name)
     if name in EDIT_TRANSFER + EDIT_HOLDOUT:
