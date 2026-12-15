@@ -18,3 +18,11 @@
 ## Watchdog trước khi tiếp tục
 
 Không có runner đang hoạt động khi nhận lệnh dừng. Giữ nguyên dữ liệu 60 lượt. Theo yêu cầu mới, bỏ ngưỡng tuyệt đối 5 GB vì máy có bộ nhớ GPU dùng chung ngay khi rảnh. Dừng êm khi GPU shared tăng trên 3.000.000.000 byte từ mốc đầu từng nhánh, khi RAM khả dụng dưới 4.096 MiB để có khoảng dự phòng trước khi swap hoặc khi TTFT vượt hai lần trung vị lũy kế của nhánh. Lấy mẫu bộ nhớ đầu nhánh và mỗi 60 giây. Kiểm TTFT ở từng phiên vừa đo, gồm cả phiên đó trong trung vị. Không suy ra tình trạng máy từ giá trị shared tuyệt đối. Không kill model.
+
+## Dừng ở bước 3 trước Phase B
+
+Chưa tách được theo lớp. Hai yêu cầu đồng thời chỉ khác repetition_penalty. [Log GEN và bằng chứng](override.json) cho thấy 1.08/4096 và một lệnh bỏ trường phạt. Mã nguồn khớp bản build đặt mặc định 1.00/0 cho từng GEN. Engine không in giá trị đã áp dụng, nên số lần xác nhận trực tiếp bằng log sau áp dụng là 0/2. Lệnh native thực tế cũng không có cờ phạt xung đột. Chưa đủ bằng chứng để chọn cả cấu hình theo lớp lẫn cấu hình toàn cục.
+
+Lưu lệnh server và engine nguyên văn cùng SHA-256 UTF-8 ở `results/local/override-20261216/config-hash.log` và `README.md`. Hai mốc khớp nhau. Chỉ áp dụng cho lần kiểm này. Không dùng để suy ra lệnh của đêm cũ. Mốc watchdog 20.438.081.536 byte shared, RAM trống 26.476 MiB. TTFT 444 và 600 ms, không chạm ngưỡng.
+
+Đã khóa preserve_thinking trong [kế hoạch](plan.json). Cần log ngay tại sampler sau khi nhận tham số để mở cổng. Chưa chạy R2, chưa sửa reader hay đo hồi quy. Ngoại lệ cho Phase B chưa kết luận chỉ áp dụng khi đã qua cổng trước B.

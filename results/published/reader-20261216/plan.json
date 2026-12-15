@@ -5,7 +5,7 @@
     "trial.jsonl": "a97864a808c0cdf589603a342493b3fe86c47d0a9f5caefd52e7161888acc523"
   },
   "audit_sha256": "45d19eac3313b94749bcac7c7731a3762549b37d935d05d8cd1b08299f8a2c96",
-  "override_sha256": "0dbc5b6ce912c14b7b85f76074169b50c476201f3623fe93b4fbc834948eb2fd",
+  "override_sha256": "e7c5842aa1ec179a0e0385100477b767ce5bf5d49753068aa606fcfc56e0adc6",
   "r2_plan_sha256": "b47e1cf5b15a06f5792bd46f691107a3b072a397141680f8f71f49cf6979679a",
   "frozen": {
     "declaration": "--chat-template-kwargs '{\"preserve_thinking\": true}'",
@@ -33,5 +33,6 @@
   "classes": {
     "exact": null,
     "repeat": null
-  }
+  },
+  "status": "blocked_before_phase_b"
 }

@@ -71,6 +71,8 @@
     "GEN được ghi sau khi đẩy thành công vào stdin của cùng engine. Không dùng log API. Đây là đầu vào engine, không phải bản in trạng thái sau khi lấy mẫu.",
     "terminal/serve/server.py 6481–6484 ưu tiên trường hiện diện trong request hơn mặc định khởi động. Nhiệt độ thực gửi là 0.6 thay cho 0.8. Bản này không có cờ phạt riêng trong lệnh native.",
     "engine/src/program/generate.cpp 20210–11 đặt lại 1.00/0 cho mỗi GEN. Dòng 20313–14 đọc ghi đè, 20379–80 gán cho sampler. Dòng 25244 kiểm điều kiện bật phạt. SHA-256 của strata.exe khớp engine-component.json.",
-    "Có thể đặt qua request trên cấu hình này. Không thử được xung đột với cờ native không tồn tại. Bản ghi lệnh gốc chỉ lưu cục bộ để tránh công khai đường dẫn."
-  ]
+    "Trường request đi đến đầu vào engine. Chưa xác nhận bằng log sau áp dụng. Lệnh khởi động không có cờ phạt để kiểm chứng xung đột. Chỉ lưu lệnh gốc tại máy vì có đường dẫn riêng."
+  ],
+  "native_applied_values_logged": false,
+  "gate": "inconclusive"
 }
