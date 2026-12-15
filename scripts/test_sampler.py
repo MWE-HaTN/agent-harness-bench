@@ -1,8 +1,57 @@
 import unittest
+from unittest.mock import patch
+import json
+import tempfile
+from pathlib import Path
 import sampler_cases as s
+import sampler_grid as grid
 
 
 class SamplerChecks(unittest.TestCase):
+    def test_meter_and_offline_duplicate_tool_calls(self):
+        task=s.build("hash",0)
+        call=dict(id="x",function=dict(name="read_lines",arguments='{"start":1,"count":1}'))
+        same=dict(id="y",function=dict(name="read_lines",arguments='{"count":1,"start":1}'))
+        usage=dict(prompt_tokens=40,prompt_tokens_details=dict(cached_tokens=21),completion_tokens=7)
+        replies=[("",[call,same],usage,.2,"tool_calls"),(task.source,[],usage,.3,"stop")]
+        with patch.object(grid,"completion",side_effect=replies) as meter:
+            row,_=grid.trial("test","screen","R1",1,task)
+        self.assertEqual((row["calls"],row["repeated_calls"],row["uncached_tokens"]),(2,1,38))
+        self.assertEqual(meter.call_args.args[0]["max_tokens"],s.CAP["copy"]-7)
+        self.assertEqual(row["ttft_s"],.2)
+        self.assertTrue(row["passed"])
+        self.assertIsNone(grid.read_tool(dict(function=dict(name="other",arguments="{}")),task)[1])
+
+    def test_manifest_and_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config=Path(tmp)/"local.json"
+            config.write_text(json.dumps({"args":[item for pair in grid.FIXED.items() for item in pair]}))
+            folder=Path(tmp)/"study"
+            grid.prepare(config,folder,"demo","screen",list(s.CELLS))
+            plan=json.loads((folder/"plan.json").read_bytes())
+            self.assertEqual(len(plan["order"]),20)
+            self.assertEqual(grid.sha(folder/"R3.json"),plan["configuration"]["R3"]["sha256"])
+            with self.assertRaisesRegex(ValueError,"Previous cell"):
+                grid.run(config,folder,"R2")
+            with self.assertRaises(ValueError):
+                grid.manifest(config,"demo","confirm",["R1","R1"])
+            with self.assertRaises(ValueError):
+                grid.validate_config({"args":["--parallel","2"]})
+
+    def test_budget_and_pooled_repetition(self):
+        rows=[]
+        for i,t in s.tasks(2):
+            usage=dict(prompt_tokens=50,prompt_tokens_details=dict(cached_tokens=10),completion_tokens=12)
+            text=t.source if t.category=="copy" else "a b c d a b c d" if i==1 else "2"
+            with patch.object(grid,"completion",return_value=(text,[],usage,.1,"stop")):
+                rows.append(grid.trial("test","screen","A0",i,t)[0])
+        result=grid.aggregate(rows)
+        self.assertEqual((result["repeat_rate"],result["exact"],result["tokens"]),(.2,1.,48))
+        with patch.object(grid,"completion",side_effect=TimeoutError):
+            row,_=grid.trial("test","confirm","A0",1,t)
+        self.assertEqual(row["failure"],"het-gio")
+        self.assertFalse(row["passed"])
+
     def test_six_families_only(self):
         cases=list(s.tasks(10))
         self.assertEqual(sum(s.validate(t) for _,t in cases),120)
