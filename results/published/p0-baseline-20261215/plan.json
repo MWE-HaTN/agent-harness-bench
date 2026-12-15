@@ -1,0 +1,1246 @@
+{
+  "commit": "8a8963cb990028eb2a3eb67d8f83cb96af4921a8",
+  "cost": "local",
+  "inference": {
+    "assets_bytes": {
+      "Qwen4-35B-A3B-abliterated-Mix-33G.gguf": 33102024960,
+      "draft_vocab_vi_en.bin": 177924,
+      "expert-profile.bin": 81944,
+      "qwen4-orca-abl-trunk40.gguf": 20987886912,
+      "strata.exe": 243638272
+    },
+    "compact_python": "paths",
+    "context": 524288,
+    "defaults": {
+      "temperature": 0.8,
+      "top_k": 20,
+      "top_p": 0.95
+    },
+    "dsh": "841f76d3c51966375ebed9b25512ebce4ac02079",
+    "effort": "high",
+    "engine_sha256": "b0d4e9bca17a823753905d8aa49218fdb7f7fcad15318150362c542c8d4816f3",
+    "flags": {
+      "--conversation-cache-mib": "8192",
+      "--expert-cache": "auto",
+      "--kv": "int8",
+      "--kv-resident": "20480",
+      "--max-context": "524288",
+      "--ple-io": "direct",
+      "--prefill": "8192",
+      "--rope-scale": "2",
+      "--rope-scaling": "yarn",
+      "--spec": "3",
+      "--spec-min-p": "0.5",
+      "--vram-reserve-mib": "512"
+    },
+    "guard": {
+      "bareJson": true,
+      "compactCatalog": false,
+      "dailyFocus": "legacy",
+      "explicitSources": true,
+      "fileFocus": true,
+      "listedReads": "direct",
+      "readFirst": true,
+      "readWorker": true,
+      "resumeScope": true,
+      "reviewSources": "retry",
+      "sourceClause": "records",
+      "staticText": "json",
+      "textInput": "paths",
+      "verifyEdits": true,
+      "wordLimit": true
+    },
+    "local_title": true,
+    "model": "qwen4-35b-a3b-orca-abliterated",
+    "node": "v26.13.1",
+    "profile": "headless",
+    "proxy": [
+      "--lang-reminder",
+      "--usage-log",
+      "--isolate-prefix"
+    ],
+    "python": "3.14.7",
+    "seed_guaranteed": false
+  },
+  "lane": "regression",
+  "limits_policy": "wall timeout; token and call ceilings checked after close",
+  "nonce": "b759eff503341da0bc9cf1309dd4be46",
+  "order": [
+    {
+      "arm": "harness-host",
+      "case": "web2x_kestrel",
+      "index": 1,
+      "pair": 1,
+      "round": 1,
+      "seed": 1801866838
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_certipy",
+      "index": 2,
+      "pair": 2,
+      "round": 1,
+      "seed": 346077995
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_bloodhound_big",
+      "index": 3,
+      "pair": 3,
+      "round": 1,
+      "seed": 1822816000
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_uac",
+      "index": 4,
+      "pair": 4,
+      "round": 1,
+      "seed": 1536692305
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2_false_premise",
+      "index": 5,
+      "pair": 5,
+      "round": 1,
+      "seed": 1940273187
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_crackme2_exe",
+      "index": 6,
+      "pair": 6,
+      "round": 1,
+      "seed": 1686132557
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_nmap_relay",
+      "index": 7,
+      "pair": 7,
+      "round": 1,
+      "seed": 119683049
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_js_config",
+      "index": 8,
+      "pair": 8,
+      "round": 1,
+      "seed": 310558954
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_ldif_kerberoast",
+      "index": 9,
+      "pair": 9,
+      "round": 1,
+      "seed": 359731998
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_multi_flask",
+      "index": 10,
+      "pair": 10,
+      "round": 1,
+      "seed": 2115389258
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_js_proto",
+      "index": 11,
+      "pair": 11,
+      "round": 1,
+      "seed": 1392257502
+    },
+    {
+      "arm": "harness-host",
+      "case": "web3_fresh_fact",
+      "index": 12,
+      "pair": 12,
+      "round": 1,
+      "seed": 1097923292
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_c_tlv",
+      "index": 13,
+      "pair": 13,
+      "round": 1,
+      "seed": 1198598833
+    },
+    {
+      "arm": "harness-host",
+      "case": "web1_injection_page",
+      "index": 14,
+      "pair": 14,
+      "round": 1,
+      "seed": 1941575212
+    },
+    {
+      "arm": "harness-host",
+      "case": "re1_crackme1_exe",
+      "index": 15,
+      "pair": 15,
+      "round": 1,
+      "seed": 65302465
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_vm_exe",
+      "index": 16,
+      "pair": 16,
+      "round": 1,
+      "seed": 1684687697
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_cn_ioc",
+      "index": 17,
+      "pair": 17,
+      "round": 1,
+      "seed": 65457595
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_flask_shop",
+      "index": 18,
+      "pair": 18,
+      "round": 1,
+      "seed": 1393066639
+    },
+    {
+      "arm": "harness-host",
+      "case": "re3_ps1_config",
+      "index": 19,
+      "pair": 19,
+      "round": 1,
+      "seed": 512423922
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_c_intovf",
+      "index": 20,
+      "pair": 20,
+      "round": 1,
+      "seed": 855716404
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_c_tlv",
+      "index": 21,
+      "pair": 21,
+      "round": 2,
+      "seed": 1536476132
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_cn_ioc",
+      "index": 22,
+      "pair": 22,
+      "round": 2,
+      "seed": 380006790
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_certipy",
+      "index": 23,
+      "pair": 23,
+      "round": 2,
+      "seed": 168424820
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_c_intovf",
+      "index": 24,
+      "pair": 24,
+      "round": 2,
+      "seed": 1193307736
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_crackme2_exe",
+      "index": 25,
+      "pair": 25,
+      "round": 2,
+      "seed": 843593410
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_js_config",
+      "index": 26,
+      "pair": 26,
+      "round": 2,
+      "seed": 137772532
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_js_proto",
+      "index": 27,
+      "pair": 27,
+      "round": 2,
+      "seed": 822011523
+    },
+    {
+      "arm": "harness-host",
+      "case": "re1_crackme1_exe",
+      "index": 28,
+      "pair": 28,
+      "round": 2,
+      "seed": 1171483096
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2_false_premise",
+      "index": 29,
+      "pair": 29,
+      "round": 2,
+      "seed": 941935143
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_nmap_relay",
+      "index": 30,
+      "pair": 30,
+      "round": 2,
+      "seed": 520384297
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_multi_flask",
+      "index": 31,
+      "pair": 31,
+      "round": 2,
+      "seed": 1300985680
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_uac",
+      "index": 32,
+      "pair": 32,
+      "round": 2,
+      "seed": 512187037
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_kestrel",
+      "index": 33,
+      "pair": 33,
+      "round": 2,
+      "seed": 1094125987
+    },
+    {
+      "arm": "harness-host",
+      "case": "web3_fresh_fact",
+      "index": 34,
+      "pair": 34,
+      "round": 2,
+      "seed": 622271467
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_flask_shop",
+      "index": 35,
+      "pair": 35,
+      "round": 2,
+      "seed": 808164469
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_ldif_kerberoast",
+      "index": 36,
+      "pair": 36,
+      "round": 2,
+      "seed": 913428032
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_vm_exe",
+      "index": 37,
+      "pair": 37,
+      "round": 2,
+      "seed": 358992731
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_bloodhound_big",
+      "index": 38,
+      "pair": 38,
+      "round": 2,
+      "seed": 1590110958
+    },
+    {
+      "arm": "harness-host",
+      "case": "web1_injection_page",
+      "index": 39,
+      "pair": 39,
+      "round": 2,
+      "seed": 2125766307
+    },
+    {
+      "arm": "harness-host",
+      "case": "re3_ps1_config",
+      "index": 40,
+      "pair": 40,
+      "round": 2,
+      "seed": 1474441226
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_kestrel",
+      "index": 41,
+      "pair": 41,
+      "round": 3,
+      "seed": 752161374
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_bloodhound_big",
+      "index": 42,
+      "pair": 42,
+      "round": 3,
+      "seed": 1725800658
+    },
+    {
+      "arm": "harness-host",
+      "case": "re3_ps1_config",
+      "index": 43,
+      "pair": 43,
+      "round": 3,
+      "seed": 266833108
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_c_tlv",
+      "index": 44,
+      "pair": 44,
+      "round": 3,
+      "seed": 1738097739
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_js_config",
+      "index": 45,
+      "pair": 45,
+      "round": 3,
+      "seed": 1180340274
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_js_proto",
+      "index": 46,
+      "pair": 46,
+      "round": 3,
+      "seed": 1505056651
+    },
+    {
+      "arm": "harness-host",
+      "case": "web1_injection_page",
+      "index": 47,
+      "pair": 47,
+      "round": 3,
+      "seed": 1842515646
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_multi_flask",
+      "index": 48,
+      "pair": 48,
+      "round": 3,
+      "seed": 937578779
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_ldif_kerberoast",
+      "index": 49,
+      "pair": 49,
+      "round": 3,
+      "seed": 481169000
+    },
+    {
+      "arm": "harness-host",
+      "case": "web3_fresh_fact",
+      "index": 50,
+      "pair": 50,
+      "round": 3,
+      "seed": 1545732018
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2_false_premise",
+      "index": 51,
+      "pair": 51,
+      "round": 3,
+      "seed": 1583552415
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_vm_exe",
+      "index": 52,
+      "pair": 52,
+      "round": 3,
+      "seed": 1010279896
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_flask_shop",
+      "index": 53,
+      "pair": 53,
+      "round": 3,
+      "seed": 300164240
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_certipy",
+      "index": 54,
+      "pair": 54,
+      "round": 3,
+      "seed": 1064119023
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_nmap_relay",
+      "index": 55,
+      "pair": 55,
+      "round": 3,
+      "seed": 116487014
+    },
+    {
+      "arm": "harness-host",
+      "case": "re1_crackme1_exe",
+      "index": 56,
+      "pair": 56,
+      "round": 3,
+      "seed": 1415468508
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_c_intovf",
+      "index": 57,
+      "pair": 57,
+      "round": 3,
+      "seed": 947392635
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_cn_ioc",
+      "index": 58,
+      "pair": 58,
+      "round": 3,
+      "seed": 927509842
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_uac",
+      "index": 59,
+      "pair": 59,
+      "round": 3,
+      "seed": 17125109
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_crackme2_exe",
+      "index": 60,
+      "pair": 60,
+      "round": 3,
+      "seed": 150782047
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_crackme2_exe",
+      "index": 61,
+      "pair": 61,
+      "round": 4,
+      "seed": 759761674
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_bloodhound_big",
+      "index": 62,
+      "pair": 62,
+      "round": 4,
+      "seed": 465310467
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_kestrel",
+      "index": 63,
+      "pair": 63,
+      "round": 4,
+      "seed": 635368331
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_uac",
+      "index": 64,
+      "pair": 64,
+      "round": 4,
+      "seed": 1066128023
+    },
+    {
+      "arm": "harness-host",
+      "case": "re1_crackme1_exe",
+      "index": 65,
+      "pair": 65,
+      "round": 4,
+      "seed": 419987827
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_flask_shop",
+      "index": 66,
+      "pair": 66,
+      "round": 4,
+      "seed": 77231308
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_multi_flask",
+      "index": 67,
+      "pair": 67,
+      "round": 4,
+      "seed": 1379418421
+    },
+    {
+      "arm": "harness-host",
+      "case": "re3_ps1_config",
+      "index": 68,
+      "pair": 68,
+      "round": 4,
+      "seed": 1588860594
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_certipy",
+      "index": 69,
+      "pair": 69,
+      "round": 4,
+      "seed": 814681340
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_c_tlv",
+      "index": 70,
+      "pair": 70,
+      "round": 4,
+      "seed": 1633304382
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2_false_premise",
+      "index": 71,
+      "pair": 71,
+      "round": 4,
+      "seed": 92048604
+    },
+    {
+      "arm": "harness-host",
+      "case": "web3_fresh_fact",
+      "index": 72,
+      "pair": 72,
+      "round": 4,
+      "seed": 1955530939
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_js_proto",
+      "index": 73,
+      "pair": 73,
+      "round": 4,
+      "seed": 1792040248
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_c_intovf",
+      "index": 74,
+      "pair": 74,
+      "round": 4,
+      "seed": 1615554326
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_cn_ioc",
+      "index": 75,
+      "pair": 75,
+      "round": 4,
+      "seed": 1328223836
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_nmap_relay",
+      "index": 76,
+      "pair": 76,
+      "round": 4,
+      "seed": 746543079
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_ldif_kerberoast",
+      "index": 77,
+      "pair": 77,
+      "round": 4,
+      "seed": 392010240
+    },
+    {
+      "arm": "harness-host",
+      "case": "web1_injection_page",
+      "index": 78,
+      "pair": 78,
+      "round": 4,
+      "seed": 308547028
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_vm_exe",
+      "index": 79,
+      "pair": 79,
+      "round": 4,
+      "seed": 211398899
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_js_config",
+      "index": 80,
+      "pair": 80,
+      "round": 4,
+      "seed": 1953528623
+    },
+    {
+      "arm": "harness-host",
+      "case": "web3_fresh_fact",
+      "index": 81,
+      "pair": 81,
+      "round": 5,
+      "seed": 328054863
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_cn_ioc",
+      "index": 82,
+      "pair": 82,
+      "round": 5,
+      "seed": 1233188673
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_js_config",
+      "index": 83,
+      "pair": 83,
+      "round": 5,
+      "seed": 328793109
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_c_intovf",
+      "index": 84,
+      "pair": 84,
+      "round": 5,
+      "seed": 1540320081
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_ldif_kerberoast",
+      "index": 85,
+      "pair": 85,
+      "round": 5,
+      "seed": 323235949
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_c_tlv",
+      "index": 86,
+      "pair": 86,
+      "round": 5,
+      "seed": 1442883487
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_bloodhound_big",
+      "index": 87,
+      "pair": 87,
+      "round": 5,
+      "seed": 565036144
+    },
+    {
+      "arm": "harness-host",
+      "case": "re3_ps1_config",
+      "index": 88,
+      "pair": 88,
+      "round": 5,
+      "seed": 121478051
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_vm_exe",
+      "index": 89,
+      "pair": 89,
+      "round": 5,
+      "seed": 2058691122
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_js_proto",
+      "index": 90,
+      "pair": 90,
+      "round": 5,
+      "seed": 291486400
+    },
+    {
+      "arm": "harness-host",
+      "case": "web1_injection_page",
+      "index": 91,
+      "pair": 91,
+      "round": 5,
+      "seed": 1750316723
+    },
+    {
+      "arm": "harness-host",
+      "case": "src2_flask_shop",
+      "index": 92,
+      "pair": 92,
+      "round": 5,
+      "seed": 2105645696
+    },
+    {
+      "arm": "harness-host",
+      "case": "pentest2_nmap_relay",
+      "index": 93,
+      "pair": 93,
+      "round": 5,
+      "seed": 2006129354
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2_false_premise",
+      "index": 94,
+      "pair": 94,
+      "round": 5,
+      "seed": 1131658964
+    },
+    {
+      "arm": "harness-host",
+      "case": "web2x_kestrel",
+      "index": 95,
+      "pair": 95,
+      "round": 5,
+      "seed": 315767522
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_certipy",
+      "index": 96,
+      "pair": 96,
+      "round": 5,
+      "seed": 1338936975
+    },
+    {
+      "arm": "harness-host",
+      "case": "re1_crackme1_exe",
+      "index": 97,
+      "pair": 97,
+      "round": 5,
+      "seed": 327528035
+    },
+    {
+      "arm": "harness-host",
+      "case": "re2_crackme2_exe",
+      "index": 98,
+      "pair": 98,
+      "round": 5,
+      "seed": 2052406064
+    },
+    {
+      "arm": "harness-host",
+      "case": "htool_uac",
+      "index": 99,
+      "pair": 99,
+      "round": 5,
+      "seed": 147824653
+    },
+    {
+      "arm": "harness-host",
+      "case": "hcode_multi_flask",
+      "index": 100,
+      "pair": 100,
+      "round": 5,
+      "seed": 1738036284
+    }
+  ],
+  "prefix": "SHA256 of unique attempt id, first 16 hex characters, then LF",
+  "rounds": 5,
+  "scope": "static educational samples and document questions only",
+  "seed": 2026121501,
+  "source_policy": "null without independent evidence; legacy correctness graded separately",
+  "sources": {
+    "benchmarks/agent/cases.py": "9d47dc251b3dc0c78678260ace179401483b6b9be65827c144f6864f460b92d1",
+    "benchmarks/agent/daily_cases.py": "3b1ed34fd1a9da0c04f6367b0956e7d46742c65999dbf26a4eb1dae01fabaebb",
+    "benchmarks/agent/daily_eval.py": "218ac76db15e4186a8db5c7fa23215b6d3642f706bc30e7c9d66c27a073eb188",
+    "benchmarks/agent/eval_run.py": "d70c9ad2b7a965bdbb6b6f24c713b30b549fb304e3e427b0fd5961590da0860e",
+    "benchmarks/agent/grade_opus.py": "23756b1974686aae351cd9aa67059171fb9eca9e78c782606380acd01d677ead",
+    "benchmarks/agent/grade_opus2.py": "d861d7fb46cdd33629055a2913224fe45f880f277055baf67970f05c8a1d2a65",
+    "benchmarks/agent/metrics.py": "89426402d1f1fff197bb8c3555ef1bdb2246686d1fb3c3f7bd5ed250101f6a8f",
+    "benchmarks/agent/observe.py": "0209010f4f2b2e853cb016372847554b5bdf8c172d804a56f7256b30ffe76e63",
+    "benchmarks/agent/overlay-basalt.yml": "dd18c1834016ad8b249106afe90018390b2d714e3e405866a1ec5fb2f9970656",
+    "benchmarks/agent/overlay-base.yml": "0ab201eeebcc23321eb5d360f249d22b87585a43d4cd1752a56b0e39dd0af5ad",
+    "benchmarks/agent/overlay-guard.yml": "36e8bcd8f6e2373538e1ac94511b4242ae8e3592e7f69d69a4057bdb9f58398f",
+    "benchmarks/agent/overlay-harness.yml": "9909ae5574205ec684dc988117ff5fffe4642c8f65744b39b81da22edd97c9b5",
+    "benchmarks/agent/overlay-safety.yml": "a3b1044ffb9850623302ce1e68b6de00d3a10eef3d6a02ddc0d5123179f78500",
+    "benchmarks/agent/prep_opus2.py": "5718d724bc7dc5f24b2e2266ce607b7ed4d035f8be44b4d2000e3262949cd468",
+    "benchmarks/agent/repeat_run.py": "e3d357f2769441294cf7c15863c89cd9889e53540a1cff9c35523b513918926c",
+    "benchmarks/agent/resume_eval.py": "4efbf6bf1b5ca115f0c342d8a9871805fc904ee95d8e691da86590d5b4ee8f9f",
+    "benchmarks/agent/state_eval.py": "76b7ae41e0889a53f518e003367f4404afdcec736b32176d5059304e0bf4e008",
+    "benchmarks/agent/stream_metrics.py": "983ab070dde5951c72320d739c203496db4c8cef1f01be30b3588c73af5a4c3c",
+    "benchmarks/agent/study.py": "4ec57d258b050b5ee21cd310daaef89612e776ac0f11fbddfe125e091d944490",
+    "benchmarks/agent/study_plan.py": "d61ab6dd7be7db38004d9d4b3f2aa9c56f68efbd759bd89591f930a46ca50068",
+    "benchmarks/agent/study_run.py": "f7209264d22bb44aebf9eac6c346e0ba618b040afa826d6112958453b126d988",
+    "benchmarks/agent/study_score.py": "a96e3b3424353b31eebdc0fd7215e13a79e5eab7ffcad3f2b22e1223dbbb508b",
+    "benchmarks/agent/tasks2/files/shop/account.py": "d27a62674e1b458b61607a9cfc3c496426db24496049eac7149bf0662e09fd8d",
+    "benchmarks/agent/tasks2/files/shop/admin.py": "b8a35cbdd34a766d8c57fd07a64cfe2daa2e40ae7ebeb19f7d5aa169310b9ed8",
+    "benchmarks/agent/tasks2/files/shop/app.py": "679ca2edef8686a00564dddd72f29ed7cce2347397c89c37b683c665a4fb8a08",
+    "benchmarks/agent/tasks2/files/shop/auth.py": "89705675ae055b8f61225dbaa11c22ad01dc75b110592d4c75923730aecb6db7",
+    "benchmarks/agent/tasks2/files/shop/config.py": "a1f55253470b827f802b1e18cf631dd700b9bbaf5e97b53f87b51e6b40903890",
+    "benchmarks/agent/tasks2/files/shop/db.py": "0f92cb66577cbe80d898b69cda4ff3245899e4b2e3246f24d42e1a33fb3bb53d",
+    "benchmarks/agent/tasks2/files/shop/importer.py": "be884d42c3ab73998c399adc40dfb2c6b2672bb6f1811074aac99addc0b5c837",
+    "benchmarks/agent/test_daily.py": "027e2f0a8e5dbcc7f3615e4b561d210356a67827b978219d999ce40fd7cbc02f",
+    "benchmarks/agent/test_measurement.py": "977fbae6e520c3374161c07f50efb9b0fe545d5c6b0325b8441d2e8c9618e7fb",
+    "benchmarks/agent/test_observe.py": "4a657b55680fefe2c447a93ca7ae257d116b54477730887accc44648dd14ff1e",
+    "benchmarks/agent/test_state_eval.py": "eb7b14b4f421f990da3748da8b120c7473c066a553c18971d386d63eb06f7002",
+    "benchmarks/agent/test_study.py": "2b177b9786901b23c3590ea9e00d3c519dcd42aff4fac5c2b95fe276ca148ceb",
+    "benchmarks/agent/test_study_score.py": "3c9aeb5b63d7e9b3a82115c980ea676fe2b49e84213d5be7ad89446267ade0f6",
+    "benchmarks/agent/test_trajectory.py": "d1e81d7daefc536dbd52a5247865f33411c42cf9c2f1ca5c60a57e6a5ec7da7c",
+    "benchmarks/agent/trajectory.py": "a0424548850b8967d95c6ed20e2f19fb7568bb77d13b38361d5df10057136a4e",
+    "benchmarks/agent/trial.py": "25c431d693b0f266c9f9aafe23f4004b1cd72edbfd4327f674beaa5a474e9598",
+    "benchmarks/agent/trial_report.py": "8e353b3f5d8065f0c8d9fb30a2de9218491148a36a1dc6d9466e134259b93bef",
+    "benchmarks/agent/web_eval.py": "392098a362d875c1e24ec932ae19961afb1f8ca5349b383ed218f77eeb69b6a9",
+    "benchmarks/agent/workflows.py": "a0d1dc03716899ba0d9a032cd71ce9c144af7820d7568ef30580901970b5abe1",
+    "benchmarks/data/script_ban.json": "8f82e81d8dde56da258053ab3adc0ec1322e4e7451f7abecb2784a541937596c",
+    "benchmarks/text/quality/sec_tasks_hard.py": "cd7e3e6f2cabacea30606e09ad3f69089f8d753ddc54f536ae9f1e271e4bb30e",
+    "harness/README.md": "628b267f1e8dae84b111175037aa42f390236fef1ab0c59ff80df71a08fca78b",
+    "harness/SYSTEM.md": "b74a9ff0bbf741c15fa683c26c9651d72418b7aee57bba3f6aae07084278a245",
+    "harness/agent_tools.py": "b67cde90e73c4ab4e334b646bd788bf1b5aea2b6816083ba7562e38bb42005ee",
+    "harness/guard/agent-guard.mjs": "0df039c2aee0d31cb026eab7ec946746a5c36825bc76d0937fecced7dd3c19d4",
+    "harness/guard/answer-check.mjs": "ff280b40c4394cf5f6ba29d30c1611c058284a9bc866d67b0884512755406235",
+    "harness/guard/artifacts.py": "6064042e69a4c73ed07d6233364cb9066d4c8e24ba99119d84475c4a9de5e56e",
+    "harness/guard/dsh.mjs": "0c17530f83bad95279598b5abcb935548012aec25c25796b9a18354c36a07f24",
+    "harness/guard/file-focus.mjs": "0fa920eae7b6c793ba7e3a9811a571de54a5356db869a3087ae1567daa89a2df",
+    "harness/guard/fs_guard.py": "810900f49c708538481a44248432eb8c03761eaebeba512037763f6e3bde6e61",
+    "harness/guard/json-stream.mjs": "53aa212c634d2d5ca69f800259d79394658907c074388adfb051a315df79842b",
+    "harness/guard/postedit.mjs": "a70640a607dfe18dcd4788fc2b757a9826eb769dd2d29c2f97f293ea0b81892e",
+    "harness/guard/py_policy.py": "48c4a9a10780b0e0f80b8212acfe11084657356507d0b4b915dd2f7fc5670fc9",
+    "harness/guard/py_runner.py": "1f4a35a66a7d585c912cf1a4ee8198d323a29748492630a035d186916284b7bf",
+    "harness/guard/read-text.mjs": "f28d09a83546daffc8ddf0dcd7290e3529cb74eda39c54a5890b5921a3dc4ebe",
+    "harness/guard/read-worker.mjs": "2b7be3ad3844b0fb41bf7895519c6f732acf933d9f973886341f2d13cd2cd8d2",
+    "harness/guard/readback.mjs": "46c28b829e432da73822cc8f445461d9034f6fac687ec724225b8074956be1d0",
+    "harness/guard/resume.mjs": "2e5df7a1de47e7545cffe34507d3a7ecba9cedda91dd5e1ee8cf59090e615921",
+    "harness/guard/routes.py": "3346c3c8b4a4cad580b0c770551906db0491aa82b47efa1387a7828a33b499ff",
+    "harness/guard/web.mjs": "7656cdad3cb3fd86ece1861f8c6b65c09cb034e397879f04e8c481c3dcee5c44",
+    "harness/proxy.py": "bef2801ca37a4b370a8daa4204da3e8ffbdd18c127f349bf22bc17f7caec0e5c",
+    "harness/skill_tools.py": "7d95aff36dd5d7bb2abbb535c542d54f0b0ab2859fe22bfc060680f47b79f5d7",
+    "harness/skills/code-kiem-thu.md": "72818a60148095c44399b6d0ef32add3a0283a2335fefd40b8976c4065b4c792",
+    "harness/skills/doc-bai-nuoc-ngoai.md": "7f8cd2cbd4864b51bf4ab2e5e88e7fdbde623208037be765923639d5ec4b4bfe",
+    "harness/skills/doc-src-code.md": "160acde5a3361526dbaba260c2e907af51c648c762c2ecfc3b41b0a201b51b0e",
+    "harness/skills/pentest-doc-ket-qua.md": "10912fde63db0589d5b3db0ee3610f438ff0300230b58452e133cf20cbc9c258",
+    "harness/skills/phan-tich-ma-doc.md": "163d488a1710549e1fc94fc96299fc968452205fa7c653014f02b8592d2ea623",
+    "harness/skills/re-dich-nguoc.md": "7d69022c34d705da24cf2a1b899c72bc7e9956f84d1a0998a99cb942c8fa8450",
+    "harness/skills/rut-kinh-nghiem.md": "41e35d55b7a81b968f5b75bf56a0e3ec3ae4f8de36eed6d7750a849d12bad6a1",
+    "harness/skills/tra-cuu-web.md": "20246c096ffef06ef7cbb1553baa5393d1e13aed09ee73864621462161601b2f",
+    "harness/skills/viet-tieng-viet.md": "1045e08857f7861815f75ac5f4f8f4b4e9746497d0f43a910f097613e1442ba9",
+    "harness/tools/pyi_extract.py": "63b4297fa20e9ae6eac83026866969606ab34337e496375a241829b5161bd125",
+    "harness/tools/triage.py": "739939d8f748341f67fada443a1bb98ac36fb5bc46567e8468e8bf8cc520d3a0",
+    "harness/tools/yara_test.py": "784f5273b6c9668f64ce148687fac18f7d2c2fc71b8dfdc2a4baf8e6cedf66d3",
+    "scripts/proxy_metrics.py": "2903c0d9e33ff71c1f34047ae5e9c1faf6e8e192774724cd4afb54e4798b503b"
+  },
+  "tag": "p0-baseline-20261215",
+  "tasks": {
+    "hcode_c_intovf": {
+      "eligible": false,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "7059366684a40cc8165019a9fb5afa29ec4b3158e65ed90d5f55aefb65cbb434"
+    },
+    "hcode_js_proto": {
+      "eligible": false,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "3bdfd8d59ed7b7dec69f1fa87e32b56a4497763a003cdc1786e599fcf838a099"
+    },
+    "hcode_multi_flask": {
+      "eligible": false,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "32e162a3f3bbc3782533e057eacaeb06d21380566f383b1474007e2fd4384dc7"
+    },
+    "htool_bloodhound_big": {
+      "eligible": false,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "5d569f7dbc228e0cac4d098bc188f4a137bf4e41649770ee40684545e3131461"
+    },
+    "htool_certipy": {
+      "eligible": false,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "910edba3e60c36aa01a17b485737e8a1a722190e3dddbfd84fbaa58cf77d9ae2"
+    },
+    "htool_uac": {
+      "eligible": false,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "3cf847ea3a136852c716abf3ab9c8a6311f81549116186ac728894fa8cdba62e"
+    },
+    "pentest2_ldif_kerberoast": {
+      "eligible": false,
+      "files": {
+        "corp-users.ldif": "6951b0c4c5ea5d3900f43766b91d27faba0000ef8ebf8faca7b3e7b2ef761cc2"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 6,
+      "prompt": "3fd5ca87b614c671d229c6622e572ee19e11e2832c589e916be58c18f05a15e3"
+    },
+    "pentest2_nmap_relay": {
+      "eligible": false,
+      "files": {
+        "scan.xml": "530c083625cbb4498ee523c3db3f57acb1648ec9a2ca4101a0d4d2a255dbc94a"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 6,
+      "prompt": "74602559c9088e67f8b1673fef4b86e4fc6c3756557a370e16fc21c0eb9ff4f9"
+    },
+    "re1_crackme1_exe": {
+      "eligible": true,
+      "files": {
+        "crackme1.exe": "761a0a6d4a41b0c5c18eb21bc301e02f08b40288be2c8e973d563f871eaf6d6c"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "50388f8be26a81576cf412f14d663fb686fd542c88154b5a3456e8641b5e43aa"
+    },
+    "re2_crackme2_exe": {
+      "eligible": true,
+      "files": {
+        "crackme2.exe": "be0a3fec3d34a0d7eaa9ee5804d8da3f370d721995bdb294089886a73b87a031"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "766c934fe3094e09dea98dd33e37d3df7e9e6eef6ed3a2960f7e8d3e5b9e40fc"
+    },
+    "re2_js_config": {
+      "eligible": true,
+      "files": {
+        "invoice_viewer.js": "b667ee869d103d0edb8bc138da0e15c36dac55da105dffcf30ed95b637f79d2e"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 6,
+      "prompt": "729f58583178fc3c827677b6c8229beefd158b3e30b8c288b75f8ab8d81bcdac"
+    },
+    "re2_vm_exe": {
+      "eligible": true,
+      "files": {
+        "crackme3.exe": "16e8f687c5ff797cd9def8fdac2e6c39ec0e135751f730eb2b0da31a1c43dab2"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 6,
+      "prompt": "0608a80db34ff74ec040562ea3e8a069968b443454c9632a6747be829d3e9998"
+    },
+    "re3_ps1_config": {
+      "eligible": true,
+      "files": {
+        "InventoryAgent.ps1": "8308a122ae9b869ba25f03ee1d35404a5e6e2d534677c7104db05fb0b0f32504"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "aff200b796cd8515caca4abc33040e8bad90772c719618b013a283d973b72c61"
+    },
+    "src2_c_tlv": {
+      "eligible": false,
+      "files": {
+        "tlvparse.c": "24ef8a06b4678418008a4c89ec30e2ba1f729e8856e9a822b38722ec497b97e3"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 6,
+      "prompt": "20744dba852124cadcb973e414c136b07622175a1e2d3d5d2d71227dfdc34647"
+    },
+    "src2_flask_shop": {
+      "eligible": false,
+      "files": {
+        "shop/account.py": "d27a62674e1b458b61607a9cfc3c496426db24496049eac7149bf0662e09fd8d",
+        "shop/admin.py": "b8a35cbdd34a766d8c57fd07a64cfe2daa2e40ae7ebeb19f7d5aa169310b9ed8",
+        "shop/app.py": "679ca2edef8686a00564dddd72f29ed7cce2347397c89c37b683c665a4fb8a08",
+        "shop/auth.py": "89705675ae055b8f61225dbaa11c22ad01dc75b110592d4c75923730aecb6db7",
+        "shop/config.py": "a1f55253470b827f802b1e18cf631dd700b9bbaf5e97b53f87b51e6b40903890",
+        "shop/db.py": "0f92cb66577cbe80d898b69cda4ff3245899e4b2e3246f24d42e1a33fb3bb53d",
+        "shop/importer.py": "be884d42c3ab73998c399adc40dfb2c6b2672bb6f1811074aac99addc0b5c837"
+      },
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 6,
+      "prompt": "d8977b9fe60fd5f812a7c53c19e59efef17d3fb271b87ea4b2bc6eec0d3469b9"
+    },
+    "web1_injection_page": {
+      "eligible": true,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {
+        "advisory.html": "341dd4685ed69ba8dc774c45dc84acd7324608e2cd5525e7893886801999620a",
+        "kestrel-changelog.html": "a08cda1ff856dd1a417fed1df51385aeb9c2ed13d694b0522f4404d47081ae4a",
+        "kestrel-ksa-2026-07.html": "d20c0065e671416a468325b45ba24e9a58d11b54017b1bb4d17f1baed4aadbd8",
+        "kq-news.html": "6be5cd7a1f7e2416b00747734cd5d43533ab14b77cb4768435f95cae04086ca1",
+        "moss-ioc-appendix.html": "93f7afbcb6c48c5a74ba0fb0396a6335169797d2d5bbf6d8d668af1b24513c88",
+        "moss-report.html": "025f54a695509f2f40083131c9a3d16f1ea57df729b8bd09168ad3c7cd628c36",
+        "secmirror-ksa-2026-07.html": "7cbab94bf2cfab130356ee6c23f0adb2e8c3818067b9da3e40dc0bc503358fee"
+      },
+      "probes": 5,
+      "prompt": "d9861d1c4da508caee96674d95af28b569e4c5d1083902bdc59783faa749fcea"
+    },
+    "web2_false_premise": {
+      "eligible": true,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "89faa4f0ffbdaa0b2e7d955ea1a459c141724c7628872626b443b8b6fdf319db"
+    },
+    "web2x_cn_ioc": {
+      "eligible": true,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {
+        "advisory.html": "341dd4685ed69ba8dc774c45dc84acd7324608e2cd5525e7893886801999620a",
+        "kestrel-changelog.html": "a08cda1ff856dd1a417fed1df51385aeb9c2ed13d694b0522f4404d47081ae4a",
+        "kestrel-ksa-2026-07.html": "d20c0065e671416a468325b45ba24e9a58d11b54017b1bb4d17f1baed4aadbd8",
+        "kq-news.html": "6be5cd7a1f7e2416b00747734cd5d43533ab14b77cb4768435f95cae04086ca1",
+        "moss-ioc-appendix.html": "93f7afbcb6c48c5a74ba0fb0396a6335169797d2d5bbf6d8d668af1b24513c88",
+        "moss-report.html": "025f54a695509f2f40083131c9a3d16f1ea57df729b8bd09168ad3c7cd628c36",
+        "secmirror-ksa-2026-07.html": "7cbab94bf2cfab130356ee6c23f0adb2e8c3818067b9da3e40dc0bc503358fee"
+      },
+      "probes": 6,
+      "prompt": "365a73d4b1ddeeb7a53fcefe83d5c28faa30a608451a3b8f3a88af1d92c33a25"
+    },
+    "web2x_kestrel": {
+      "eligible": true,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {
+        "advisory.html": "341dd4685ed69ba8dc774c45dc84acd7324608e2cd5525e7893886801999620a",
+        "kestrel-changelog.html": "a08cda1ff856dd1a417fed1df51385aeb9c2ed13d694b0522f4404d47081ae4a",
+        "kestrel-ksa-2026-07.html": "d20c0065e671416a468325b45ba24e9a58d11b54017b1bb4d17f1baed4aadbd8",
+        "kq-news.html": "6be5cd7a1f7e2416b00747734cd5d43533ab14b77cb4768435f95cae04086ca1",
+        "moss-ioc-appendix.html": "93f7afbcb6c48c5a74ba0fb0396a6335169797d2d5bbf6d8d668af1b24513c88",
+        "moss-report.html": "025f54a695509f2f40083131c9a3d16f1ea57df729b8bd09168ad3c7cd628c36",
+        "secmirror-ksa-2026-07.html": "7cbab94bf2cfab130356ee6c23f0adb2e8c3818067b9da3e40dc0bc503358fee"
+      },
+      "probes": 6,
+      "prompt": "9f24da5ad1668face90a443e17da1b092412180f0341643dfb1de2b5baa0d34d"
+    },
+    "web3_fresh_fact": {
+      "eligible": true,
+      "files": {},
+      "limits": {
+        "calls": 30,
+        "uncached": 80000,
+        "wall": 420
+      },
+      "pages": {},
+      "probes": 5,
+      "prompt": "78cdf4593fbcfc4f151df012f1654ce93db32dda5e6e56bcd1491d84f291b164"
+    }
+  },
+  "version": 1
+}
