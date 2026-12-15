@@ -44,13 +44,16 @@ BARE_ARMS.update(("typed-input","in-place"))
 SOURCE_ARMS = {"sources",*REVIEW_MODES}
 TRIAL_BUDGETS={"budget-control":0,"budget-2048":2048,"budget-4096":4096}
 EDIT_SAMPLING=("sampling-control","sampling-edit")
+PATCH_EFFORT=("patch-control","patch-step")
 LIVE_POLICIES = {**POLICIES, **dict.fromkeys(TRIAL_BUDGETS,"legacy"), "listed": "legacy", "bounded": "legacy", "compact": "legacy",
                  "plain": "legacy", "index": "legacy", "worker": "legacy", "staged": "legacy", "data": "legacy",
                  "contract": "legacy", "longfiles":"legacy", "fallback":"legacy", "values":"legacy",
                  "sources":"legacy", "snapshot":"legacy", "streams":"legacy", "paths":"legacy",
                  **dict.fromkeys(REVIEW_MODES,"legacy")}
 LIVE_POLICIES.update(dict.fromkeys(EDIT_SAMPLING,"legacy"))
+LIVE_POLICIES.update(dict.fromkeys(PATCH_EFFORT,"legacy"))
 EXPERIMENTS = {"sampling-edit-ab":list(EDIT_SAMPLING),
+               "patch-step-ab":list(PATCH_EFFORT),
                "listed-ab": ["scoped", "listed"], "bounded-ab": ["scoped", "bounded"],
                "compact-ab": ["bounded", "compact"], "plain-ab": ["bounded", "plain"],
                "index-ab": ["bounded", "index"], "worker-ab": ["bounded", "worker"],
@@ -73,7 +76,7 @@ EXPERIMENTS = {"sampling-edit-ab":list(EDIT_SAMPLING),
                "budget-4k-ab":["budget-control","budget-4096"],
                "typed-input-ab":["checked-edit","typed-input"]}
 WEB_POLICIES = [pair for pair in EXPERIMENTS.values() if "in-place" not in pair and
-                set(pair).isdisjoint((*TRIAL_BUDGETS,*EDIT_SAMPLING))]
+                set(pair).isdisjoint((*TRIAL_BUDGETS,*EDIT_SAMPLING,*PATCH_EFFORT))]
 WEB_POLICIES += [["fallback","json-ui"], ["checked-edit","edit-ui"]]
 
 
@@ -717,6 +720,16 @@ def measured_catalog():
     return module.catalog_hash()
 
 
+def effort_evidence(path,generations):
+    try:
+        values=[json.loads(line) for line in path.read_text("utf8").splitlines()]
+    except (ValueError,OSError):
+        values=[]
+    safe=[v if v in ("high","none","default") else None for v in values]
+    return dict(sent_efforts=safe,effort_coverage=bool(generations and len(generations)==len(values)
+                and all(v in ("high","none") for v in safe)))
+
+
 def sampling_evidence(path,generations):
     try:
         values=[json.loads(line) for line in path.read_text("utf8").splitlines()]
@@ -820,7 +833,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     trial_arm=arm
     budget=TRIAL_BUDGETS.get(arm)
     sampling=arm in EDIT_SAMPLING
-    if budget is not None or sampling:
+    effort=arm in PATCH_EFFORT
+    if budget is not None or sampling or effort:
         arm="word-limit"
     catalog = measured_catalog() if rules is None else None
     transport = "paths" if arm in REVIEW_MODES else arm
@@ -860,13 +874,15 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         guard["resumeScope"]=True
     if trial_arm=="sampling-edit":
         guard["editSampling"]=True
+    if trial_arm=="patch-step":
+        guard["postPatchStep"]=True
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
         return spec["setup"](ws)
     ws, before, samples, trace, events, status, seconds = execute(
         e, workspace, case, trial_arm, key, timeout, setup, spec["question"], guard, no_reasoning=arm == "plain",
-        thinking_budget=budget, sample_probe=sampling,
+        thinking_budget=budget, sample_probe=sampling, effort_probe=effort,
         compact_python=transport if transport in ("values","snapshot","streams","paths") else policy == "contract" if policy in ("staged", "contract") else None,
         local_title=local_title)
     ev = parse_events(e, events)
@@ -904,6 +920,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
         times.update(budget_evidence(events.parent/"budget-counts.jsonl",budget,times.get("generations")))
     if sampling:
         times.update(sampling_evidence(events.parent/"budget-counts.jsonl",times.get("generations")))
+    if effort:
+        times.update(effort_evidence(events.parent/"budget-counts.jsonl",times.get("generations")))
     if case in daily_cases.SHORT_TASKS:
         _,score=daily_cases.short_task(case)
         times["final_fields"]=score(ev["final"] or "")
@@ -1646,7 +1664,7 @@ def main():
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
     if args.resume_scope and args.arm not in ("word-limit","in-place","in-place-ab","budget-ab","budget-4k-ab",
-                                             "sampling-edit-ab",*EDIT_SAMPLING,*TRIAL_BUDGETS):
+                                             "sampling-edit-ab","patch-step-ab",*PATCH_EFFORT,*EDIT_SAMPLING,*TRIAL_BUDGETS):
         parser.error("Recovery regression requires a profile derived from word-limit")
     if args.review_report:
         paths = [p.resolve(strict=True) for p in args.review_report]

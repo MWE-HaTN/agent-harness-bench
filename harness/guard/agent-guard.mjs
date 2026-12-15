@@ -58,7 +58,8 @@ export function apply(ctx, config = {}) {
         counts.delete(agent)
         complex.delete(agent)
         checked.delete(agent)
-      } : undefined, config.inPlaceEdits===true) : undefined
+      } : undefined, config.inPlaceEdits===true,
+      config.postPatchStep===true && !!config.evalId && Array.isArray(config.trialTools)) : undefined
   const python = config.python || 'python'
   const script = config.script
   const minTools = Number(config.selfCheckMinTools ?? 3)
@@ -94,6 +95,7 @@ export function apply(ctx, config = {}) {
     const note = (o) => { try { if (config.log) appendFileSync(config.log, JSON.stringify({ t: new Date().toISOString(), eval_id: config.evalId, ...o }) + '\n') } catch {} }
     ctx.on('agent/turn-stopping', async (ev) => {
       const agent = ev?.agent
+      focused?.get(agent)?.restoreEffort?.()
       if (!agent) { note({ selfCheck: 'không có agent trong sự kiện' }); return }
       const issue = inspectDraft(agent, ev.turn, config.answerContract)
       if (checked.has(agent)) {
@@ -191,6 +193,7 @@ export function apply(ctx, config = {}) {
   }
   ctx.on('tools/pre-execute', async (exec, next) => {
     const scope = focused?.get(exec.agent)
+    scope?.restoreEffort?.()
     if (scope?.recovery?.blocks?.(exec.name,exec.arguments)) {
       scope.recovery.audit.denials++
       scope.error = scope.denied = true

@@ -208,16 +208,33 @@ function singleSource(text) {
   if (names.size === 1) return [...names]
 }
 
+// Isolated one-turn CLI trial. select() changes only future dsh steps and
+// does not insert a message when the provider and model stay unchanged.
+function oneStepAfterPatch(state,agent) {
+  const before=agent.model?.current()
+  if (before?.provider!=='strata-local' || !before.model || before.reasoningEffort!==undefined ||
+      typeof agent.model.select!=='function') return
+  agent.model.select({...before,reasoningEffort:'off'})
+  state.effortTrialUsed=true
+  state.restoreEffort=()=>{
+    delete state.restoreEffort
+    const now=agent.model.current()
+    if (now?.provider===before.provider && now.model===before.model && now.reasoningEffort==='off')
+      agent.model.select(before)
+  }
+}
+
 export function installFileFocus(ctx, mode, daily = false, listedReads = false, compact = false, readFirst = false,
                                  skipFileLinks = false, explicitSources = false, textInput = false, bareJson = false,
                                  outputKeys = false, sourceClause = false, staticText = false, verify = undefined,
-                                 typedInput = false, onResume = undefined, inPlaceEdits = false) {
+                                 typedInput = false, onResume = undefined, inPlaceEdits = false, postPatchStep = false) {
   const active = new WeakMap()
   const owners = new WeakMap()
   function release(agent) {
     const state = active.get(agent)
     if (state) {
       active.delete(agent)
+      state.restoreEffort?.()
       owners.delete(agent.session)
       state.snapshot?.clear()
       state.worker?.close()
@@ -358,12 +375,19 @@ export function installFileFocus(ctx, mode, daily = false, listedReads = false, 
   }, {prepend:true})
   ctx.on('tools/result', (exec, result) => {
     const state = active.get(exec.agent)
-    if (state && result.isError) state.error = true
+    if (state && result.isError) {
+      state.error = true
+      state.restoreEffort?.()
+    }
     if (state?.trialReads?.delete(exec.token ?? exec) && result.isError === false &&
         !exec.signal?.aborted) state.editRead = true
     if (state?.edits && state.mutations?.delete(exec.token ?? exec)) {
       const counts=verify(exec.name,result)
       if (counts) for(const key of Object.keys(state.edits)) state.edits[key]+=counts[key]
+      if (postPatchStep && exec.name==='apply_patch' && result.isError===false && counts?.checked>0 &&
+          !state.edits.invalid && !state.edits.unknown && !state.error && !state.denied &&
+          !state.mutations.size && !state.recovery && !state.effortTrialUsed && !exec.signal?.aborted)
+        oneStepAfterPatch(state,exec.agent)
     }
     // A completion from a previous turn must not lift the current restriction.
     if (state?.hold && state.reads.delete(exec.token ?? exec) && !result.isError && !exec.signal?.aborted) {

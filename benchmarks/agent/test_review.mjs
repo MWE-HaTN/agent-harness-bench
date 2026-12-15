@@ -621,6 +621,47 @@ test('Sampling experiment uses a successful same-turn read and restores defaults
   assert.equal(await requestConfig(),original)
 })
 
+test('Only verified local patches can request one different effort in the CLI experiment',async()=>{
+  const defaults={provider:'strata-local',model:'local'}
+  async function trial({cfg={},after='x=2',start=defaults}={}) {
+    const {agent,hooks,claim}=rig({dailyFocus:'legacy',verifyEdits:true,evalId:'test',
+      postPatchStep:true,trialTools:['apply_patch','read'],...cfg})
+    let choice=start
+    agent.model={current:()=>choice,select:value=>{choice=value}}
+    const list=agent.ctx.tools.getAll
+    agent.ctx.tools.getAll=()=>[...list(),{name:'apply_patch'}]
+    claim(request('Edit data.py. Do not run code.'))
+    const patch=async()=>{
+      const exec={agent,name:'apply_patch',token:{},arguments:{input:
+        '*** Begin Patch\n*** Update File: data.py\n@@\n-x=1\n+x=2\n*** End Patch'}}
+      assert.equal(await hooks['tools/pre-execute'](exec,async()=>'ok'),'ok')
+      hooks['tools/result'](exec,{isError:false,value:{phase:'commit',cancelled:false,
+        operations:[{status:'completed',kind:'update',changes:[{path:'data.py',after}]}]}})
+    }
+    await patch()
+    return {agent,hooks,patch}
+  }
+  const off={...defaults,reasoningEffort:'off'}
+  const {agent,hooks,patch}=await trial()
+  assert.deepEqual(agent.model.current(),off)
+  assert.equal(await hooks['tools/pre-execute']({agent,name:'read',arguments:{file_path:'data.py'}},async()=>'ok'),'ok')
+  assert.deepEqual(agent.model.current(),defaults)
+  await patch()
+  assert.deepEqual(agent.model.current(),defaults)
+  for(const opts of [{cfg:{postPatchStep:false}},{cfg:{evalId:''}},{cfg:{trialTools:null}},{after:'!'}]){
+    const a=await trial(opts)
+    assert.deepEqual(a.agent.model.current(),defaults)
+  }
+  const high={...defaults,reasoningEffort:'high'}
+  assert.deepEqual((await trial({start:high})).agent.model.current(),high)
+  for (const change of [false,true]){
+    const r=await trial()
+    if (change) r.agent.model.select(high)
+    r.hooks['session/event'](r.agent.session,{type:'turn/end'})
+    assert.deepEqual(r.agent.model.current(),change?high:defaults)
+  }
+})
+
 function rig(config = {}, cwd) {
   const hooks = {}, reviews = [], masks = []
   const tools = {getAll:()=>['read','write','edit','glob','grep','skill','pwsh','mcp__agent_tools__sample_add',

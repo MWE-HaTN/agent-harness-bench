@@ -185,14 +185,19 @@ def request_thinking_budget(overlay,limit):
               '            compat: {thinkingTokenBudgetField: thinking_budget_tokens}\n'+model)
 
 
-def request_no_reasoning(overlay):
-    """Set the pi-ai wire value explicitly in this trial's temporary profile only."""
+def trial_efforts(overlay,default):
+    """Set pi-ai choices in one fresh local trial, preserving the original profile."""
     api = "        api: openai-completions\n"
     model = "            contextWindow: "
-    if overlay.count(api) != 1 or overlay.count(model) != 1:
+    if (overlay.count(api)!=1 or overlay.count(model)!=1 or default not in ("off","high")
+            or "      strata-local:\n" not in overlay or "reasoningEfforts:" in overlay or "reasoning:" in overlay):
         raise ValueError("Expected a single OpenAI completions route and a single model")
-    return overlay.replace(api, api + '        reasoning: "off"\n').replace(
+    return overlay.replace(api, api + f'        reasoning: "{default}"\n').replace(
         model, '            reasoningEfforts: {"off": "none", "high": "high"}\n' + model)
+
+
+def request_no_reasoning(overlay):
+    return trial_efforts(overlay,"off")
 
 
 def python_contract_overlay(text, compact):
@@ -206,7 +211,7 @@ def python_contract_overlay(text, compact):
 
 
 def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no_reasoning=False,
-            compact_python=None, local_title=False, thinking_budget=None, sample_probe=False):
+            compact_python=None, local_title=False, thinking_budget=None, sample_probe=False, effort_probe=False):
     """One fresh workspace, session directory, tool store and dsh process per attempt."""
     base = arm == "base-v3"
     ws = root / arm / case
@@ -246,6 +251,8 @@ def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no
                     (e.HERE / "sessions").as_posix(), (home / "sessions").as_posix())
                 if no_reasoning:
                     text = request_no_reasoning(text)
+                if effort_probe:
+                    text = trial_efforts(text,"high")
                 if thinking_budget:
                     text = request_thinking_budget(text,thinking_budget)
                 if local_title:
@@ -255,9 +262,12 @@ def execute(e, root, case, arm, key, timeout, setup, question, guard=None, *, no
                 path.write_text(text, encoding="utf-8")
         command=e.DSH
         env.pop("DSH_TRIAL_TEMPERATURE",None)
+        env.pop("DSH_TRIAL_EFFORT",None)
+        if effort_probe:
+            env["DSH_TRIAL_EFFORT"]="1"
         if sample_probe:
             env["DSH_TRIAL_TEMPERATURE"]="1"
-        if thinking_budget is not None or sample_probe:
+        if thinking_budget is not None or sample_probe or effort_probe:
             probe=Path(__file__).with_name("budget_probe.mjs").resolve().as_uri()
             command=[command[0],"--import",probe,*command[1:]]
         cmd = command + sum([["--patch", str(p)] for p in overlays], []) + ["--json", question]

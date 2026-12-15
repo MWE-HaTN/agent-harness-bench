@@ -10,6 +10,26 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_patch_step_probes_only_the_local_temporary_profile(self):
+        from state_eval import trial_efforts
+        base=(Path(__file__).parent/"overlay-base.yml").read_text("utf8")
+        config=trial_efforts(base,"high")
+        self.assertIn('reasoning: "high"',config)
+        self.assertIn('"off": "none"',config)
+        for text in (config,base+base,base.replace("strata-local","other")):
+            with self.assertRaises(ValueError):
+                trial_efforts(text,"high")
+        self.assertNotIn(list(runner.PATCH_EFFORT),runner.WEB_POLICIES)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'counts'
+            path.write_text('"high"\n"none"\n')
+            self.assertTrue(runner.effort_evidence(path,[{},{}])["effort_coverage"])
+            for value in ('"default"','"private"','null','false','invalid','"high"\n"none"'):
+                path.write_text('"high"\n'+value)
+                result=runner.effort_evidence(path,[{},{}])
+                self.assertFalse(result["effort_coverage"])
+                self.assertNotIn("private",str(result))
+
     def test_post_write_cost_counts_only_steps_after_the_last_committed_write(self):
         tools=[[["edit","ok"]],[["read","ok"]],[["apply_patch","ok"]],
                [["read","ok"],["read","ok"]],[["edit","error"]],[]]
