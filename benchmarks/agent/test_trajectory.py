@@ -26,6 +26,19 @@ def sample(*batches,finish=True):
 
 
 class TrajectoryTests(unittest.TestCase):
+    def test_aborted_empty_final_step_is_a_lower_bound_not_a_free_generation(self):
+        events=sample([("read",1,False)],[])
+        del events[-3]
+        self.assertFalse(trajectory.capture(events))
+        self.assertFalse(trajectory.capture(events[:-1]))
+        events[-1]["data"]["reason"]["kind"]="aborted"
+        prefix=trajectory.capture(events)["trajectory"]
+        self.assertEqual(prefix["stop"],"partial")
+        self.assertEqual(trajectory.replay(prefix)["tokens"],120)
+        self.assertEqual(len(prefix["steps"]),1)
+        del events[2]
+        self.assertFalse(trajectory.capture(events))
+
     def test_retries_are_singleton_steps_not_parallel_calls(self):
         failure=("mcp__agent_tools__run_python",1,True)
         changed=("mcp__agent_tools__run_python",2,True)

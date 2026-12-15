@@ -635,7 +635,7 @@ def measured_catalog():
     return module.catalog_hash()
 
 
-def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False):
+def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_baseline=False, resume_scope=False):
     catalog = measured_catalog() if rules is None else None
     transport = "paths" if arm in REVIEW_MODES else arm
     local_title = title_baseline or transport in ("fallback", "values", "sources", "snapshot", "streams", "paths")
@@ -668,6 +668,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
             guard["compactCatalog"]="edit"
     if arm in STATIC_MODES:
         guard["staticText"] = STATIC_MODES[arm]
+    if resume_scope:
+        guard["resumeScope"]=True
     def setup(ws):
         if rules is not None:
             (ws / "AGENTS.md").write_bytes(rules)
@@ -682,6 +684,8 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
     times = dict(write_task=bool(spec.get("writes")),fixture_sha256=fixture_digest(spec["question"],before))
+    if resume_scope:
+        times.update(resume_scope=True,resumed=any(a.get("resumed") for a in audit))
     if case=="sampling_lesson":
         times["rubric_flags"]=daily_cases.sampling_diagnostics(ev["final"] or "")
     if not spec["tools"]:
@@ -1341,6 +1345,7 @@ def attach_partial(rows, counters):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--resume-scope",action="store_true",help="Check the recovery guard in fresh CLI sessions")
     parser.add_argument("--arm", choices=[*LIVE_POLICIES, *EXPERIMENTS, "pair", "compare", "ab", "local-ab", "rules-ab", "working-ab", "scope-ab", "scope-trial"],
                         default="current", help="working-ab pairs the current SYSTEM.md against the pinned original")
     parser.add_argument("--suite", choices=["archive", "daily", "challenge", "all", "transfer", "extended", "field",
@@ -1357,6 +1362,8 @@ def main():
     parser.add_argument("--comparison", type=Path, help="Compare first attempts in a published daily folder")
     parser.add_argument("--progress", metavar="RUN_ID", help="Inspect a running trial without starting a model")
     args = parser.parse_args()
+    if args.resume_scope and args.arm!="word-limit":
+        parser.error("Use the current word-limit profile for recovery regression runs")
     if args.review_report:
         paths = [p.resolve(strict=True) for p in args.review_report]
         if len(set(paths))!=len(paths) or any((args.partial,args.report,args.paired_report,args.comparison,args.progress)):
@@ -1464,7 +1471,7 @@ def main():
                         trial_spec = daily(case,prefix)
                     print("start", rep + 1, case, arm, flush=True)
                     row = measure(e, trial_spec, case, arm, e.RUNS, key, args.timeout, versions.get(arm),
-                                  title_baseline=title_baseline)
+                                  title_baseline=title_baseline,resume_scope=args.resume_scope)
                     if arm in versions:
                         row["rules_sha256"] = hashlib.sha256(versions[arm]).hexdigest()
                         if title_baseline:

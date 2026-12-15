@@ -20,6 +20,7 @@ def capture(events):
 def _capture(events):
     started=turn=step=usage=None
     stop=None
+    empty_step=False
     pending={}
     seen=set()
     step_ids=set()
@@ -44,12 +45,19 @@ def _capture(events):
         last=stamp
         if kind=="turn/end":
             reason=(data.get("reason") or {}).get("kind")
+            if empty_step:
+                if reason!="aborted":
+                    return {}
+                # A stopped stream can close without emitting any token counter.
+                # Keep the completed prefix without inventing zero-cost work.
+                stop="partial"
+                continue
             if step is not None and reason=="completed":
                 return {}
             stop=reason if reason in STOPS[:-1] else "other"
             continue
         if kind=="step/start":
-            if step is not None or type(data.get("step"))!=int or data["step"] in step_ids:
+            if empty_step or step is not None or type(data.get("step"))!=int or data["step"] in step_ids:
                 return {}
             step=data["step"]
             step_ids.add(step)
@@ -92,6 +100,10 @@ def _capture(events):
             failed=message.get("isError")
             calls[pending.pop(key)][1]="error" if failed is True else "ok" if failed is False else "unknown"
         elif kind=="step/end":
+            if usage is None and not calls and not pending:
+                empty_step=True
+                step=None
+                continue
             if pending or usage is None:
                 return {}
             # A parallel batch is not a chain of retries. A turn or tool change resets identity.
@@ -102,7 +114,7 @@ def _capture(events):
             previous=current
             steps.append(dict(ms=stamp-started,tokens=usage,calls=[c[:2] for c in calls],same_input=same))
             step=None
-    if not steps:
+    if not steps or (empty_step and stop!="partial"):
         return {}
     return {"trajectory":dict(version=1,stop=stop or "partial",steps=steps)}
 

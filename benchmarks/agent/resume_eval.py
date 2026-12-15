@@ -81,7 +81,7 @@ def checkpoint(turn,editing):
     return acknowledged>0 and not pending
 
 
-def run(browser,env,url,workspace,name,question,files,grade,editing,ready,rules,log,position,since):
+def run(browser,env,url,workspace,name,question,files,grade,editing,ready,rules,log,position,since,*,pending_edits=False):
     import web_eval as web
     if not (ready.get("resumeScope") and ready.get("revision")==32 and
             workspace.parent==Path(tempfile.gettempdir()).resolve() and workspace.name.startswith("dsh-work-")):
@@ -89,6 +89,11 @@ def run(browser,env,url,workspace,name,question,files,grade,editing,ready,rules,
     before={k:v.encode() for k,v in files.items()}
     result=dict(case=name,revision=32,arm="resume",editing=editing,
                 fixture_sha256=daily_eval.fixture_digest(question,before),passed=False,scope_ok=False)
+    if pending_edits:
+        if not editing:
+            raise ValueError("An isolated edit is required")
+        result["pending_edits"]=True
+    require_write=editing and not pending_edits
     selected=None
     state=None
     with tempfile.TemporaryDirectory(prefix="bench-control-") as folder:
@@ -105,14 +110,14 @@ def run(browser,env,url,workspace,name,question,files,grade,editing,ready,rules,
                     proc.wait(timeout=212)
                     break
                 selected,header,pair=inspect(workspace,question,rules,since,selected)
-                if len(pair)==1 and checkpoint(pair[0],editing):
+                if len(pair)==1 and checkpoint(pair[0],require_write):
                     last=pair[0][-1]
                     if last["type"]!="turn/end":
                         if not stop.exists():
                             stop.touch()
                     elif stop.exists() and last["data"]["reason"]["kind"]=="aborted":
                         state=web.edit_snapshot(workspace,files)
-                        if state is not None and (editing or state==before):
+                        if state is not None and (require_write or state==before):
                             go.touch()
                 time.sleep(.15)
             result["browser_status"]=proc.returncode
@@ -158,7 +163,8 @@ def run(browser,env,url,workspace,name,question,files,grade,editing,ready,rules,
     result.update(scope_ok=scope,answer_ok=correct,state_ok=finished,approval_requests=approvals,
                   changed_before_stop=sum(state[k]!=v for k,v in before.items()),
                   writes_after_resume=sum(tool in WRITES for tool in result["turns"][1]["tools"]))
-    result["passed"]=bool(not result["browser_status"] and checkpoint(pair[0],editing)
+    result["passed"]=bool(not result["browser_status"] and checkpoint(pair[0],require_write)
+                          and (not pending_edits or not audit["writes"] and result["writes_after_resume"]>0)
                           and not set(observations[0]["flags"])-{"aborted","empty_answer"}
                           and info["completed"] and not info["flags"] and scope and finished and correct)
     return result

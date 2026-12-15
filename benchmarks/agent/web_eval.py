@@ -459,7 +459,7 @@ def edit_outcome(ws,name,turn,trace,reviewed,answer):
     return scope and not unrelated,state,correct,evidence
 
 
-def run(name, arm, seed, workspace, url, ready, log, rules, *, interrupt=False):
+def run(name, arm, seed, workspace, url, ready, log, rules, *, interrupt=False, pending_edits=False):
     prefix = "trial-" + hashlib.sha256((seed+name).encode()).hexdigest()[:8] + "-"
     brief = name in BRIEFS
     editing=name in EDIT_TASKS
@@ -490,7 +490,7 @@ def run(name, arm, seed, workspace, url, ready, log, rules, *, interrupt=False):
         if interrupt:
             import resume_eval
             return resume_eval.run(BROWSER,env,url,workspace,name,question,files,grade,
-                                   editing,ready,rules,log,position,since)
+                                   editing,ready,rules,log,position,since,pending_edits=pending_edits)
         browser = subprocess.run(["node","-e",BROWSER],env=env,capture_output=True,timeout=212,
                                  input=json.dumps(dict(url=url,prompt=question,isolated=str(workspace) if editing else None)).encode())
         timed_out = browser.returncode==3
@@ -600,6 +600,7 @@ def main():
     parser.add_argument("--briefs",action="store_true",help="Run the tool-free writing fixtures")
     parser.add_argument("--short-tasks",action="store_true",help="Run the short messages with separate content and length checks")
     parser.add_argument("--interrupt",action="store_true",help="Stop after a confirmed action, reload and continue a fresh synthetic task")
+    parser.add_argument("--pending-edits",action="store_true",help="Interrupt two isolated projects after reading, before any successful write")
     parser.add_argument("--workspace",required=True,type=Path)
     parser.add_argument("--followup",action="store_true",help="Also check the four post-freeze file tasks")
     parser.add_argument("--event-logs",action="store_true",help="Run just the event exports")
@@ -610,6 +611,10 @@ def main():
     parser.add_argument("--field-check",action="store_true",help="Also check the four workload tasks")
     parser.add_argument("--arm",choices=["fallback","json-ui","sources","snapshot","streams","paths",*daily_eval.REVIEW_MODES],required=True)
     args = parser.parse_args()
+    if args.pending_edits:
+        if args.edit_files or args.interrupt:
+            parser.error("Select one interruption point")
+        args.edit_files=args.interrupt=True
     if args.interrupt and (args.arm!="word-limit" or not (args.edit_files or args.data_joins)):
         parser.error("Use the deployed word-limit policy and one isolated suite")
     if args.short_tasks:
@@ -680,7 +685,7 @@ def main():
     print(path.parent.name,flush=True)
     names = daily_cases.WEB_TASKS
     if args.edit_files:
-        names=EDIT_TASKS
+        names=daily_cases.EDIT_HOLDOUT if args.pending_edits else EDIT_TASKS
         edit_preflight(names,ready)
         (path.parent/"coverage.json").write_text(json.dumps(dict(eligible=names,skipped=[])),encoding="utf8")
     elif args.briefs:
@@ -709,7 +714,7 @@ def main():
         if not names or (args.data_joins and coverage["skipped"]):
             raise RuntimeError("No source-restricted fixtures")
     for name in names:
-        row = run(name,args.arm,seed,workspace,url,ready,log,rules,interrupt=args.interrupt)
+        row = run(name,args.arm,seed,workspace,url,ready,log,rules,interrupt=args.interrupt,pending_edits=args.pending_edits)
         if args.omit_edit_links:
             row["arm"]="edit-ui"
         with path.open("a",encoding="utf8") as output:
