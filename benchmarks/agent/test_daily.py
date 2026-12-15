@@ -10,6 +10,53 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_public_fixture_hash_checks_inputs_and_skips_rules(self):
+        original=runner.fixture_digest("read",{"x":b"1","AGENTS.md":b"a","y":b"2"})
+        self.assertEqual(original,runner.fixture_digest("read",{"y":b"2","x":b"1"}))
+        self.assertNotEqual(original,runner.fixture_digest("read",{"x":b"2","y":b"1"}))
+        self.assertNotEqual(original,runner.fixture_digest("write",{"x":b"1","y":b"2"}))
+        self.assertIsNone(runner.fixture_digest("read",{"x":None}))
+        pair=[dict(case="case",round=1,arm=arm,fixture_sha256=digest)
+              for arm,digest in (("static-json",original),("checked-edit","e"*64))]
+        with self.assertRaisesRegex(ValueError,"fixture"):
+            runner.paired_summary(pair)
+        del pair[1]["fixture_sha256"]
+        with self.assertRaisesRegex(ValueError,"fixture"):
+            runner.paired_summary(pair)
+        info=runner.text_shape("one two\nthree?")
+        self.assertEqual(info,dict(words=3,lines=2,ends_in_question=True,has_question=True,fenced=False))
+
+    def test_trial_denials_are_distinct_from_generic_tool_failures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"events.jsonl"
+            message="Error: Công cụ nằm ngoài phạm vi thử nghiệm."
+            records=[dict(type="tool_result",status=status,result=text) for status,text in (
+                ("error",message),("completed",message),("error",message+" extra"))]
+            path.write_text("".join(json.dumps(r)+"\n" for r in records),encoding="utf8")
+            times={}
+            self.assertEqual(runner.events_summary(path,times)[2],2)
+            self.assertEqual(times["trial_scope_denials"],1)
+
+    def test_edit_review_evidence_requires_complete_unmodified_trace(self):
+        def event(kind,**data):
+            return dict(type=kind,data=data)
+        events=[event("turn/start"),event("user/message",source=dict(kind="user")),
+                event("tool/call",callId="u",name="edit"),
+                event("tool/result",message=dict(toolCallId="u",isError=False)),
+                event("assistant/message"),event("user/message",source=dict(kind="agent-guard")),
+                event("assistant/message"),event("turn/end")]
+        self.assertTrue(runner.edit_review_evidence(events))
+        injected=event("user/message",source=dict(kind="runtime-context"))
+        self.assertTrue(runner.edit_review_evidence(events[:2]+[injected]+events[2:]))
+        self.assertFalse(runner.edit_review_evidence(events[:6]+[injected]+events[6:]))
+        for index in range(len(events)):
+            self.assertFalse(runner.edit_review_evidence(events[:index]+events[index+1:]))
+        for extra in (events[2],events[3],events[5],events[1],
+                      event("tool/call",callId="later",name="read")):
+            self.assertFalse(runner.edit_review_evidence(events[:6]+[extra]+events[6:]))
+        events[3]["data"]["message"]["isError"]=True
+        self.assertFalse(runner.edit_review_evidence(events))
+
     def test_edits_require_correct_state_and_manifest(self):
         for name in cases.EDIT_TRANSFER:
             with self.subTest(name=name),tempfile.TemporaryDirectory() as tmp:

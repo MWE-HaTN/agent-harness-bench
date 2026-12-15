@@ -113,6 +113,82 @@ def daily(name, prefix=None):
                 tools=[] if not files else READ + (["write", "edit", "apply_patch"] if writes else []))
 
 
+def fixture_digest(prompt, files):
+    """Hash a synthetic input, excluding the independently versioned agent rules."""
+    if not isinstance(prompt,str) or any(not isinstance(v,bytes) for v in files.values()):
+        return None
+    manifest=[[path,hashlib.sha256(data).hexdigest()] for path,data in sorted(files.items())
+              if path!="AGENTS.md"]
+    return hashlib.sha256(json.dumps([prompt,manifest],separators=(",",":")).encode()).hexdigest()
+
+
+def edit_review_evidence(events):
+    """A draft can use final files only when the trace proves no later tool activity."""
+    pending, seen = set(),set()
+    reviewing=started=ended=draft=edited=human=final=False
+    for row in events:
+        kind=row.get("type")
+        data=row.get("data") or {}
+        if kind=="turn/start":
+            if started:
+                return False
+            started=True
+        elif kind=="turn/end":
+            if not started or ended or not reviewing or pending or not final:
+                return False
+            ended=True
+        elif kind in ("user/message","assistant/message","tool/call","tool/result"):
+            if not started or ended:
+                return False
+            if kind=="user/message":
+                source=data.get("source",{}).get("kind")
+                if source in {"agent-instructions","runtime-context","time-context","skill-catalog"} and not seen and not reviewing and not draft:
+                    continue
+                if source=="user" and not human and not seen and not reviewing:
+                    human=True
+                elif source=="agent-guard" and human and not reviewing and not pending and draft and edited:
+                    reviewing=True
+                else:
+                    return False
+            elif not human:
+                return False
+            elif kind=="assistant/message":
+                if pending:
+                    return False
+                if reviewing:
+                    final=True
+                else:
+                    draft=True
+            elif reviewing:
+                return False
+            elif kind=="tool/call":
+                key=data.get("callId")
+                if not isinstance(key,str) or not key or key in seen:
+                    return False
+                name=data.get("name")
+                if name not in {"write","edit","apply_patch","read","glob","grep","skill"}:
+                    return False
+                edited |= name in {"write","edit","apply_patch"}
+                seen.add(key)
+                pending.add(key)
+                draft=False
+            else:
+                msg=data.get("message") or {}
+                key=msg.get("toolCallId")
+                if key not in pending or msg.get("isError") is not False:
+                    return False
+                pending.remove(key)
+    return ended
+
+
+def text_shape(text):
+    """Content-free diagnostics for no-tool lessons, never used to steer or score."""
+    clean=text.strip()
+    return dict(words=len(clean.split()),lines=len(clean.splitlines()),
+                ends_in_question=clean.endswith(("?","？")),has_question="?" in clean,
+                fenced="```" in clean)
+
+
 def review_snapshot(events):
     """Locate the assistant message immediately before the actual review hook."""
     last, used = None, 0
@@ -384,6 +460,7 @@ def calculation_history(events, grade):
 
 def events_summary(path, times=None, *, grade_json=None):
     errors = syntax_errors = 0
+    denied = 0
     for line in path.read_text(encoding="utf8", errors="replace").split("\n"):
         try:
             row = json.loads(line)
@@ -391,10 +468,14 @@ def events_summary(path, times=None, *, grade_json=None):
             continue
         if row.get("type") == "tool_result" and row.get("status") != "completed":
             errors += 1
+            if row.get("status")=="error" and row.get("result")=="Error: Công cụ nằm ngoài phạm vi thử nghiệm.":
+                denied += 1
             if row.get("status") == "error" and re.match(
                     r"^Error: Chặn \(rào chắn run_python\): code không phân tích được \(lỗi cú pháp dòng \d+\)",
                     str(row.get("result", ""))):
                 syntax_errors += 1
+    if times is not None:
+        times["trial_scope_denials"]=denied
     sessions = list(path.parent.rglob("session.v4.jsonl.zstd"))
     if len(sessions) == 1:
         try:
@@ -410,6 +491,8 @@ def events_summary(path, times=None, *, grade_json=None):
                     change = review_structure(events)
                     if change is not None:
                         times["review_change"] = change
+                        if times.get("write_task"):
+                            times["unchanged_since_draft"]=edit_review_evidence(events)
                     if grade_json is not None:
                         times["calculations"] = calculation_history(events,grade_json)
                 return *review_snapshot(events), errors, syntax_errors
@@ -539,7 +622,9 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     m = e.metrics.measure(ev, trace, None, status_text)
     audit = e.metrics.entries(e.metrics.LOGS / "guard-selfcheck.jsonl", trace)
     route = next((r["scope"] for r in audit if r.get("scope")), None)
-    times = {}
+    times = dict(write_task=bool(spec.get("writes")),fixture_sha256=fixture_digest(spec["question"],before))
+    if not spec["tools"]:
+        times["text_shape"]=text_shape(ev["final"] or "")
     if arm=="checked-edit":
         times["edit_check"]=next((r["edits"] for r in audit if r.get("edits")),None)
     if arm in REVIEW_MODES:
@@ -573,7 +658,10 @@ def measure(e, spec, case, arm, workspace, key, timeout, rules=None, *, title_ba
     if arm in BARE_ARMS and grade_json is not None:
         times.update(raw_json_scores(audit,m["reviews"],ev["final"],draft,grade_json))
     first = None
-    if m["reviews"] and draft and not spec.get("writes"):
+    if m["reviews"] and draft and spec.get("writes") and times.get("review_change",{}).get("post_calls")==0:
+        # Diagnostic only. A correct answer cannot compensate for a denied call.
+        times["draft_on_final_files"]=spec["grade"](draft,ev,ws)
+    if m["reviews"] and draft and (not spec.get("writes") or (scope and times.get("unchanged_since_draft"))):
         first = spec["grade"](draft, ev, ws)
     review_tokens = (m["total_tokens"] - prior if prior is not None and m["total_tokens"] is not None
                      else None if m["reviews"] else 0)
@@ -971,7 +1059,8 @@ def progress(run_id):
             continue
         rep, _, arm, case, _ = path.relative_to(workspace).parts
         valid = (ARCHIVE + daily_cases.NAMES + daily_cases.CHALLENGE + daily_cases.TRANSFER
-                 + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.EVALUATION + JSON_CASES)
+                 + daily_cases.EXTENDED + daily_cases.VALIDATION + daily_cases.EVALUATION + JSON_CASES
+                 + daily_cases.WORKLOADS[:1] + daily_cases.EDIT_TRANSFER)
         if case not in valid + daily_cases.UNSEEN + daily_cases.PROJECTS + daily_cases.FIELD + daily_cases.TRACES + daily_cases.FRESH or arm not in {**LIVE_POLICIES, **RULES_PAIR}:
             continue
         row = dict(round=int(rep), case=case, arm=arm, steps=0, tools=[], finished=False)
@@ -1136,6 +1225,10 @@ def paired_summary(rows):
     efficiency = dict(better=0, worse=0, equal=0, tradeoff=0, not_both_passed=0, missing_usage=0)
     for key, pair in indexed.items():
         old, new = pair[arms[0]], pair[arms[1]]
+        if "fixture_sha256" in old or "fixture_sha256" in new:
+            digest=old.get("fixture_sha256")
+            if not isinstance(digest,str) or not re.fullmatch("[0-9a-f]{64}",digest) or new.get("fixture_sha256")!=digest:
+                raise ValueError("Missing or mismatched fixture hash")
         efficiency[compare_efficiency(old, new)] += 1
         wins += new["passed"] and not old["passed"]
         losses += old["passed"] and not new["passed"]
