@@ -140,6 +140,9 @@ def configure():
 
 
 def make(e, config, tag, seed, nonce):
+    # Some original generators shuffle sets. random.Random alone does not fix their order.
+    if os.environ.get("PYTHONHASHSEED") != "31":
+        raise ValueError("Start Python with PYTHONHASHSEED=31 before generating or checking inputs")
     rev = git("rev-parse", "--verify", "refs/tags/"+tag+"^{commit}")
     if git("status","--porcelain","--","harness","scripts/proxy_metrics.py","benchmarks/agent"):
         raise ValueError("Uncommitted inputs or runtime")
@@ -149,6 +152,7 @@ def make(e, config, tag, seed, nonce):
     for item in steps:
         item["seed"] = 1 + int(trace(nonce,item)[:8],16)%2147483646
     return dict(version=1, lane="regression", tag=tag, commit=rev, seed=seed, nonce=nonce, rounds=5,
+                python_hash_seed=31,
                 order=steps, tasks=inputs(e), sources=code(), inference=inference(config,e),
                 cost="local", limits_policy="wall timeout; token and call ceilings checked after close",
                 scope="static educational samples and document questions only",
