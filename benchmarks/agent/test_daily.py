@@ -10,6 +10,23 @@ import daily_eval as runner
 
 
 class DailyBenchTests(unittest.TestCase):
+    def test_post_write_cost_counts_only_steps_after_the_last_committed_write(self):
+        tools=[[["edit","ok"]],[["read","ok"]],[["apply_patch","ok"]],
+               [["read","ok"],["read","ok"]],[["edit","error"]],[]]
+        source=dict(version=1,stop="completed",steps=[
+            dict(ms=10*i,tokens=5,calls=t,same_input=None) for i,t in enumerate(tools,1)])
+        row=dict(write_task=True,trajectory=source,stop="completed",steps=6,total_tokens=30,
+                 generations=[dict(prompt=3,output=2,model_ms=7)]*6)
+        cost=dict(steps=3,reads=2,calls=3,later_write_attempts=1,tokens=15,output=6,model_ms=21)
+        self.assertEqual(runner.after_last_write(row),cost)
+        self.assertEqual(runner.post_write_summary([row,dict(row,stop="partial"),{}]),
+                         dict(observed=1,unmeasured=1,with_reads=1,totals=cost))
+        for change in (dict(total_tokens=0),dict(generations=[]),dict(trajectory=None),
+                       dict(trajectory=dict(source,stop="partial")),dict(steps=4)):
+            self.assertIsNone(runner.after_last_write(row|change))
+        tools[4][0][1]="unknown"
+        self.assertIsNone(runner.after_last_write(row))
+
     def test_sampling_audit_checks_timing_not_just_the_total(self):
         row=dict(arm="sampling-edit",route="edit",write_task=True,resumed=False,steps=4,
                  temperature_coverage=True,sent_temperatures=["default",0.25,0.25,"default"],

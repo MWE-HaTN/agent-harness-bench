@@ -1067,6 +1067,43 @@ def output_breakdown(group):
     return dict(recorded_sessions=valid,missing_sessions=len(group)-valid,by_step=totals)
 
 
+def after_last_write(row):
+    """Observed model cost after the last successful write step. No counterfactual savings."""
+    trace=row.get("trajectory")
+    try:
+        replay=trajectory.replay(trace)
+    except ValueError:
+        return None
+    usage=row.get("generations")
+    if (replay["unknown"] or replay["stop"]!="completed" or row.get("stop")!="completed"
+            or replay["steps"]!=row.get("steps") or replay["tokens"]!=row.get("total_tokens")
+            or not isinstance(usage,list) or len(usage)!=replay["steps"]):
+        return None
+    last=None
+    for i,(step,gen) in enumerate(zip(trace["steps"],usage)):
+        if (not isinstance(gen,dict) or not all(type(gen.get(k)) is int and gen[k]>=0
+                for k in ("prompt","output","model_ms")) or gen["prompt"]+gen["output"]!=step["tokens"]):
+            return None
+        if any(name in ("edit","write","apply_patch") and outcome=="ok" for name,outcome in step["calls"]):
+            last=i
+    if last is None or last+1==len(usage):
+        return None
+    tail=trace["steps"][last+1:]
+    calls=[name for step in tail for name,_ in step["calls"]]
+    return dict(steps=len(tail),reads=calls.count("read"),calls=len(calls),
+                later_write_attempts=sum(name in ("edit","write","apply_patch") for name in calls),
+                tokens=sum(s["tokens"] for s in tail),output=sum(g["output"] for g in usage[last+1:]),
+                model_ms=sum(g["model_ms"] for g in usage[last+1:]))
+
+
+def post_write_summary(group):
+    rows=[after_last_write(r) for r in group if r.get("write_task") is True]
+    valid=[r for r in rows if r]
+    return dict(observed=len(valid),unmeasured=len(rows)-len(valid),
+                with_reads=sum(r["reads"]>0 for r in valid),
+                totals={k:sum(r[k] for r in valid) for k in valid[0]} if valid else None)
+
+
 def generation_summary(group):
     """Never count unrecorded model calls as zero effort."""
     complete = [row for row in group if row.get("generations") and len(row["generations"]) == row["steps"]]
@@ -1305,6 +1342,7 @@ def summarize(rows):
                            output_breakdown=output_breakdown(group),
                            request_budgets=budget_summary(group),
                            request_sampling=sampling_summary(group),
+                           after_last_write=post_write_summary(group),
                            startup=startup_summary(group),
                            step_costs=cost_summary(group),
                            python_sequences=python_sequences(group),
