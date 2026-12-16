@@ -11,7 +11,7 @@ g = json.loads(subprocess.run([sys.executable, "-X", "utf8", str(HERE / "gguf_sp
                               capture_output=True, text=True, encoding="utf-8").stdout)
 cfg = json.loads((KIT / "configs/strata-qwen4.json").read_text(encoding="utf-8")); a = cfg["args"]
 arg = lambda k: a[a.index(k) + 1] if k in a else None
-eng = json.loads((V / "engine-q4-0177/BUILD.json").read_text(encoding="utf-8"))["version"]
+eng = json.loads((V / Path(cfg["exe"].replace("\\", "/")).parent.name / "BUILD.json").read_text(encoding="utf-8"))["version"]   # thư mục engine lấy từ cấu hình
 ctx = int(arg("--max-context")); bt = lambda x: f"{x / 1e9:.1f} tỷ"
 compute = g["params_total"] - g["params_embedding_tables"]
 spec = {

@@ -36,7 +36,7 @@ Nhánh Basalt dùng khi so sánh: proxy v2 `--basalt-script-filter` ở cổng 8
 
 | File | Vai trò | Ghi chú |
 |---|---|---|
-| Strata 0.2.29, engine 0.1.77 (`engine-q4-0177/strata.exe`) | engine | engine 0.1.77 đọc prompt nhanh hơn 0.1.74 khoảng 25–34% |
+| Strata 0.2.32, engine 0.1.81 (`engine-q4-0181/strata.exe`, từ gói `strata-q4-lite-0.1.81-windows-x86_64-cuda-cuda13`) | engine | Nâng cấp 16/12/2026 từ 0.2.29/0.1.77. Chạy lại 20 đề: 19/20, thời gian ×1,03 (KTC 95% 0,81–1,27), token ×1,02 so với bản cũ — không thấy kém đi. Trước đó: 0.1.77 đọc prompt nhanh hơn 0.1.74 khoảng 25–34% |
 | Pack `qwen4_orca_abl/` (tokenizer, index, `expert-profile.bin`) | mô tả model cho Strata | dựng bằng công cụ của Strata từ GGUF Orca |
 | `qwen4-orca-abl-trunk40.gguf` | trọng số native (`--native`, `--native-dense-gguf`) | |
 | `Qwen4-35B-A3B-abliterated-Mix-33G.gguf` | bảng PLE (`--ple-gguf`) | đọc thẳng từ đĩa (`--ple-io direct`) |

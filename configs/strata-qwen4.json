@@ -1,5 +1,5 @@
 {
- "exe": "<BENCH_ROOT>\\Strata-v2\\engine-q4-0177\\strata.exe",
+ "exe": "<BENCH_ROOT>\\Strata-v2\\engine-q4-0181\\strata.exe",
  "args": [
   "--pack",
   "<BENCH_ROOT>\\Strata-v2\\Strata-data\\packs\\qwen4_orca_abl",
@@ -16,7 +16,7 @@
   "--prefill",
   "8192",
   "--max-context",
-  "131072",
+  "524288",
   "--rope-scaling",
   "yarn",
   "--rope-scale",
@@ -28,7 +28,7 @@
   "--vram-reserve-mib",
   "1024",
   "--conversation-cache-mib",
-  "2048",
+  "8192",
   "--spec-min-p",
   "0.5",
   "--mtp",

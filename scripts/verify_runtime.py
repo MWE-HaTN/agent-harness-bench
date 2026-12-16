@@ -1,6 +1,6 @@
 """So file runtime của bạn với máy gốc (chỉ cần khi muốn chạy Strata GIỐNG HỆT máy gốc):
 
-    python -X utf8 scripts/verify_runtime.py <thư mục gốc>     # thư mục chứa engine-q4-0177/, Strata-data/, Strata-models/ (và text/models/)
+    python -X utf8 scripts/verify_runtime.py <thư mục gốc>     # thư mục chứa engine-q4-0181/, Strata-data/, Strata-models/ (và text/models/)
 
 Đọc configs/MANIFEST-RUNTIME.sha256 (sha256 · kích thước · đường dẫn tương đối) và báo từng file: khớp / khác / thiếu.
 File model 31 GB mất vài phút để băm. Đường dẫn bắt đầu bằng text/models/ được tìm ở <thư mục gốc>/text/models/ hoặc
