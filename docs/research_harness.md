@@ -76,18 +76,30 @@ Các mục còn lại vẫn theo đánh giá ban đầu. Không dùng điểm tr
 <a id="nguon"></a>
 ## 1. Nguồn và phương pháp
 
-Đã đọc tài liệu, mã triển khai và các kiểm thử liên quan ở những phiên bản dưới đây. Các liên kết trong từng mục trỏ tới tệp và đoạn mã cụ thể. Cột giấy phép ghi theo kho nguồn tại thời điểm khảo sát.
-
 | Kho nguồn | Commit khảo sát | Giấy phép | Bằng chứng đã dùng |
 |---|---|---|---|
-| [walkinglabs/learn-harness-engineering](https://github.com/walkinglabs/learn-harness-engineering/tree/fe2c4ebd2010aa877b504e141437729296c934e8) | [fe2c4ebd2](https://github.com/walkinglabs/learn-harness-engineering/commit/fe2c4ebd2010aa877b504e141437729296c934e8) | [MIT](https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/LICENSE) | Giáo trình, bài thực hành, mã đo và audit |
-| [amosblomqvist/learnharness](https://github.com/amosblomqvist/learnharness/tree/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f) | [91ebc9ff1](https://github.com/amosblomqvist/learnharness/commit/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f) | [AGPL-3.0](https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/LICENSE) | Kiến trúc, công cụ luyện tập, đồ thị, nén và cache |
-| [google-research/harness2](https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191) | [686881751](https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191) | [Apache-2.0](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/LICENSE) | Bài báo, hướng dẫn, mã chọn phương án và kiểm thử |
+| [walkinglabs/learn-harness-engineering](https://github.com/walkinglabs/learn-harness-engineering/tree/fe2c4ebd2010aa877b504e141437729296c934e8) | [fe2c4ebd2](https://github.com/walkinglabs/learn-harness-engineering/commit/fe2c4ebd2010aa877b504e141437729296c934e8) | [MIT](https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/LICENSE) | [Tài liệu] [Đề cương][W1] · [Mã] [Đo mô phỏng][W5], [rà cấu trúc][W8] |
+| [amosblomqvist/learnharness](https://github.com/amosblomqvist/learnharness/tree/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f) | [91ebc9ff1](https://github.com/amosblomqvist/learnharness/commit/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f) | [AGPL-3.0-only](https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/LICENSE) | [Tài liệu] [Khai báo giấy phép][L21], [kiến trúc][L2] · [Mã] [Bài tập][L4], [đồ thị][L6], [cache][L7], [nén][L18] |
+| [google-research/harness2](https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191) | [686881751](https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191) | [Apache-2.0](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/LICENSE) | [Bài báo] [Xu và cộng sự][P1] · [Tài liệu] [Giao thức][G3] · [Mã] [Lựa chọn][G6], [kiểm thử][G9] |
 | [MWE-HaTN/agent-harness-bench](../README.md) | 385f9fa9b (kho cũ) | [MIT](../LICENSE) | Luật, guard, proxy, bộ chấm và số đếm đã xuất |
 
 Các số liệu thí điểm có từ kho cũ ở mốc `385f9fa9b`. Các liên kết nội bộ trỏ tới [cấu trúc hiện tại](https://github.com/MWE-HaTN/agent-harness-bench/tree/d66e2cf268be86faed8d37babdd96f0338d3dc7f), sau khi tách `results/local/` và `results/published/`.
 
-Ba agent lần lượt nghiên cứu ba repo, mỗi agent phụ trách một repo. Agent thứ tư khảo sát các công trình khác. Phần tổng hợp đối chiếu lại các kết quả chính với mã và bảng gốc. Chưa chạy ba dự án ngoài trên máy local. Các số liệu bên ngoài là kết quả tác giả công bố. Hai phép kiểm tra trực tiếp ở mục 6.5 dùng dữ liệu cũ và đầu ra giả, không gọi model. Đã triển khai hai bản thử cho ưu tiên 1 ở mục 8 trong bộ `check` và `bounded`.
+Phần khảo sát ngoài dùng bản sao cục bộ. Mã và tệp kiểm thử chỉ được đọc dưới dạng văn bản. Chưa chạy ba dự án, gọi model hay tái lập điểm của tác giả trong lần đối chiếu này. Giấy phép trong bảng áp dụng cho kho tương ứng. Bản văn bài báo và blog không cho biết rõ giấy phép của chính bài viết.
+
+[Mã] chỉ nhánh xử lý hoặc điều kiện mà kiểm thử yêu cầu. [Tài liệu] chỉ mô tả của dự án. [Bài báo] và [Blog] ghi kết quả hoặc nhận xét của tác giả. [Suy luận] chỉ cách diễn giải hoặc giả thuyết cho dsh. Điểm mẫu, điểm benchmark và số đo dsh được trình bày riêng.
+
+[Bài báo] Số trang tính từ trang đầu của bản PDF. Các bản đối chiếu gồm [Harness² v1][P1], [SWE-agent v3][S9] và [The Complexity Trap v3][S10]. Với blog, dùng ngày công bố và tên mục để tìm đoạn dẫn.
+
+**Quy ước cho các giả thuyết ở mục 3–5 và 7**
+
+[Suy luận] Các mức kỳ vọng là mục tiêu thiết kế đặt trước. Chưa có ước lượng hiệu quả trên dsh từ các nguồn này. Mỗi phép thử chỉ đổi một cơ chế. Khóa model, quyền, skill, dữ liệu đầu vào, ngân sách và bộ chấm, trừ yếu tố đang thử. Không dùng dữ liệu chấm để hướng dẫn model. Không chuyển lịch sử hoặc bài học giữa các đề mù.
+
+[Suy luận] Khi ghi “A/B được”, dự kiến chạy 48 đề, hai cặp mỗi đề, đảo thứ tự A/B. Tổng cộng khoảng 96 cặp, tức 192 lượt cho **mỗi** phép thử. So tỷ số B/A theo cặp trên thang log cho thời gian từ đầu đến cuối hoặc tổng token đầu vào cộng đầu ra của cả lượt. Tính cả lần sửa và gọi phụ. Báo riêng lượt thiếu số đếm, hết giờ và lỗi. Khi ước lượng bất định, nhóm các lần lặp theo đề.
+
+[Suy luận] Giả định độ lệch chuẩn của log tỷ số khoảng 0,7 cho thời gian và 0,8 cho token. Chỉ kỳ vọng phân biệt được thay đổi cỡ 20% trở lên trên toàn bộ tập. Đây là ngưỡng gần đúng. Không áp ngưỡng này cho tỷ lệ đúng hoặc một nhóm nhỏ có kích hoạt. Luôn ghi số lượt kích hoạt, số đề đạt, số chuyển sai → đúng và đúng → sai. Tiết kiệm chi phí kèm giảm độ đúng cần được báo riêng.
+
+[Tài liệu] [Mục 6.5](#kiemtra) mô tả hai phép kiểm bằng đầu ra cũ và dữ liệu giả. [Mục 8](#kehoach) ghi hai thử nghiệm [check](#thu-check) và [bounded](#thu-bounded) của dsh.
 
 <a id="sosanh"></a>
 ## 2. Bảng so sánh chi tiết
@@ -99,18 +111,18 @@ Ba agent lần lượt nghiên cứu ba repo, mỗi agent phụ trách một rep
 
 | Tiêu chí | Walkinglabs | LearnHarness | Google Harness² | Harness hiện tại của dsh |
 |---|---|---|---|---|
-| Sản phẩm | Khóa học và ứng dụng mẫu | Gia sư AI có trạng thái | Khung nghiên cứu tự cải tiến harness | Công cụ, luật, lớp kiểm soát và bộ đo cho dsh |
-| Đối tượng cải thiện | Cách giao việc và kiểm chứng trong repo | Hiểu biết và khả năng vận dụng của người học | Cấu hình agent cho bài hiện tại và cách cải tiến ở bài sau | Độ đúng, bằng chứng, an toàn, thời gian và token mỗi bài |
-| Thành phần thực thi | Người học dùng agent như Claude Code hoặc Codex | Ứng dụng điều phối Pi và các kết nối được hỗ trợ | OpenCode hoặc Codex | dsh headless khi đo, dsh web khi dùng hằng ngày |
-| Vai trò của model | Giải bài lập trình theo môi trường đã thiết kế | Thăm dò, dạy và tổ chức luyện tập | Thực thi, đề xuất, tổng hợp và rút kinh nghiệm | Trả lời, gọi công cụ, tự kiểm và có thể đề xuất sửa skill riêng |
-| Đơn vị công việc | Tính năng qua một hoặc nhiều phiên | Câu hỏi, bước học, bài luyện tập | Một đề, nhiều phương án, một kết quả được chọn | Một lượt theo đề và nhánh, ghép cặp khi dùng `trial` |
-| Bộ nhớ lâu dài | Tiến độ, danh sách tính năng, bàn giao | Đồ thị mệnh đề và quan hệ có nguồn | Thư viện harness và kinh nghiệm theo miền | Skill dùng chung, lịch sử sửa và nhật ký từng lượt |
-| Quyết định bước tiếp | Tiêu chí nghiệm thu, vòng lặp hoặc tuyến trong đồ thị | Trạng thái buổi học và công cụ được phép theo vai trò | Thử các thay đổi rồi tổng hợp từ các lần thực thi | Luật hệ thống, công cụ, proxy và hook trước khi dừng |
-| Ranh giới quyền | Đề xuất phân vai và bước phê duyệt | Mỗi vai trò có danh mục công cụ riêng | Cho thử sửa cả hướng dẫn, script và plugin | Guard kiểm soát truy cập, lệnh và Python, giữ cố định trong phép so sánh |
-| Khả năng dùng với Strata | Phương pháp độc lập máy chủ | Có endpoint tương thích OpenAI, chưa thử với Strata | Cần tích hợp thêm dsh và cấu hình model, judge | Đã dùng dsh gửi key qua proxy đến Strata |
-| Chi phí tích hợp ước tính | Thấp nếu chỉ lấy phương pháp thử | Thấp cho đo cache, cao nếu mang cả hệ thống đồ thị | Cao nếu thay toàn bộ quy trình | Thấp nhất cho thử nghiệm nhỏ dựa trên mã có sẵn |
+| Sản phẩm | [Tài liệu] [Khóa học và ứng dụng Electron][W1] | [Tài liệu] [Gia sư có trạng thái][L1] | [Tài liệu] [Khung cải tiến harness][G1] | Công cụ, luật, lớp kiểm soát và bộ đo cho dsh |
+| Đối tượng cải thiện | [Tài liệu] [Giao việc và kiểm chứng trong kho][W1] | [Tài liệu] [Hiểu và vận dụng kiến thức][L1] | [Tài liệu] [Cải tiến cho đề hiện tại và các đề sau][G1] | Độ đúng, bằng chứng, an toàn, thời gian và token mỗi bài |
+| Thành phần thực thi | [Tài liệu] [P05 dùng Claude Code hoặc Codex][W2] | [Tài liệu] [Pi tạo agent mới mỗi lượt][L2] | [Tài liệu] [OpenCode hoặc Codex][G1] | dsh headless khi đo, dsh web khi dùng hằng ngày |
+| Vai trò của model | [Tài liệu] [Làm và đánh giá tính năng][W2] | [Tài liệu] [Thăm dò, dạy, luyện][L3] | [Tài liệu] [Giải, đề xuất, tổng hợp, phản tư][G1] | Trả lời, gọi công cụ, tự kiểm và có thể đề xuất sửa skill riêng |
+| Đơn vị công việc | [Tài liệu] [Tính năng có thể qua nhiều phiên][W1] | [Tài liệu] [Câu hỏi, bước học hoặc bài luyện][L3] | [Mã] [Mỗi đề chọn tối đa một kết quả cho mỗi chế độ][G14] | Một lượt theo đề và nhánh, ghép cặp khi dùng `trial` |
+| Bộ nhớ lâu dài | [Tài liệu] [Tiến độ, tính năng và bàn giao][W1] | [Tài liệu] [Mệnh đề, quan hệ, nguồn][L5] | [Mã] [Cây harness và kinh nghiệm theo miền][G10] [khi đủ trường][G20] | Skill dùng chung, lịch sử sửa và nhật ký từng lượt |
+| Quyết định bước tiếp | [Tài liệu] [Điều kiện dừng][W6] và [quay lui][W7] | [Tài liệu] [Vai trò, trạng thái và kết quả công cụ][L3] | [Mã] [Thử ứng viên rồi tổng hợp][G5] | Luật hệ thống, công cụ, proxy và hook trước khi dừng |
+| Ranh giới quyền | [Tài liệu] [Tách vai][W2] và [phê duyệt trước khi gộp][W7] | [Tài liệu] [Công cụ tùy vai và thiết lập][L3] | [Tài liệu] [Có thể sửa cả script và plugin][G2]. Đây là phạm vi sửa. | Guard kiểm soát truy cập, lệnh và Python, giữ cố định trong phép so sánh |
+| Khả năng dùng với Strata | [Suy luận] [P05][W2] không xác nhận Strata | [Tài liệu] [Có endpoint tương thích OpenAI][L11]. [Suy luận] Chưa xác nhận Strata. | [Suy luận] Cần kiểm đường nối dsh, model và bộ chấm theo [cấu hình mẫu][G11] và [API của Codex][G12]. | Đã dùng dsh gửi key qua proxy đến Strata |
+| Chi phí tích hợp ước tính | [Suy luận] §3 cần sửa hook và ghi bộ đếm. Chưa đo giờ công. | [Suy luận] §4 cần một bước kiểm ID. Chưa đo giờ công. | [Suy luận] §5 cần chạy thử trên đề phát triển. Chưa đo giờ công. | Thấp nhất cho thử nghiệm nhỏ dựa trên mã có sẵn |
 
-Căn cứ cho các cột lần lượt là [Giáo trình và tám bài thực hành][W1], [P05 · tách vai trò][W2], [Vòng đời một lượt][L2], [Quyền theo vai trò][L3], [Kết nối mô hình cục bộ][L11], [Hai cấp cải tiến][G1], [Tám thành phần][G2], [Yêu cầu cài đặt][G11], [Kết nối Codex][G12], [Kiến trúc dsh và kết nối Strata][D1], [Quy tắc guard][D15] và [Cấu hình dsh][D19]. Chi phí tích hợp là nhận định kỹ thuật dựa trên số thành phần phải thay đổi, chưa đo bằng giờ công.
+Căn cứ cho dsh gồm [kiến trúc và Strata][D1], [quy tắc guard][D15] và [cấu hình dsh][D19].
 
 </details>
 
@@ -121,149 +133,137 @@ Căn cứ cho các cột lần lượt là [Giáo trình và tám bài thực h�
 
 | Tiêu chí | Walkinglabs | LearnHarness | Google Harness² | Harness hiện tại của dsh |
 |---|---|---|---|---|
-| Điều kiện đánh giá | Kiểm thử, sản phẩm chạy được và tiêu chí nghiệm thu | Phản hồi của người học, kết quả luyện tập | Hành vi trong khi cải tiến, điểm benchmark khi đánh giá | Bộ chấm theo đề, trạng thái tiến trình và phạm vi truy cập |
-| Ai kiểm tra? | Vai trò kiểm tra riêng trong bài thực hành | Logic ứng dụng kiểm tra trạng thái, agent hướng dẫn người học | Tách bước chọn phương án và bước chấm benchmark | Cùng agent tự kiểm trước khi chốt, Python chấm sau khi kết thúc |
-| Phát hiện lỗi định dạng | Phụ thuộc điều kiện nghiệm thu đã viết | Kiểm dữ liệu công cụ trước khi hiển thị | Phụ thuộc hợp đồng đầu ra của benchmark | Bộ đề mới kiểm dòng cuối, tập mã và tham chiếu |
-| Nhận biết thiếu dữ liệu | Phải thiết kế ca thử | Có thể hỏi tiếp người học | So sánh hành vi, vẫn có thể cùng sai | Có bài thiếu và mâu thuẫn, nhãn sai làm trượt dù phần giải thích đúng |
-| Cách so hai phiên bản | Bỏ từng thành phần để đo đóng góp | Có kiểm thử nén trên cùng lịch sử đầu vào | Chạy bản gốc, phương án thử và bản tổng hợp | Đảo thứ tự hai nhánh theo cặp, có seed và số lượt lặp |
-| Token và cache | Script mẫu chủ yếu đo ứng dụng | Tách dung lượng ngữ cảnh, tỷ lệ cache và chi phí phiên | Đếm lượt thực thi, phiên biên tập và ngân sách tính toán | Proxy ghi đầu vào, đầu ra, cache, suy luận và lượt phụ |
-| Khi lỗi hoặc hết giờ | Giới hạn vòng, trả việc về bước sai | Có cơ chế khôi phục phiên và ngăn nén dang dở | Kiểm tra danh tính đầu vào và kết quả trước khi tiếp tục | Lưu lượt hỏng, ghi cận dưới khi thiếu token, `trial` yêu cầu thư mục mới |
-| Khả năng suy rộng | Phải tự tạo bài độc lập | Kiểm tra khả năng vận dụng của người học | Ba benchmark, nhiều cặp model và agent | Có bộ để dành theo họ bài, còn chung trình sinh và tác giả |
-| Bằng chứng còn thiếu | Mức tăng điểm cho dsh | Mức tăng độ đúng cho agent giải bài | Hiệu quả trên Qwen local với dsh và ngân sách nhỏ | Đề mù độc lập và số lần lặp đủ để tách biến động |
+| Điều kiện đánh giá | [Tài liệu] [Tiêu chí và kế hoạch kiểm của P05][W13] | [Tài liệu] [Phản hồi][L1] và [kết quả luyện trong phiên][L3] | [Tài liệu] [So hành vi][G1] rồi [chấm riêng][G13] | Bộ chấm theo đề, trạng thái tiến trình và phạm vi truy cập |
+| Ai kiểm tra? | [Tài liệu] [P05 có tự chấm và người chấm riêng][W11] | [Mã] [Ứng dụng kiểm trạng thái][L22]. [Tài liệu] [Agent hướng dẫn][L1]. | [Mã] [Chọn đầu ra][G14]. [Tài liệu] [Benchmark chấm riêng][G13]. | Cùng agent tự kiểm trước khi chốt, Python chấm sau khi kết thúc |
+| Phát hiện lỗi định dạng | [Mã] [P06 đếm truy vấn][W15], không chấm định dạng câu trả lời ở bước này | [Tài liệu] [Kiểm đối số trước khi hiển thị][L12] | [Bài báo] [WorkBuddy có kiểm tệp và cấu trúc][P11] | Bộ đề mới kiểm dòng cuối, tập mã và tham chiếu |
+| Nhận biết thiếu dữ liệu | [Tài liệu] [P05 có ca lịch sử rỗng][W13] | [Tài liệu] [Có thể hỏi người học][L3] | [Bài báo] [So hành vi vẫn có thể cùng sai][P5] | Có bài thiếu và mâu thuẫn, nhãn sai làm trượt dù phần giải thích đúng |
+| Cách so hai phiên bản | [Tài liệu] [P06 yêu cầu gỡ lần lượt][W3] | [Mã] [Cùng lịch sử tổng hợp, đổi cách ước lượng khi nén][L23] | [Mã] [Gốc, ứng viên và bản tổng hợp][G5] | Đảo thứ tự hai nhánh theo cặp, có seed và số lượt lặp |
+| Token và cache | [Mã] [Mô phỏng thao tác ứng dụng][W5] | [Tài liệu] [Tách ngữ cảnh và cache][L8]. [Mã] [Tính giá phiên][L7]. | [Mã] [Đếm lượt và phiên][G4]. [Bài báo] [Hình 6 đo token][P4]. | Proxy ghi đầu vào, đầu ra, cache, suy luận và lượt phụ |
+| Khi lỗi hoặc hết giờ | [Tài liệu] [Chặn số vòng][W6], [quay lui có điều kiện][W7] | [Mã] [Thử lại có điều kiện][L16], [từ chối tóm tắt bị cắt][L24] | [Mã] [Kiểm dấu đầu vào nếu có và kiểm tệp kết quả khi tiếp tục][G8] | Lưu lượt hỏng, ghi cận dưới khi thiếu token, `trial` yêu cầu thư mục mới |
+| Khả năng suy rộng | [Tài liệu] [Các bài cùng ứng dụng][W1] | [Tài liệu] [Bài luyện yêu cầu vận dụng][L1] | [Bài báo] [Ba bộ đo, bốn cấu hình mỗi bộ][P9] | Có bộ để dành theo họ bài, còn chung trình sinh và tác giả |
+| Bằng chứng còn thiếu | [Suy luận] [P06][W3] chưa cho mức tăng điểm dsh | [Suy luận] [Test nén][L23] chưa đo độ đúng của agent giải đề | [Suy luận] [Các bảng chính][P2] [và LAB][P3] chưa kiểm Qwen local với dsh ở ngân sách nhỏ | Đề mù độc lập và số lần lặp đủ để tách biến động |
 
-Nguồn đối chiếu gồm [P06 · loại lần lượt từng thành phần][W3], [Script đo ứng dụng][W5], [Ngữ cảnh và chi phí][L8], [Nén hội thoại][L9], [Giới hạn sửa lỗi hiển thị][L12], [Sổ chi phí][G4], [Kiểm tra trước khi tiếp tục][G8], [Tách chạy, chấm và báo cáo][G13], [Tự kiểm trước khi dừng][D4], [Kế hoạch và mã băm][D7], [Chấm mã và nguồn][D8], [Cách tính token][D9] và [Quy tắc báo cáo và xuất dữ liệu][D17].
+Căn cứ cho dsh gồm [tự kiểm trước khi dừng][D4], [kế hoạch và mã băm][D7], [chấm mã và nguồn][D8], [cách tính token][D9] và [quy tắc báo cáo][D17].
 
 </details>
 
 <a id="walkinglabs"></a>
 ## 3. Walkinglabs · Thiết kế phép thử để biết thay đổi nào có ích
 
-### Nội dung nghiên cứu
+### Nguồn
 
-Khóa học gồm 14 bài lý thuyết và 8 bài thực hành xoay quanh ứng dụng quản lý tri thức. Trình tự đi từ đặt luật trong repo, tổ chức trạng thái giữa các phiên đến kiểm chứng sản phẩm, tự động hóa và quay lại bước gây lỗi. [Giáo trình và tám bài thực hành][W1]
+[Tài liệu] [walkinglabs/learn-harness-engineering](https://github.com/walkinglabs/learn-harness-engineering/tree/fe2c4ebd2010aa877b504e141437729296c934e8) · [fe2c4ebd2](https://github.com/walkinglabs/learn-harness-engineering/commit/fe2c4ebd2010aa877b504e141437729296c934e8) · [MIT](https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/LICENSE). Đây là [giáo trình thực hành với ứng dụng Electron][W1].
 
-| Bài | Cơ chế đáng chú ý | Chuyển sang dsh |
-|---|---|---|
-| P01–P04 | Giữ mốc ban đầu, lưu việc đã làm và giới hạn phạm vi | Đóng băng model, cấu hình và đầu vào trước khi so hai luật. |
-| P05 | Giao cùng tính năng cho các cấu hình có thêm người kiểm tra hoặc người lập kế hoạch. [P05 · tách vai trò][W2] | Thử bộ kiểm tra độc lập bằng mã trước khi chi thêm một lượt model. |
-| P06 | Gỡ từng thành phần để xem khi thiếu nó, kết quả đổi ra sao. [P06 · loại lần lượt từng thành phần][W3] | Đo riêng ảnh hưởng của nhắc tự kiểm, hướng dẫn dùng công cụ và giới hạn số lần thử. |
-| P07–P08 | Lưu trạng thái vòng lặp, đặt điều kiện dừng, quay về đúng bước có vấn đề. [P07 · điều kiện dừng][W6] [P08 · quay lại đúng bước][W7] | Sai định dạng thì sửa phần xuất kết quả. Thiếu nguồn thì kiểm tra dữ liệu. Hết ngân sách thì dừng. |
+### Bằng chứng
 
-**Điểm được.** Đây là tài liệu phù hợp nhất để thiết kế phép thử ít tốn công. Có thể bắt đầu bằng một giả thuyết cụ thể, chẳng hạn kiểm tra cú pháp bằng mã có giảm lượt trượt định dạng mà vẫn giữ đúng bằng chứng hay không.
+- [Tài liệu] Đề cương có 14 bài lý thuyết và 8 bài thực hành. P01 so hai cách giao việc. P02 lưu trạng thái trong kho. P03 bàn giao giữa các phiên. P04 [giới hạn phạm vi khi lập chỉ mục][W1].
+- [Tài liệu] [P05][W2] yêu cầu giữ nguyên tính năng qua ba lần làm. [Hồ sơ mẫu][W11] dùng tính năng lịch sử hội thoại. Tác giả ghi điểm trên thang 5 cho từng cấu hình.
+- [Tài liệu] [P06][W3] yêu cầu chạy mốc yếu, bản đầy đủ, dọn dẹp rồi chạy lại. Sau đó người học gỡ từng thành phần. [P07][W6] lưu trạng thái và dừng khi đạt liên tiếp hoặc hết vòng. [P08][W7] cho quay lại bước gây lỗi và thêm bước phê duyệt.
 
-**Điểm chưa được.** Có ba giới hạn khi dùng lại tài liệu này.
-
-- Script P06 mô phỏng nhập tài liệu và ước lượng số đoạn. Hướng dẫn cho phép ghi baseline thủ công trong khi bản đầy đủ có script. Khi chuyển sang benchmark, cần một bộ đo dùng chung cho cả hai nhánh. [P06 · điều kiện so sánh][W4] [Script đo ứng dụng][W5]
-- Công cụ audit tìm tệp và từ khóa bằng biểu thức chính quy, một số mẫu dựa vào tiếng Anh. Repo tiếng Việt có thể bị báo thiếu dù hướng dẫn đã có. Kết quả audit chỉ cho biết những mục cần rà lại. [Bộ kiểm tra cấu trúc][W8]
-- Tài liệu P07 dẫn đến thư mục mẫu. Ở commit khảo sát, thư mục `projects/` chỉ có P01–P06 và `shared`. Có thể đọc P07–P08 trong giáo trình, cần tự dựng phần thực thi tương ứng. [Liên kết mẫu P07][W10] [Cây thư mục projects][W9]
-
-### Đọc kỹ bằng chứng của P05 và P06
-
-[P05 so sánh cùng tính năng lưu lịch sử hội thoại][W11]. Điểm dưới đây thuộc hồ sơ bài mẫu. Mỗi dòng thay đổi nhiều điều kiện cùng lúc.
-
-| Cấu hình | Điểm trong bài mẫu | Điều cũng thay đổi |
+| Cấu hình P05 | Điểm mẫu do tác giả ghi | Điều kiện |
 |---|---:|---|
-| Một agent tự làm và tự kiểm | 1,6/5 | [Tự đánh giá trên phiên bản một vai trò][W12] |
-| Tách người làm và người đánh giá | 3,3/5 | Có phản hồi và cơ hội sửa bản đầu |
-| Thêm người lập kế hoạch | 4,9/5 | [Có hợp đồng nghiệm thu và ba vòng chỉnh sửa][W13] |
+| [Tài liệu] [Một vai][W12] | 1,6/5 | Tự chấm |
+| [Tài liệu] [Người làm và người chấm][W19] | 3,3/5 | Hai vòng sửa |
+| [Tài liệu] [Thêm người lập kế hoạch][W20] | 4,9/5 | [Hợp đồng nghiệm thu và ba vòng sửa][W13] |
 
-Chênh lệch 3,3 điểm giữa hai đầu có thể đến từ tiêu chí rõ hơn, nhiều cơ hội sửa hơn, người chấm khác hoặc tổ hợp các yếu tố đó. Các tệp mẫu không cho biết hiệu quả khi cố định tổng token, thời gian và người chấm. Với dsh, bộ chấm cuối phải độc lập với vai trò được thêm vào. [Thử nghiệm 2 × 2](#bonnhanh) bên dưới tách hai tác động này.
+[Tài liệu] [Rubric P06][W14] ghi tổng thể 5/5. [Mã] [Script][W5] mô phỏng nhập bằng sao chép tệp và ước lượng số đoạn. Ở [bước truy vấn][W15], điều kiện đạt chỉ là đếm đủ năm truy vấn. [Dịch vụ hỏi đáp][W16] có độ trễ mô phỏng. Nó chọn tối đa hai đoạn theo từ khóa. Độ tin cậy là 0,85 nếu có trích dẫn và 0,3 nếu không có.
 
-**Thử kiểm tra chính người chấm.** [Rubric P06][W14] ghi 5/5. Trong [script truy vấn][W15], điều kiện đạt là đã xử lý đủ năm truy vấn. [Dịch vụ hỏi đáp mẫu][W16] mô phỏng độ trễ và đặt độ tin cậy dựa vào việc có trích dẫn. Nếu giữ số lượng truy vấn và thay đoạn trích bằng đoạn không liên quan, hai tín hiệu này có thể vẫn đẹp. Vì thế dsh cần ba phép kiểm riêng cho việc có nguồn, nguồn đúng vị trí và nội dung thực sự hỗ trợ kết luận.
+### Giới hạn của bằng chứng
 
-Ở [mã đồ thị L14][W17], phần gọi model cần người đọc tự điền, kiểm thử mẫu tìm chuỗi `def test` và bộ định tuyến tìm từ `approved`. Với cách đó, lời nhận xét `not approved` vẫn chứa từ khóa chấp thuận. Đây là ví dụ dạy cấu trúc vòng lặp. Khi áp dụng, bộ điều phối nên nhận đúng một trạng thái đã định nghĩa, xử lý riêng trường hợp không đọc được kết quả và tự giữ bộ đếm giới hạn số lần sửa.
+- [Tài liệu] [Phần giới thiệu][W18] ghi sáu dự án. [Cây thư mục][W9] chỉ có P01–P06 và `shared`. [Hướng dẫn P07][W10] dẫn sang nhánh chính. [Suy luận] Không thể lấy hai thư mục P07–P08 từ cây này để chạy lại.
+- [Suy luận] Chênh 3,3 điểm ở hai đầu [P05][W11] dựa trên một tính năng và một hồ sơ mỗi cấu hình. Không có thông tin đủ để ghép cùng model, người chấm, thời gian và token. Không có ngân sách tìm kiếm `k` được báo cáo. Cách chấm và số vòng sửa cùng thay đổi.
+- [Tài liệu] [P06][W4] cho ghi mốc yếu thủ công và dùng script ở bản đầy đủ. [Suy luận] Đếm truy vấn và có trích dẫn đều chưa kiểm tra đoạn dẫn có hỗ trợ kết luận hay không.
+- [Mã] [Công cụ audit][W8] dùng một số mẫu tiếng Anh. [Ví dụ L14][W17] để trống hàm gọi model. Hàm `verify` tìm `def test` trong mã và `approved` trong nhận xét. Hàm định tuyến chỉ so trạng thái với `fail`. [Suy luận] Hướng dẫn tiếng Việt có thể không khớp từ khóa. Nếu có `def test`, nhận xét `not approved` vẫn có thể cho kết quả đạt.
 
-**Áp dụng.** Dùng chung `trial.py` và bộ chấm của repo. Mỗi thí nghiệm chỉ đổi một chức năng tùy chọn. Giữ nguyên quyền truy cập, chính sách thực thi và điều kiện chấm trong cả hai nhánh. Dừng ở quy trình đơn giản nếu chưa có bằng chứng cho thấy thêm agent cải thiện kết quả.
+### Áp dụng cho dsh
+
+[Suy luận] **Chỉ nhắc sửa khi sai cấu trúc.** A nhắc tự kiểm khi có ít nhất ba lần gọi công cụ. B thay điều kiện kích hoạt trong hook dừng bằng kiểm cú pháp theo yêu cầu công khai. Hai nhánh cho sửa tối đa một lần và giữ nguyên bộ chấm cuối. Kỳ vọng thời gian toàn lượt giảm 10%. Đếm lượt bỏ nhắc trên bản nháp hợp lệ, lỗi cú pháp còn lại và lần sửa làm hỏng câu đúng. Có thể chạy A/B trên 48 đề nhưng mức 10% khó phân biệt với nhiễu. Chi phí dự kiến là một lần phân tích mỗi bản nháp và tối đa một lượt sinh sửa mỗi phiên, trong 192 lượt theo [mục 1](#nguon).
 
 <a id="learnharness"></a>
 ## 4. LearnHarness · Quản lý trạng thái, nguồn bằng chứng và chi phí
 
-### Nội dung nghiên cứu
+### Nguồn
 
-LearnHarness dùng phản hồi của người học để điều chỉnh lộ trình. Các vai trò thăm dò, giảng dạy và luyện tập có quyền gọi công cụ khác nhau. Ứng dụng lưu bản ghi của phiên, tách dữ liệu để tiếp tục chạy và dữ liệu để hiển thị. Đồ thị lưu mệnh đề, tiền đề và nguồn. Một điểm số năng lực tổng quát không thể suy ra trực tiếp từ đồ thị này. [Mục tiêu LearnHarness][L1] [Vòng đời một lượt][L2] [Quyền theo vai trò][L3] [Truy xuất nguồn và giới hạn của đồ thị][L5]
+[Tài liệu] [amosblomqvist/learnharness](https://github.com/amosblomqvist/learnharness/tree/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f) · [91ebc9ff1](https://github.com/amosblomqvist/learnharness/commit/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f) · [AGPL-3.0-only](https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/LICENSE). [Khai báo gói][L21] ghi phiên bản 0.8.0. Đây là [gia sư AI có trạng thái][L1].
 
-**Điểm được.** Ba cơ chế có thể dùng riêng lẻ.
+### Bằng chứng
 
-| Cơ chế kiểm chứng trong mã | Ý nghĩa với harness hiện có |
-|---|---|
-| Trạng thái bài đang mở được suy ra từ bản ghi hợp lệ. [Trạng thái bài luyện tập][L4] | Đếm một bước hoàn tất khi có kết quả công cụ hợp lệ. Tách hành động được yêu cầu, bị chặn, bị lỗi và thành công. |
-| Quan hệ được nhận diện từ tập tiền đề đã sắp xếp cùng kết luận. Nguồn được quản lý riêng. [Truy xuất nguồn và giới hạn của đồ thị][L5] [Cách hợp nhất quan hệ][L6] | Có thể gộp các đề xuất skill trùng nhau trong khi vẫn giữ danh sách lượt làm bằng chứng và phản ví dụ. |
-| Tỷ lệ cache lấy tổng token đọc lại chia tổng đầu vào. Phép đo ngữ cảnh có quy tắc riêng khi nén. [Cách tính cache][L7] [Ngữ cảnh và chi phí][L8] | Phân biệt số token từng gửi qua API, phần đầu vào chưa cache và lượng ngữ cảnh đang dùng ở một thời điểm. |
+- [Tài liệu] [LearnHarness][L1] điều chỉnh kế hoạch theo phản hồi. [Ba vai][L3] thăm dò, giảng dạy và luyện tập có các bộ công cụ khác nhau. [Bản ghi phiên][L2] tạo hai dạng dữ liệu riêng cho model và giao diện.
+- [Mã] [Đầu lượt][L4], ứng dụng suy ra có bài đang mở hay không từ bản ghi. Trong lượt, [mở và kết thúc bài][L22] cập nhật trực tiếp cờ này.
+- [Tài liệu] [Đồ thị][L5] lưu mệnh đề, quan hệ và nguồn. Nó không ghi điểm năng lực người học. [Mã] [Khóa gộp quan hệ][L6] gồm danh sách tiền đề đã sắp và kết luận.
+- [Mã] [Lớp nhận dữ liệu][L13] cho phép giải mã mảng bị bọc trong chuỗi ở `propositions` và `chains`. Lớp này khai báo lược đồ cho Pi. Sau bước kiểm lược đồ, hàm kiểm nghiệp vụ tùy chọn có thể trả lỗi để model sửa. Có thể đặt `maxTurns`.
+- [Mã] [Trích xuất từ phiên][L14] đòi ID lời giảng thuộc lô đang xét. [Kiểm thử giả lập][L15] lần lượt đưa chuỗi rỗng, ID người học, ID bịa và ID hợp lệ. Một ca khác đưa ID lời giảng thật ở lô khác. Kiểm thử yêu cầu từ chối cả trường hợp đó.
+- [Mã] [Khi thử lại][L16], ứng dụng có thể loại phần đuôi lỗi khỏi lịch sử tạm. [Kiểm thử][L17] yêu cầu giữ bản ghi cũ và không thực hiện lại công cụ đã xong trong tình huống mô phỏng. [Bộ giới hạn công cụ][L20] mặc định phát tín hiệu hủy sau 30 giây. Công cụ có tối đa 250 ms nữa để trả kết quả trước khi lời gọi bị từ chối.
+- [Mã] [Tỷ lệ cache của phiên][L7] bằng `Σ đọc / Σ (đầu vào mới + đọc + ghi)`. Không tính lại phần ghi một giờ. Hàm trả `null` nếu thiếu đầu vào, số đếm không hợp lệ hoặc không ghi nhận đọc dương. Chi phí phiên tách lượt chưa có giá và lượt thuê bao.
+- [Tài liệu] [Đồng hồ ngữ cảnh][L8] dùng phản hồi đủ điều kiện gần nhất. Với Pi thông thường, tử số gồm đầu vào mới, đầu ra, đọc và ghi cache. Antigravity dùng số đo riêng về phần ngữ cảnh đang dùng. Sau nén thành công, số đo cũ hết hiệu lực.
+- [Mã] [Bước nén][L10] ước lượng kích thước và tìm điểm cắt. [Tóm tắt rỗng][L18] hoặc [dừng vì giới hạn đầu ra][L24] không tạo mốc mới. [Kiểm thử mười chu kỳ][L19] yêu cầu giữ toàn bộ lịch sử nhưng chỉ gửi một tóm tắt. Kiểm thử cũng yêu cầu giữ mốc cũ khi bản mới bị cắt.
 
-**Điểm chưa được.** Mô hình gia sư có thể hỏi tiếp người học, còn một lượt benchmark phải tự kết thúc. Việc tách vai trò, trích xuất và hợp nhất tri thức có chi phí. Cơ chế nén dùng ước lượng kích thước và có thể cần thêm lần sinh tóm tắt. Tài liệu ghi rõ phép thử tổng hợp chưa đo được đầu vào thực tế tại nhà cung cấp. [Nén hội thoại][L9] [Mã nén ngữ cảnh][L10]
+### Giới hạn của bằng chứng
 
-Cấu hình endpoint tùy chỉnh có hỗ trợ máy chủ local. Muốn xác nhận dùng được với Strata vẫn phải thử truyền key, luồng phản hồi, gọi công cụ và số đếm sử dụng. Không cần đưa giao diện gia sư vào quy trình dsh để thử các ý tưởng trên. [Kết nối mô hình cục bộ][L11]
+[Tài liệu] [Khôi phục công thức toán][L12] chỉ tác động đến hiển thị. [So sánh cách ước lượng][L9] dùng dữ liệu tổng hợp. [Mã] [Test][L23] cố định lịch sử, model giả, ngưỡng và tóm tắt. [Suy luận] Đây là các ca kiểm hành vi. Không có tập đề dsh, điểm benchmark, `k` hay ngân sách chung để ước lượng lợi ích. ID hợp lệ chưa xác nhận nội dung. Tín hiệu hủy chưa chứng minh tiến trình con đã dừng.
 
-### Điều gì xảy ra khi công cụ hoặc model trả sai?
+[Tài liệu] [Cấu hình tùy chỉnh][L11] hỗ trợ một endpoint tương thích OpenAI, kể cả máy chủ cục bộ. [Suy luận] Chưa xác nhận Strata. Lời gọi tóm tắt có thể đã tốn token trước khi [ghi số dùng][L18]. Chỉ đếm mốc thành công sẽ bỏ sót khả năng này.
 
-| Điểm kiểm tra trong LearnHarness | Hành vi quan sát trong mã hoặc kiểm thử | Điều dsh nên học và giới hạn |
-|---|---|---|
-| [Nộp dữ liệu có cấu trúc][L13] | Chuẩn hóa một số giá trị bị bao thành chuỗi, kiểm schema rồi gọi hàm kiểm tra riêng của tác vụ. Lỗi trả về cho model. Giới hạn số lượt là tùy chọn. | Tách lỗi phân tích cú pháp khỏi lỗi nghiệp vụ. Đặt trần sửa cụ thể để tránh hết giờ. |
-| [Nguồn của mệnh đề][L14] | [Kiểm thử bằng model giả][L15] lần lượt đưa ID trống, ID sai tác giả, ID bịa và ID hợp lệ. Bản ghi được chấp nhận phải thuộc đúng tập nguồn. | Một ID có thật vẫn có thể thuộc lượt khác. Dùng danh sách tệp công khai của lượt hiện tại. Cần bước chấm độc lập để biết kết luận đúng. |
-| [Khôi phục sau lỗi][L16] | [Kiểm thử retry][L17] tách lịch sử lưu trên đĩa khỏi phần được gửi lại cho model. Phần đuôi lỗi có thể bị bỏ khỏi đầu vào kế tiếp. | Lưu nguyên lượt đầu cho báo cáo, chuyển sang lượt sửa chỉ các dữ kiện cần dùng. Tránh lặp lại hành động đã hoàn thành. |
-| [Nén ngữ cảnh][L18] | [Kiểm thử nhiều vòng][L19] kiểm tra việc giữ lịch sử và mốc tóm tắt. Bản tóm tắt rỗng hoặc bị cắt vì giới hạn đầu ra không thay mốc cũ. | Một lần nén hỏng vẫn có thể đã dùng token. Đối chiếu yêu cầu ở proxy, kể cả khi không ghi được mốc mới. |
-| [Hủy công cụ][L20] | Mặc định 30 giây mỗi lần gọi, truyền tín hiệu hủy và chờ thêm 250 mili giây để công cụ hợp tác trả phần đã làm. | Dùng phần thời gian còn lại của lượt để đặt hạn. Phải đo xem tiến trình con đã dừng thật chưa. Không mặc định 30 giây phù hợp với dsh. |
+### Áp dụng cho dsh
 
-Ví dụ một nguồn `A01` có thể tồn tại ở cả hai bài. Nếu chỉ lưu chuỗi này thì bộ nhớ không phân biệt được hai nguồn. Khi thử truy xuất kinh nghiệm, lưu mã lượt, mã băm tệp, tên tệp và ID dòng cùng nhau. Nếu tài liệu thay đổi, yêu cầu kiểm tra lại kết luận cũ. Trong phép đo mù, mọi bài dùng cùng bản skill đã khóa và không được đọc bản ghi từ bài trước.
-
-**Áp dụng.** Bắt đầu bằng một bản ghi nhỏ cho mỗi đề xuất, gồm loại lỗi, dấu hiệu quan sát, mã lượt, thay đổi dự kiến, phạm vi áp dụng, phản ví dụ và trạng thái duyệt. Ví dụ với lỗi ghi sai nhãn, bài học chung là kiểm tra nhãn theo tập giá trị mà đề công khai cho phép. Không lưu đáp án hoặc ánh xạ sửa riêng cho từng đề. Chỉ bổ sung đồ thị khi dữ liệu đủ lớn để việc tìm quan hệ giữa các lỗi mang lại lợi ích đo được.
+[Suy luận] **Kiểm phạm vi ID trước khi gửi.** A chỉ kiểm cú pháp. B kiểm thêm ID có trong danh sách nguồn công khai của chính lượt đó. Không đọc đáp án. Cho sửa tối đa một lần ở cả hai nhánh. Kỳ vọng tỷ lệ bài trượt do ID ngoài phạm vi giảm 2 điểm phần trăm trên toàn tập. Đếm ID bị từ chối, lần đổi sang ID hợp lệ và lần vẫn dẫn sai nội dung. Đối chiếu điểm cuối độc lập. A/B trên 48 đề chỉ có tính thăm dò cho lỗi hiếm này. Ngưỡng 20% về chi phí không đánh giá được tỷ lệ lỗi. Chi phí gồm lập bảng ID theo lượt và tối đa một lần sửa mỗi phiên trong 192 lượt.
 
 <a id="harness2"></a>
 ## 5. Google Harness² · Cải tiến bằng cách thử và so sánh hành vi
 
-### Hai cấp cải tiến
+### Nguồn
 
-1. **Trong một đề**, chạy cấu hình gốc, đề xuất thay đổi chung và theo miền, chạy thử các phương án rồi tổng hợp dựa trên khác biệt quan sát được. Bước cải tiến không cần đáp án chuẩn. Việc chấm benchmark vẫn được thực hiện riêng. [Hai cấp cải tiến][G1] [Mã chạy song song][G5] [Tách chạy, chấm và báo cáo][G13]
-2. **Giữa các đề**, lưu cấu hình được chọn và kinh nghiệm có bằng chứng vào thư viện theo miền. Thứ tự xử lý có ý nghĩa vì đề sau có thể đọc kinh nghiệm từ đề trước. Seed điều khiển thứ tự và không cố định cách model sinh câu trả lời. [Thứ tự và ngân sách][G3] [Thư viện kinh nghiệm][G10] [Ghi nhận sau khi chọn][G14]
+[Tài liệu] [google-research/harness2](https://github.com/google-research/harness2/tree/6868817518876de8fd170c6a8354daca273b6191) · [686881751](https://github.com/google-research/harness2/commit/6868817518876de8fd170c6a8354daca273b6191) · [Apache-2.0](https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/LICENSE). [Harness²][G1] cải tiến harness trong khi giữ nguyên trọng số model. [Bài báo] [Xu và cộng sự, arXiv:2610.14224v1][P1].
 
-Các thành phần có thể sửa gồm prompt hệ thống, quy tắc, bộ nhớ, hướng dẫn dùng công cụ, agent phụ, skill, script và plugin. Với dsh, phạm vi thử đầu tiên nên giới hạn ở văn bản hướng dẫn và skill đã qua kiểm tra. [Tám thành phần][G2]
+### Bằng chứng
 
-### Kết quả do tác giả công bố
+**Quy trình trong bản phát hành**
 
-Các hàng sau lấy từ [Bài báo của Xu và cộng sự][P1], so cấu hình ban đầu với một bước cải tiến ở `k = 1`. Cột số bước cho thấy điểm có thể tăng ngay cả khi cần thêm bước thực hiện.
+- [Tài liệu] [Trong một đề][G1], hệ thống so hành vi của các lần giải để chỉnh harness. Thiết kế không cần đáp án chuẩn khi cải tiến. [Lệnh chấm và báo cáo][G13] chạy riêng. [Tám nhóm có thể sửa][G2] gồm prompt hệ thống, quy tắc, bộ nhớ, hướng dẫn công cụ, agent phụ, skill, script và plugin.
+- [Mã] [Chế độ song song][G5] nhận kết quả gốc, thử đề xuất chung và đề xuất theo miền, rồi tổng hợp. [Ngân sách logic][G4] cho một đề và một chế độ là `4k` lượt giải và `3k` phiên biên tập. Với `k = 1`, có một lượt gốc, hai lượt thử và một lượt cuối. Ba phiên biên tập gồm hai lần đề xuất và một lần tổng hợp.
+- [Mã] [Tập chọn][G6] chỉ xét nhãn bản cuối. Khi `k = 1`, [không có phiên chọn riêng][G7]. Nếu không có đầu ra đủ điều kiện, bước chọn báo lỗi. [Sau khi chọn][G14], hệ thống có thể rút kinh nghiệm.
+- [Mã] [Prompt phản tư][G16] cho phép bỏ qua bài học. [Bộ đọc][G17] yêu cầu `cue`, `lesson`, `evidence` và gọi hàm rà dấu vết chấm điểm. [Thư viện][G10] chỉ ghi cây đã chọn nếu [đủ dữ liệu][G20]. Lý do được ghi nếu có. [Bộ lập lịch][G18] chỉ giữ các mục của đề đã qua trong cùng miền. [Tài liệu] [Seed][G3] quy định cách xáo đề, không cố định việc lấy mẫu của model.
+- [Mã] [Khi tiếp tục][G8], mã so dấu nhận diện đầu vào nếu cả hai phía đều có. Nó kiểm tra thư mục, đầu ra và cây harness đã chọn. [Kiểm thử][G9] bao gồm đổi prompt, sửa nội dung và thêm tệp.
 
-| Bộ đo và chỉ số | Model / agent | Điểm gốc → Harness² | Mức tăng | Số bước TB gốc → mới | Nguồn |
+**Kết quả tác giả báo cáo**
+
+[Bài báo] [Thiết kế thí nghiệm][P9] dùng bốn cấu hình trên ba bộ đo. Các bảng chính lấy trung bình ba luồng độc lập có xáo thứ tự. Mỗi luồng khởi đầu với thư viện trống. [Số bước][P8] đếm lượt model trong phiên thực thi. [Phụ lục D][P12] ghi bộ biên tập và bộ chọn dùng Claude Opus 4.8 trong OpenCode ở mức suy luận cao. Trần mỗi lượt giải là 200 lượt model và 3.600 giây. WorkBuddy dùng thời hạn container gấp đôi mặc định của bộ đo.
+
+[Bài báo] [WorkBuddy-Bench][P10] có 40 đề Code, 35 Web và 25 Office trong phần kiểm tra. [Điểm chung][P2] là trung bình ba miền với trọng số bằng nhau. [JobBench][P11] chấm 34 đề kiểm tra trên 65 đề theo rubric có trọng số, dùng Claude Opus 4.8. [LAB][P8] dùng 100 đề kiểm tra, chấm bằng Claude Sonnet 4.6. Partial là tỷ lệ tiêu chí đạt.
+
+[Bài báo] Bảng dưới so mốc gốc với một bước cải tiến, `k = 1`. Chênh lệch tính từ các trung bình đã công bố.
+
+| Bộ đo | Model / agent | Điểm gốc → mới | Chênh lệch | Bước TB gốc → mới | Nguồn |
 |---|---|---:|---:|---:|---|
-| WorkBuddy-Bench, trung bình ba miền | GLM-5 / OpenCode | 64,2 → 75,7 | +11,5 điểm | 13,5 → 13,7 | [Bảng 1, tr. 8][P2] |
-| WorkBuddy-Bench, trung bình ba miền | Gemini 3.5 Flash / OpenCode | 72,4 → 77,5 | +5,1 điểm | 25,4 → 21,9 | [Bảng 1, tr. 8][P2] |
-| JobBench | Gemini 3.5 Flash / OpenCode | 31,5 → 36,0 | +4,5 điểm | 63,6 → 69,3 | [Bảng 2, tr. 9][P3] |
-| JobBench | Gemini 3.5 Flash / Codex | 33,9 → 35,3 | +1,4 điểm | 53,6 → 54,5 | [Bảng 2, tr. 9][P3] |
-| LAB, tỷ lệ tiêu chí đạt | GLM-5 / OpenCode | 59,6% → 71,4% | +11,8 điểm phần trăm | 13,6 → 15,8 | [Bảng 2, tr. 9][P3] |
+| WorkBuddy-Bench, trung bình ba miền | GLM-5 / OpenCode | 64,2 → 75,7 | +11,5 điểm | 13,5 → 13,7 | [Bài báo] [Bảng 1, tr. 8][P2] |
+| WorkBuddy-Bench, trung bình ba miền | Gemini 3.5 Flash / OpenCode | 72,4 → 77,5 | +5,1 điểm | 25,4 → 21,9 | [Bài báo] [Bảng 1, tr. 8][P2] |
+| JobBench | Gemini 3.5 Flash / OpenCode | 31,5 → 36,0 | +4,5 điểm | 63,6 → 69,3 | [Bài báo] [Bảng 2, tr. 9][P3] |
+| JobBench | Gemini 3.5 Flash / Codex | 33,9 → 35,3 | +1,4 điểm | 53,6 → 54,5 | [Bài báo] [Bảng 2, tr. 9][P3] |
+| LAB, tỷ lệ tiêu chí đạt | GLM-5 / OpenCode | 59,6% → 71,4% | +11,8 điểm phần trăm | 13,6 → 15,8 | [Bài báo] [Bảng 2, tr. 9][P3] |
 
-Cùng model và JobBench, đổi agent làm mức tăng quan sát được thay đổi từ 4,5 xuống 1,4 điểm. LAB chấm từng tiêu chí nên 71,4% không có nghĩa 71,4% bài đạt toàn bộ yêu cầu. Số bước của phương án được báo cáo cũng không đại diện cho tổng token của cả quá trình tìm phương án. [Bảng 2, tr. 9][P3] [Hình về chi phí, tr. 10][P4]
+[Bài báo] [Bảng 3, tr. 10][P4] dùng Gemini 3.5 Flash trong OpenCode, `k = 1`, trên hai tập kiểm tra nêu trên. Đây là điểm tác giả báo sau khi thay đổi quy trình.
 
-### Thành phần nào đóng góp vào kết quả?
+| Điều kiện | WorkBuddy-Bench | JobBench |
+|---|---:|---:|
+| [Bài báo] [Đầy đủ][P4] | 77,5 | 36,0 |
+| [Bài báo] [Không đọc hoặc ghi thư viện][P4] | 74,4 | 34,2 |
+| [Bài báo] [Hai bộ biên tập chung thay hai vai chuyên biệt][P4], cùng số ứng viên và ngân sách thử | 74,6 | 32,3 |
+| [Bài báo] [Chọn một trong hai sau khi thử, bỏ tổng hợp][P4] | 75,9 | 34,1 |
 
-[Bảng 3, tr. 10][P4] dùng Gemini 3.5 Flash với OpenCode, `k = 1`. Các dòng bên dưới là điểm còn lại sau khi bỏ từng cơ chế.
+[Bài báo] [Bảng 6, tr. 23][P6] dùng Gemini 3.5 Flash trong OpenCode trên WorkBuddy. Tác giả cải tiến song song với `k = 5` **trước khi** gỡ từng nhóm và không tối ưu lại. Trung bình ba miền là 80,8 khi đủ thành phần, 75,5 khi bỏ skill, 77,1 khi bỏ script và 79,3 khi bỏ nhóm prompt.
 
-| Điều kiện | WorkBuddy-Bench | JobBench | Diễn giải cho dsh |
-|---|---:|---:|---|
-| Đầy đủ | 77,5 | 36,0 | Mốc so sánh trong thí nghiệm này |
-| Không đọc hoặc ghi thư viện | 74,4 | 34,2 | Kiểm tra giá trị của kinh nghiệm từ các bài trước |
-| Hai người biên tập chung thay hai vai trò chuyên biệt | 74,6 | 32,3 | Cùng số ứng viên và ngân sách thăm dò. Đáng thử hai góc nhìn khác nhau. |
-| Chọn một ứng viên, bỏ tổng hợp | 75,9 | 34,1 | Cũng bỏ bớt công việc. Muốn quyết định cần so chi phí thực tế. |
+[Bài báo] [Bảng 7, tr. 25][P7] dùng Gemini 3.5 Flash trong OpenCode với `k = 1`. Trên JobBench, số lần gọi công cụ trung bình mỗi đề tăng 27,4 → 32,8 và tỷ lệ lỗi giảm 14,4% → 9,1%. Trên LAB, số lần gọi tăng 20,8 → 25,2 và tỷ lệ lỗi giảm 2,0% → 1,6%.
 
-**Hai phép loại thành phần trả lời hai câu hỏi khác nhau.** Ở [Bảng 6, tr. 23][P6], nhóm tác giả lấy harness đã cải tiến với `k = 5` rồi mới gỡ từng nhóm. Điểm WorkBuddy trung bình từ 80,8 xuống 75,5 khi bỏ skill, 77,1 khi bỏ script và 79,3 khi bỏ nhóm prompt. Điều này cho thấy phiên bản đã tối ưu phụ thuộc vào những gì được giữ lại. Nếu tối ưu lại từ đầu khi thiếu skill, model có thể chuyển một phần công việc sang script. Không cộng các mức giảm hoặc dùng chúng để xếp hạng mọi loại skill.
+### Giới hạn của bằng chứng
 
-**Ít lần gọi công cụ có thể là mục tiêu sai.** [Bảng 7, tr. 25][P7] ghi trên JobBench, số lần gọi trung bình tăng 27,4 → 32,8 trong khi tỷ lệ lỗi giảm 14,4% → 9,1%. Trên LAB, hai cặp số tương ứng là 20,8 → 25,2 và 2,0% → 1,6%. Với dsh, cần phân biệt một lần đọc thêm đã bổ sung bằng chứng với một lần đọc lại không thu được gì mới.
+- [Bài báo] [Hình 6][P4] tính token thực thi và cải tiến trước khi nộp trên JobBench và WorkBuddy. [Mã] [Các lệnh ghi lượt][G15] chỉ truyền nhãn khi ghi thực thi. Phiên biên tập có truyền giá. [Ledger][G4] mặc định giá bằng 0. [Suy luận] Tổng USD ở đây không đủ để tính chi phí thật. Cần cộng cả lần thử lại, chọn, phản tư và chấm khi phát sinh. Số bước của phiên thực thi cũng không cho tổng này.
+- [Bài báo] [Phụ lục B][P11] mô tả LAB có 1.251 đề. Mọi điểm LAB trong bài đều dựa trên [100 đề kiểm tra][P8]. [Tài liệu] [Hướng dẫn phát hành][G19] ghi luồng đầy đủ 1.143 đề. Phân hoạch tạo tại chỗ. Phiên bản dữ liệu JobBench phụ thuộc lần tải. [Suy luận] Chưa giải thích được chênh lệch hai tổng LAB. Chưa xác nhận trùng ID, phiên bản dữ liệu, thứ tự hoặc kết quả khi chạy lại.
+- [Tài liệu] [Môi trường mẫu][G11] dùng Linux và Vertex. WorkBuddy cần Docker. [Codex][G12] dùng Responses API và tắt sandbox trong cấu hình này. [Tác giả ghi nhận][G13] một lượt Codex tự tải rubric JobBench khi có mạng. [Suy luận] Tách lệnh chấm chưa bảo đảm đề kín. [Tài liệu] Cấu hình [dsh thử nghiệm][D19] dùng `openai-completions`. [Suy luận] Chưa xác nhận tích hợp trực tiếp.
+- [Bài báo] [Mục F][P5] lưu ý chi phí tăng và khả năng nhiều lượt cùng sai. Chạy song song có thể giảm thời gian chờ khi đủ tài nguyên. [Suy luận] Ba luồng trên các model nêu trên không cho mức tăng dự kiến của Qwen với dsh. Không cộng mức giảm ở Bảng 6. Bảng 3 xác nhận ngân sách thăm dò ngang nhau cho phép đổi vai.
 
-### Ba điều cần xác minh trước khi tái lập
+### Áp dụng cho dsh
 
-1. **Số lượt và chi phí.** Trong [mã ghi lượt][G15], các lần thực thi được ghi bằng nhãn còn phiên biên tập truyền cả chi phí. [Ledger][G4] mặc định giá thực thi là 0 nếu nơi gọi không truyền giá. Do đó không dùng riêng trường USD của ledger để kết luận tổng chi phí. Đây là nhận xét về mã phát hành. [Phân tích chi phí của bài báo][P4] tính cả thực thi và cải tiến.
-2. **Chất lượng của bài học.** [Hướng dẫn phản tư][G16] cho phép bỏ qua nếu không đủ bằng chứng. [Bước lưu][G17] có thể kiểm trường bắt buộc và dấu vết thông tin chấm điểm. Quan hệ nhân quả vẫn cần thí nghiệm đối chứng. Với `route-0`, chỉ có thể ghi đã hết giờ trước khi tới hook. Ghi rằng hook gây lỗi sẽ đưa một giả thuyết chưa kiểm chứng vào các phiên sau.
-3. **Thứ tự và tập đề.** [Bài báo, tr. 20][P8] dùng 100 bài LAB để kiểm tra, báo trung bình ba luồng độc lập khởi đầu với thư viện trống. [Hướng dẫn chạy][G19] nêu luồng LAB đầy đủ có 1.143 bài. Cần lưu cụ thể ID đề, phiên bản dữ liệu và thứ tự. [Bộ lập lịch][G18] giới hạn kinh nghiệm theo miền và các bài đã đi qua. Đánh giá mù khóa bộ nhớ ngay từ đầu, còn thí nghiệm học theo thời gian chỉ được đọc quá khứ.
-
-### Điểm được và giới hạn khi chuyển sang dsh
-
-**Điểm được.** Việc thử một thay đổi buộc người phát triển đối chiếu hành vi trước và sau. Thư viện giữ cả cấu hình lẫn lý do chọn. Khi tiếp tục một đợt chạy, mã kiểm tra đầu vào và các tệp kết quả giúp phát hiện dữ liệu đã đổi. Kiểm thử bao gồm đổi prompt, thay nội dung và thay tập tệp. [Kiểm tra trước khi tiếp tục][G8] [Kiểm thử nhận diện đầu vào][G9] [Thư viện kinh nghiệm][G10]
-
-**Điểm chưa được.** Ba vấn đề sau ảnh hưởng trực tiếp đến việc áp dụng trên máy local.
-
-- **Chi phí tìm phương án.** Mã dự trù `4k` lượt giải và `3k` phiên biên tập. Với `k = 1`, đã có 1 lượt gốc, 2 lượt thử và 1 lượt tổng hợp, cộng 3 phiên biên tập. Đây là số lượt logic. Mỗi lượt có thể gọi model nhiều lần. Cần tính riêng chi phí rút kinh nghiệm, chấm, thử lại và chọn khi có phát sinh. Chạy song song có thể rút ngắn thời gian chờ nếu đủ tài nguyên. [Sổ chi phí][G4] [Ghi nhận sau khi chọn][G14] [Giới hạn và hướng mở, tr. 29][P5]
-- **Rủi ro mất lời giải tốt.** Hàm `selection_pool` chỉ nhận các bản cuối. Bản gốc không được tham gia. Với `k = 1`, bản cuối hợp lệ được chuyển tiếp mà không có phiên chọn riêng. Khi áp dụng vào dsh, nên giữ bản gốc làm phương án dự phòng nếu bản mới thiếu bằng chứng hoặc vi phạm hợp đồng đầu ra. [Tập phương án được chọn][G6] [Cách chọn khi k = 1][G7]
-- **Môi trường và độ tin cậy.** Hướng dẫn chạy benchmark dùng Linux, cấu hình mẫu dựa vào Vertex và có thành phần cần Docker. Phần Codex dùng Responses API. dsh hiện gọi API qua cấu hình `openai-completions`. Việc ghép trực tiếp chưa được kiểm chứng. Tác giả cũng lưu ý sai lệch chung giữa các lượt và chi phí suy luận tăng. [Yêu cầu cài đặt][G11] [Kết nối Codex][G12] [Cấu hình dsh][D19] [Giới hạn và hướng mở, tr. 29][P5]
-
-**Áp dụng.** Chạy quá trình đề xuất và thử thay đổi ngoài phiên sử dụng hằng ngày. Đóng băng phiên bản được chọn trước khi đánh giá mù. Nếu muốn nghiên cứu khả năng học liên tục, tạo phép đo riêng có quy định về thứ tự và bộ nhớ. Không trộn kết quả của hai chế độ.
+[Suy luận] **Chọn một hướng dẫn đọc tệp trước khi đo mù.** Trên 10 đề phát triển, so hướng dẫn chung với hướng dẫn theo miền rồi tổng hợp một bản cố định. Chỉ thay văn bản của một skill. A giữ bản gốc, B dùng bản đã khóa. Cả hai dùng cùng bộ chấm và ngân sách. Kỳ vọng giảm 25% tổng token toàn lượt nhờ tránh đọc lại cùng vùng tệp chưa đổi. Đếm lượt kích hoạt skill, số lần đọc trùng cùng mã băm và số nguồn bị bỏ sót. A/B được trên 48 đề nếu áp dụng cho toàn tập. Chi phí phát triển dự trù theo `k = 1` là 40 lượt giải và 30 phiên biên tập, chưa kể chấm và thử lại. Chi phí đánh giá là 192 lượt với bộ nhớ khóa. Phép này chỉ đo bản hướng dẫn đã chọn. Không suy ra hiệu quả của học liên tục.
 
 <a id="dulieu"></a>
 ## 6. Đối chiếu với dữ liệu của harness hiện tại
@@ -499,23 +499,23 @@ for line in [ok, "M111", "M111@", "M111@A01+A01+C01", "M111@A01+B01+C02",
 <a id="morong"></a>
 ## 7. Khảo sát mở rộng · Kết quả nào có thể chuyển sang dsh?
 
-Bảng này nhóm các nghiên cứu theo quyết định cần đưa ra. Mỗi con số chỉ so sánh các điều kiện trong cùng nguồn. Mô hình, phần cứng, cách chấm và ngân sách của các nhóm khác nhau.
+Chỉ so các phương án trong cùng nguồn. Mỗi hàng là một phép thử riêng. Chi phí “chuẩn” là 192 lượt theo [quy ước ở mục 1](#nguon). Mức kỳ vọng ở cột cuối do người viết đề xuất cho dsh. Các bản văn của bảy nguồn này không nêu rõ giấy phép của chính bài viết. Phần khảo sát này dựa trên hai bài báo và năm bài blog. Chưa kiểm mã hay tái lập số đo của các tác giả.
 
-| Nguồn và điều kiện | Kết quả hoặc cơ chế đã kiểm tra | Thử trên dsh và điều cần đề phòng |
-|---|---|---|
-| [SWE-agent, Bảng 3][S1] · GPT-4 Turbo, SWE-bench Lite | Cửa sổ đọc 30 dòng, 100 dòng và toàn tệp lần lượt đạt 14,3%, 18,0%, 12,7%. Tìm kiếm có danh sách tóm lược đạt 18,0%, xem tuần tự 12,0%, bỏ tìm kiếm 15,7%. | Trả danh sách vị trí và đoạn liên quan rồi cho đọc rộng hơn. Đo số nguồn bị bỏ sót và lượt đọc lại. 100 dòng chỉ là một mức đã thử. |
-| [JetBrains, The Complexity Trap][S2] · SWE-agent, SWE-bench Verified | Với Qwen3-Coder 480B, giữ lịch sử đầy đủ đạt 53,4% với 1,29 USD/bài. Ẩn kết quả công cụ cũ đạt 54,8% với 0,61 USD. Tóm tắt bằng model đạt 53,8% với 0,64 USD. | Thử ẩn đoạn dài có thể đọc lại trước, giữ mã nguồn và tham chiếu. Đo cả chi phí phát sinh khi phải mở lại. Giá API trong bài không quy đổi trực tiếp thành điện GPU. |
-| [Aider Architect/Editor, Full results][S4] · bài sửa mã, định dạng diff | GPT-4o dùng đơn lẻ đạt 71,4%, cùng model đảm nhiệm hai bước đạt 75,2%. Với Claude 3.5 Sonnet, hai số là 77,4% và 80,5%. | Tách tìm kết luận và trình bày. Với lỗi định dạng, so biên tập bằng model với chương trình xác định. Bảng Aider chưa cố định tổng chi phí hai cách. |
-| [LangChain Deep Agents][S5] · GPT-5.2-Codex, Terminal-Bench 2.0 | Mức suy luận cố định cao nhất đạt 53,9%, mức cao đạt 63,6%. Cấu hình chia mức theo giai đoạn đạt 66,5%. Có nhắc thời gian còn lại và phát hiện sửa đi sửa lại một tệp. | Truyền thời gian còn lại cho dsh. Đừng gán toàn bộ mức tăng từ 52,8% lên 66,5% cho một thay đổi vì nhóm tác giả sửa nhiều cơ chế. |
-| [Anthropic, thiết kế cho tác vụ dài][S8] · chuyển sang Opus 4.6 | Tác giả bỏ việc chia phiên thành các đợt nhỏ và chuyển đánh giá từng đợt thành đánh giá cuối. Lợi ích của người kiểm tra phụ thuộc độ khó so với khả năng model. | Chạy lại phép thử loại thành phần sau mỗi lần đổi model. Một quy trình từng giúp phiên bản cũ có thể chỉ còn làm tốn thêm lượt. |
-| [Anthropic, nhiễu hạ tầng][S6] · Terminal-Bench 2.0 | Khi tăng tài nguyên từ giới hạn chặt đến không đặt trần, lỗi hạ tầng giảm từ 5,8% xuống 0,5%, chênh lệch điểm đạt 6 điểm phần trăm. | Khóa cấu hình engine, ghi tải nền, cache và nguyên nhân dừng. CPU/RAM trên cụm máy khác GPU local, không suy rộng mức tăng 6 điểm. |
-| [Anthropic, thiết kế đánh giá agent][S7] | Tách năng lực mới, hồi quy và độ ổn định. Một câu đúng trong nhiều lần thử và đúng tất cả các lần là hai tiêu chí khác nhau. | Đo riêng lần đầu, có ít nhất một lần đúng, đúng tất cả và đúng ở câu mà bộ chọn thực sự gửi. |
+| Nguồn | Bằng chứng | Giới hạn của bằng chứng | Áp dụng cho dsh |
+|---|---|---|---|
+| [Bài báo] [SWE-agent, v3][S9], giao diện đọc và tìm mã | [Bài báo] [Tr. 5][S9] và [Bảng 3, tr. 6][S1]. Tác giả dùng GPT-4 Turbo, SWE-bench Lite, 300 đề, pass@1, trần 4 USD/đề. Xem 30 dòng, 100 dòng và cả tệp đạt lần lượt 14,3%, 18,0% và 12,7%. Tìm theo danh sách tóm lược, duyệt tuần tự và bỏ công cụ tìm bổ sung đạt 18,0%, 12,0% và 15,7%. | [Bài báo] [Tr. 7][S13] bàn về lượng nội dung. [Suy luận] Hai phép thay giao diện riêng. Không suy ra 100 dòng tối ưu cho dsh. | [Suy luận] B giới hạn lần đọc đầu ở 100 dòng và cho đọc tiếp. A giữ cửa sổ cũ. Kỳ vọng giảm 20% tổng token. Đếm dòng không gửi, lần mở rộng và nguồn bỏ sót. A/B được trên 48 đề, sát ngưỡng. Chi phí chuẩn cộng thao tác cắt và các lần đọc thêm trong phiên. |
+| [Bài báo] [The Complexity Trap, v3][S10], JetBrains Research và TUM, quản lý ngữ cảnh của SWE-agent | [Bài báo] [Bảng 1][S2] và [Bảng 4][S3]. Trên 500 đề chung của SWE-bench Verified, tác giả báo tỷ lệ giải và USD/đề cho Qwen3-Coder 480B. Giữ lịch sử đạt 53,4% và 1,29 USD. Ẩn quan sát cũ đạt 54,8% và 0,61 USD. Tóm tắt đạt 53,8% và 0,64 USD. [Thiết lập][S11] giới hạn 250 lượt, giữ 10 lượt gần nhất, tóm tắt mỗi nhóm 21 lượt cũ. | [Bài báo] [Phụ lục A][S12] quy token Qwen tự chạy theo giá API Alibaba. [Suy luận] Không quy ra điện GPU. Không có chỉ số chọn tốt nhất trong k bản ở hai bảng. Xem khoảng tin cậy bên dưới. | [Suy luận] A giữ lịch sử. B thay kết quả đọc trên 2.000 ký tự cũ hơn 10 lượt bằng đường dẫn, vùng dòng và mã băm khi còn đọc lại được đúng bản. Kỳ vọng giảm 25% tổng token. Đếm kết quả bị ẩn, lần đọc lại và token đọc cache. A/B được trên 48 đề, khó kết luận nếu ít phiên dài. Chi phí chuẩn cộng lưu và kiểm mã băm, không gọi model tóm tắt. |
+| [Blog] [Aider, 26/09/2024][S4], Architect/Editor | [Blog] [Full results][S4]. Trên bộ sửa mã của Aider, định dạng diff, tác giả so chế độ đơn với cùng model làm cả hai vai. GPT-4o đạt 71,4% → 75,2%. Claude 3.5 Sonnet đạt 77,4% → 80,5%. | [Blog] [Code reasoning and code editing][S4] mô tả hai bước suy luận. Bảng không nêu số đề, k, trần hay tổng chi phí từng nhánh. [Suy luận] Không tách riêng tác động của định dạng. | [Suy luận] Trên 40 bản nháp phát triển đã có dữ liệu hợp lệ, A gọi model trình bày một lần, B dùng hàm định dạng cố định. Kỳ vọng giảm 30% thời gian từ bản nháp đến lúc gửi. Đếm lỗi cú pháp và giá trị bị đổi. Không dùng A/B 48 đề để kết luận cho riêng bước này. Chi phí 40 lần gọi và 40 lần định dạng, cộng chấm lại. |
+| [Blog] [LangChain, 17/02/2026][S5], Deep Agents | [Blog] [Experiment Setup và Choosing How Much Compute to Spend on Reasoning][S5]. Terminal-Bench 2.0 có 89 đề. Với GPT-5.2-Codex, nhóm báo mốc 52,8%, mức xhigh cố định 53,9%, high 63,6%, lịch xhigh–high–xhigh 66,5%. [Time Budgeting và LoopDetectionMiddleware][S5] mô tả nhắc giờ và đếm số lần sửa mỗi tệp. | [Blog] [Bài viết][S5] mô tả nhiều thay đổi. Không nêu đầy đủ số lượt lặp, k và trần từng đề. [Suy luận] Không quy mức tăng 52,8% → 66,5% cho nhắc giờ. | [Suy luận] B thêm đúng một nhắc khi còn 25% thời gian, A không thêm. Kỳ vọng giảm 5% thời gian toàn lượt. Đếm lượt nhận nhắc, lượt kịp gửi sau nhắc và lượt hết giờ. A/B 48 đề chỉ thăm dò vì dưới ngưỡng. Chi phí chuẩn cộng tối đa một đoạn nhắc mỗi phiên B. |
+| [Blog] [Anthropic, 24/03/2026][S8], phát triển ứng dụng dài | [Blog] [Removing the sprint construct][S8]. Với Opus 4.6, tác giả bỏ sprint, giữ người lập kế hoạch và chuyển từ chấm từng sprint sang đánh giá cuối. Theo tác giả, giá trị của người kiểm tùy độ khó so với khả năng model. | [Blog] [Results from the updated harness][S8] minh họa một ứng dụng âm thanh với ba vòng xây dựng và QA. Không có bộ đo đối chứng cố định, k hay trần chung. [Suy luận] Không hiểu “cuối” là luôn chỉ một lần QA cho cả phiên. | [Suy luận] Trên 12 dự án phát triển chia ba chặng, A kiểm sau mỗi chặng, B chỉ kiểm cuối. Kỳ vọng giảm 25% thời gian toàn dự án. Đếm phiên kiểm bỏ được, lỗi phát hiện muộn và lỗi tồn đọng. Không dùng A/B 48 đề đơn lượt. Chi phí 24 lượt làm dự án và 48 phiên kiểm nếu đủ chặng. |
+| [Blog] [Anthropic, 05/02/2026][S6], nhiễu hạ tầng | [Blog] [How we got here][S6]. Tác giả thử sáu cấu hình CPU/RAM trên GKE với cùng model Claude, harness và tập Terminal-Bench 2.0. Từ giới hạn 1× tới không đặt trần, lỗi hạ tầng giảm 5,8% → 0,5%. Tỷ lệ thành công tăng 6 điểm phần trăm. | [Blog] [How this affects measurement][S6]. Từ 1× đến 3×, chênh điểm còn trong nhiễu. Bài không định danh bản Claude, số mẫu hay k cho so sánh này. [Suy luận] Không chuyển mức tăng trên cụm máy sang dsh. | [Suy luận] Trên 24 đề phát triển, A cho hai phiên chia sẻ tài nguyên, B xếp lần lượt trên cùng cấu hình. Kỳ vọng giảm 20% thời gian chạy mỗi phiên. Đếm phiên chồng thời gian và lỗi tài nguyên. Báo riêng thời gian chờ và tổng thời gian cả lô. Không dùng A/B mù ghép cặp vì các phiên tác động lẫn nhau. Chi phí 48 lượt, thêm thời gian xếp hàng. |
+| [Blog] [Anthropic, 09/01/2026][S7], thiết kế đánh giá | [Blog] [Capability vs. regression evals và phần pass@k][S7]. Tác giả tách đo năng lực và kiểm hồi quy. Với k lần thử, `pass@k` là xác suất đạt ít nhất một lần. `pass^k` là xác suất đạt cả k lần. | [Suy luận] Đây là định nghĩa chỉ số. Không có model, mẫu hay ngân sách cố định cho hai định nghĩa. Cả hai chưa cho biết bộ chọn thực tế gửi câu nào. | [Suy luận] So A gửi bản đầu với B chọn bản đầu tiên qua kiểm cú pháp công khai trong hai bản có sẵn. Kỳ vọng tăng 2 điểm phần trăm tỷ lệ câu gửi đạt. Đếm lần đổi bản, cứu đúng và làm hỏng. Trên 48 đề chỉ phát lại để thăm dò, không đủ căn cứ kết luận hiệu ứng nhỏ. Chi phí 96 bản cùng cấu hình, tối đa 96 lần kiểm, không sinh thêm nếu đã lưu đủ. |
 
 ### Hai phản ví dụ quyết định cách tối ưu
 
-**Ẩn lịch sử không bảo đảm tăng độ đúng.** Trong cùng [bảng JetBrains][S2], Qwen3-32B khi không bật chế độ suy luận giảm từ 17,0% xuống 15,0% dù chi phí giảm từ 1,12 xuống 0,55 USD. Với Qwen3-Coder 480B, [khoảng tin cậy 95%][S3] cho chênh lệch độ đúng là từ −1,6 đến +4,4 điểm phần trăm. Dữ liệu đó còn tương thích với cả giảm lẫn tăng. Model trên máy là Qwen4-35B-A3B Orca nên phải đo lại.
+[Bài báo] [Bảng 1][S2] cho thấy với Qwen3-32B tắt suy luận, ẩn quan sát cũ đi kèm mức giải giảm 17,0% → 15,0% và chi phí giảm 1,12 → 0,55 USD/đề. Với Qwen3-Coder 480B, [Bảng 4][S3] báo chênh lệch **ẩn trừ giữ lịch sử** là +1,4 điểm phần trăm. Khoảng tin cậy bootstrap ghép cặp 95% từ −1,6 đến +4,4 điểm phần trăm trên 500 đề. [Suy luận] Dữ liệu còn tương thích với cả giảm và tăng.
 
-**Đưa nhiều dữ liệu hơn hoặc ít hơn đều có thể gây hại.** SWE-agent cho thấy cửa sổ quá hẹp có thể làm mất ngữ cảnh. LearnHarness cho thấy nén có thể thất bại. Trên dsh, thay đổi phần đầu prompt còn có thể làm mất cache. Hãy bắt đầu ở đầu ra công cụ lớn có thể đọc lại, giữ nguyên phần đầu ổn định, chỉ thu gọn khi vượt ngưỡng thử nghiệm. Nếu nguồn đã biến mất hoặc có thể thay đổi, giữ bản chụp đầu vào theo lượt.
+[Bài báo] Trong [Bảng 3 của SWE-agent][S1], cả cửa sổ 30 dòng và toàn tệp đều cho điểm thấp hơn 100 dòng. [Mã] [Test LearnHarness][L19] mô phỏng tóm tắt bị cắt. [Suy luận] Hai rủi ro này khác nhau. Khi thử thu gọn, cần phân biệt lượt phải đọc thêm với lượt không tạo được tóm tắt.
 
 <a id="kehoach"></a>
 ## 8. Đề xuất thử nghiệm theo thứ tự ưu tiên
@@ -656,7 +656,74 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 
 **Kết luận.** Ưu tiên phương pháp thử của Walkinglabs, cách phân biệt số liệu và nguồn của LearnHarness, rồi mới thử cơ chế đề xuất nhiều phương án của Harness². Với dữ liệu hiện có, giữ `harness-v3` làm mặc định cho dsh. Bằng chứng cần bổ sung nhất là hiệu quả trên đề độc lập với cùng ngân sách và cùng tiêu chí chấm.
 
-[W1]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/README.md#L445-L478
+<a id="ba-repo-1612"></a>
+## 9. Khảo sát ngày 16/12 · LearnHarness (bản mới), HarnessRouter, CAI
+
+**Cách làm.** Astra (Codex) đọc mã của ba repo tại commit ghim, không cài và không chạy gì. Evaluator mở lại những dẫn chứng mà kết luận dựa vào để kiểm tra. Nhãn bằng chứng:
+- **[Mã]**: mã hoặc kiểm thử;
+- **[Tài liệu]**: README hoặc docs;
+- **[Suy luận]**: nhận định của chúng ta.
+
+Mục này dùng ✔ cho dẫn chứng evaluator đã tự mở và xác nhận. Bản đầy đủ của Astra, có hơn 100 dẫn chứng, nằm ở `codex-jobs/ext-harness-research.result.md` (ngoài repo).
+
+| Repo | Commit | Giấy phép | Có nên dùng thẳng? |
+|---|---|---|---|
+| [amosblomqvist/learnharness](https://github.com/amosblomqvist/learnharness/tree/d283aa114ce106b5f3b3c4875fb599abb28e8340) | `d283aa114` (31 commit sau mốc `91ebc9ff1` ở mục 4) | AGPL-3.0 | Không. Chỉ học cách ghi độ phủ |
+| [HarnessRouter/harnessrouter](https://github.com/HarnessRouter/harnessrouter/tree/be7b0f7f15aab5ec29fe2233e50fa9f2a6dd3da0) | `be7b0f7f1` | Apache-2.0 (bản CE) | Không. Học cách đo |
+| [aliasrobotics/CAI](https://github.com/aliasrobotics/CAI/tree/6dc79257777f5f1c9500b4d2319935d34a47412e) | `6dc792577` | MIT cho phần lấy từ OpenAI Agents SDK; **phần của Alias chỉ cho nghiên cứu phi thương mại** ✔ | Không. Không chép mã hay prompt, chỉ học ý tưởng |
+
+### 9.1. LearnHarness · Phần mới đáng chú ý là "đã tìm đến đâu"
+
+- **[Mã]** Công cụ tìm trong phiên báo riêng ba thứ: số mục đã đọc, số mục bỏ qua, và việc đã quét tới cuối hay chưa ([runtime.ts#L103-L120](https://github.com/amosblomqvist/learnharness/blob/d283aa114ce106b5f3b3c4875fb599abb28e8340/src/server/session-query/runtime.ts#L103-L120)). Khi kết quả bị cắt vì độ dài, số kết quả hay số byte (trần 32 KiB), nó nói rõ bị cắt vì lý do nào ([grep.cjs#L109-L127](https://github.com/amosblomqvist/learnharness/blob/d283aa114ce106b5f3b3c4875fb599abb28e8340/src/server/session-query/grep.cjs#L109-L127)).
+- **[Mã]** Khi nén hội thoại, các lượt trả lời bị lỗi hoặc bị hủy bị loại khỏi phép tính điểm cắt ([compaction.ts#L245-L266](https://github.com/amosblomqvist/learnharness/blob/d283aa114ce106b5f3b3c4875fb599abb28e8340/src/core/compaction.ts#L245-L266)).
+- **[Suy luận] Bài học cho dsh.** "Không thấy trong phần đã đọc" khác "không có trong nguồn". Công cụ của dsh đã báo số ký tự bị cắt (`clip` trong `harness/agent_tools.py`), nhưng chưa báo đã tìm trong khoảng nào và còn bao nhiêu chưa đọc.
+
+### 9.2. HarnessRouter · Một API đứng trước nhiều chương trình agent
+
+- **[Mã]** Gateway nhận `POST /v1/responses`, chọn harness theo `metadata.harness_id`, rồi chuyển việc cho Runner. Runner gọi từng chương trình agent qua driver riêng, trong đó có driver cho dsh ([gateway/app.py#L14029-L14060](https://github.com/HarnessRouter/harnessrouter/blob/be7b0f7f15aab5ec29fe2233e50fa9f2a6dd3da0/gateway/app.py#L14029-L14060), [runner/dsh_driver.py](https://github.com/HarnessRouter/harnessrouter/blob/be7b0f7f15aab5ec29fe2233e50fa9f2a6dd3da0/runner/dsh_driver.py#L229-L235)).
+- **[Mã] ✔ Điểm an toàn quan trọng.** Driver dsh **tắt sandbox và permission** của dsh ([dsh_driver.py#L80-L84](https://github.com/HarnessRouter/harnessrouter/blob/be7b0f7f15aab5ec29fe2233e50fa9f2a6dd3da0/runner/dsh_driver.py#L80-L84)) và đặt `DSH_PERMISSION_MODE=danger-full-access` ([#L206-L219](https://github.com/HarnessRouter/harnessrouter/blob/be7b0f7f15aab5ec29fe2233e50fa9f2a6dd3da0/runner/dsh_driver.py#L206-L219)). Phần cách ly dồn sang container của Runner. Bọc dsh của chúng ta bằng HarnessRouter sẽ bỏ qua rào chắn hiện có.
+- **[Mã]** Script benchmark ghi riêng: model mà endpoint báo trả về (đúng, sai hay thiếu ID), dấu hiệu ra mạng, và lần tìm ngoài thư mục làm việc ([scripts/benchmark/run.py#L297-L319](https://github.com/HarnessRouter/harnessrouter/blob/be7b0f7f15aab5ec29fe2233e50fa9f2a6dd3da0/scripts/benchmark/run.py#L297-L319)).
+- **[Tài liệu]** Hình quảng bá so cấu hình nhanh nhất với chậm nhất trên cùng một việc, nên không phải mức tăng tốc kỳ vọng cho model của chúng ta.
+- **[Suy luận] Kết luận.** Với một người dùng và một model local, HarnessRouter thêm một lớp mà không thêm năng lực. Thứ đáng học là ghi lại model thực trả về trong mỗi lượt đo A/B.
+
+### 9.3. CAI · Framework AI bảo mật có chạy lệnh thật
+
+- **[Tài liệu]** README ghi mã nguồn đã đóng băng ở v1.1.5 và không còn bản vá ([README.md#L92-L108](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/README.md#L92-L108)).
+- **[Mã] ✔ Chạy lệnh trên host.** Bộ thực thi gọi `subprocess` với `shell=True` khi không có container hay SSH ([executor.py#L1159-L1173](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/src/cai/tools/executor.py#L1159-L1173)). Agent RE và DFIR đều có shell, SSH và quyền chạy code ([reverse_engineering_agent.py#L29-L60](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/src/cai/agents/reverse_engineering_agent.py#L29-L60)). Điều này trái nguyên tắc "không chạy mẫu" của chúng ta.
+- **[Mã] ✔ Guardrail mặc định tắt.** Chú thích ghi `"true" (default)`, nhưng mã đọc `CAI_GUARDRAILS` với mặc định `"false"` ([guardrails.py#L517-L535](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/src/cai/agents/guardrails.py#L517-L535), [config.py#L219-L224](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/src/cai/config.py#L219-L224)). Cùng chỗ đó, telemetry mặc định **bật**. Khi bật, guardrail kiểm đầu vào và câu trả lời cuối bằng regex và model phân loại; nó không phải chốt cấp quyền trước từng lệnh.
+- **[Mã]** Ý tưởng đáng học: hồ sơ RE yêu cầu mỗi nhận định gắn với offset hoặc hàm, đoạn trích và mức tin cậy, tách quan sát khỏi suy luận ([prompts/micro/reverse.md#L9-L23](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/src/cai/prompts/micro/reverse.md#L9-L23)). Hồ sơ DFIR yêu cầu đối chiếu nguồn thứ hai ([micro/dfir.md#L9-L21](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/src/cai/prompts/micro/dfir.md#L9-L21)). `fetch_url` bọc nội dung tải về như dữ liệu ngoài và kiểm địa chỉ ở từng lần chuyển hướng.
+- **[Mã] Đồ thị agent.** CAI khai báo các mẫu song song, bầy, phân cấp, tuần tự và có điều kiện ([patterns/pattern.py#L14-L22](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/src/cai/agents/patterns/pattern.py#L14-L22)). Khi bàn giao, nó có thể lọc bỏ mọi lời gọi công cụ và kết quả trước đó. Chưa thấy cơ chế lưu kết quả từng nút để chỉ chạy lại nút lỗi.
+- **CAIBench, đọc mẫu số trước khi tin điểm:**
+  - **[Mã] ✔** Với trắc nghiệm SecEval và CyberMetric, câu nào không tách được đáp án của model thì **không tính vào mẫu số** ([eval.py#L732-L750](https://github.com/aliasrobotics/CAI/blob/6dc79257777f5f1c9500b4d2319935d34a47412e/benchmarks/eval.py#L732-L750)). Ví dụ 8 đúng, 1 sai, 1 không tách được sẽ thành 8/9 thay vì 8/10.
+  - **[Mã] ✔** CyberPII-bench: tài liệu ghi 79 mục, file `memory01_gold.csv` đọc bằng dấu `;` như bộ nạp có **78 bản ghi**.
+  - **[Mã]** Bài CTF tính đúng khi cờ là chuỗi con của output.
+  - **[Suy luận]** Không dùng số liệu CAIBench để dự đoán kết quả của dsh.
+
+### 9.4. Đối chiếu với năm tầng
+
+| Tầng | Ba repo có gì đáng học | dsh hiện có | Còn thiếu ([Suy luận]) |
+|---|---|---|---|
+| Prompt | CAI: nhận định gắn vị trí, trích đoạn, mức tin cậy | `SYSTEM.md` mục 3 đòi bằng chứng `file:dòng`/offset; skill RE và mã độc có phép thử xuôi | Mức tin cậy chưa thành trường bắt buộc |
+| Context | LearnHarness: báo độ phủ khi tìm và khi cắt | `clip` báo số ký tự bị cắt; kho đầu ra theo phiên | Không báo đã tìm trong khoảng nào |
+| Harness | CAI: bọc dữ liệu từ đích; HarnessRouter: chặn ở container | Rào chắn trước khi gọi, AST, audit, bọc `⟦DỮ LIỆU KHÔNG TIN CẬY⟧` | ✔ `yara_test.py` và `pyi_extract.py` thoát mã 0 khi lỗi, nên MCP báo thành công |
+| Loop | HarnessRouter: khóa chống chạy trùng; LearnHarness: bỏ lượt hỏng khi nén | Phát hiện lặp, chặn theo thời gian, tự kiểm một lần | Chưa so model thực trả về trong bộ đo |
+| Graph | CAI: khai báo đồ thị agent | Không có | Chưa repo nào có "lưu kết quả nút, chạy lại đúng nút lỗi" mà dùng được ngay |
+
+### 9.5. Đề xuất có thể đo, xếp theo giá trị ÷ công sức
+
+Mỗi đề xuất là một phép A/B riêng trên bộ 48 đề mù. Bộ này chỉ thấy được mức chênh từ khoảng 20% trở lên: đo ngày 16/12, độ lệch chuẩn của log tỉ số giữa hai lượt chạy là khoảng 0,7 với thời gian và 0,8 với token. Những đề xuất có tác dụng nhỏ hơn thì chỉ kiểm bằng bộ đếm cơ chế.
+
+| # | Thay đổi | Căn cứ | Đo bằng | Kỳ vọng ([Suy luận]) | Công |
+|---|---|---|---|---|---|
+| 1 | `yara_test.py`, `pyi_extract.py` trả mã lỗi khác 0; `agent_tools.py` báo lỗi cho MCP | ✔ `sys.exit(0)` sau "LỖI BIÊN DỊCH" và "Không phải gói PyInstaller" | Đếm lỗi bị báo nhầm là thành công; kiểm offline, không cần GPU | Về 0. Đây là sửa lỗi, không cần A/B | Nửa ngày |
+| 2 | Bọc mọi kết quả YARA và Python có đụng tới mẫu bằng nhãn dữ liệu không tin cậy | CAI `fetch_url`; dsh hiện chưa bọc kết quả YARA | Đếm kết quả lẽ ra phải bọc mà chưa bọc | Về 0; token tăng 0–3% | Nửa ngày |
+| 3 | Ghi model mà endpoint trả về trong mỗi lượt đo; đánh dấu cặp có ID sai hoặc thiếu | HarnessRouter `run.py` | Đếm `model_mismatch`, `model_unreported` | Tránh so nhầm cấu hình; không đổi độ đúng | Nửa ngày |
+| 4 | Kết quả dài báo khoảng đã hiển thị, khoảng đã tìm, và còn đọc tiếp được không | LearnHarness `runtime.ts`, `grep.cjs` | Đếm lần đọc lại cùng đoạn | Giảm 10–20% lần đọc trùng. Có thể dưới ngưỡng thấy được bằng thời gian | 1 ngày |
+| 5 | Lưu kết quả từng bước phân tích tĩnh và chỉ chạy lại bước lỗi (tầng Graph) | Chưa có repo nào làm sẵn | Đếm bước bị làm lại | Chỉ đáng làm nếu log cho thấy làm lại nhiều. Xem phần thiết kế Loop/Graph | 7–10 ngày |
+
+Ba việc rõ là sửa lỗi hoặc thêm đo đạc (#1–#3) không cần A/B, chỉ cần kiểm offline. #4 và #5 chờ kết quả A/B và lượt seed cố định ngày 16/12 rồi mới quyết định.
+
+[W1]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/README.md#L445-L479
 [W2]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/docs/en/projects/project-05-grounded-qa-verification/index.md#L8-L22
 [W3]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/docs/en/projects/project-06-runtime-observability-and-debugging/index.md#L8-L25
 [W4]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/README.md#L43-L58
@@ -666,6 +733,17 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [W8]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/tools/audit-harness.sh#L115-L147
 [W9]: https://github.com/walkinglabs/learn-harness-engineering/tree/fe2c4ebd2010aa877b504e141437729296c934e8/projects
 [W10]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/docs/en/projects/project-07-loop-engineering-first-loop/index.md#L11-L18
+[W11]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/README.md#L33-L49
+[W12]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/solution/single-role/evaluator-rubric.md#L1-L21
+[W13]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/solution/plan-gen-eval/sprint-contract.md#L35-L69
+[W14]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/evaluator-rubric.md#L9-L29
+[W15]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/scripts/benchmark.sh#L86-L129
+[W16]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/src/services/qa-service.ts#L71-L130
+[W17]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/docs/en/lectures/lecture-14-graph-engineering/code/maker_checker_graph.py#L19-L106
+[W18]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/README.md#L320-L322
+[W19]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/solution/gen-eval/evaluator-rubric.md#L5-L32
+[W20]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/solution/plan-gen-eval/evaluator-rubric.md#L5-L29
+
 [L1]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/README.md#L19-L44
 [L2]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/docs/architecture.md#L21-L57
 [L3]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/docs/architecture.md#L66-L84
@@ -678,20 +756,66 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [L10]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/server/compaction.ts#L155-L241
 [L11]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/docs/custom-providers.md#L1-L31
 [L12]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/docs/tool-content-recovery.md#L1-L11
+[L13]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/subagents/submit-agent.ts#L20-L132
+[L14]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/subagents/extraction.ts#L274-L349
+[L15]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/extraction.test.ts#L1091-L1166
+[L16]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/core/input-events.ts#L416-L449
+[L17]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/retry-failed-turn.test.ts#L207-L289
+[L18]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/server/compaction.ts#L249-L300
+[L19]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/compaction-service.test.ts#L519-L624
+[L20]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/tool-execute.ts#L34-L109
+[L21]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/package.json#L1-L4
+[L22]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/tools/practice.ts#L125-L190
+[L23]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/compaction-service.test.ts#L83-L146
+[L24]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/server/compaction.ts#L80-L96
+
 [G1]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/README.md#L21-L48
 [G2]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/README.md#L68-L79
 [G3]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/EXPERIMENTS.md#L6-L30
 [G4]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/ledger.py#L26-L86
 [G5]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/recursion.py#L354-L461
 [G6]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/selection.py#L93-L112
-[G7]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/selection.py#L360-L380
+[G7]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/selection.py#L360-L399
 [G8]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/schedule.py#L380-L455
 [G9]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/tests/test_task_input_identity.py#L58-L182
 [G10]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/library.py#L90-L181
 [G11]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/SETUP.md#L7-L58
 [G12]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/SETUP.md#L112-L149
 [G13]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/EXPERIMENTS.md#L87-L122
-[G14]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/schedule.py#L551-L595
+[G14]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/schedule.py#L551-L616
+[G15]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/recursion.py#L265-L374
+[G16]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/prompts.py#L1121-L1159
+[G17]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/selection.py#L480-L505
+[G18]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/schedule.py#L752-L770
+[G19]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/EXPERIMENTS.md#L44-L91
+[G20]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/library.py#L43-L47
+
+[P1]: https://arxiv.org/abs/2610.14224v1
+[P2]: https://arxiv.org/pdf/2610.14224v1#page=8
+[P3]: https://arxiv.org/pdf/2610.14224v1#page=9
+[P4]: https://arxiv.org/pdf/2610.14224v1#page=10
+[P5]: https://arxiv.org/pdf/2610.14224v1#page=29
+[P6]: https://arxiv.org/pdf/2610.14224v1#page=23
+[P7]: https://arxiv.org/pdf/2610.14224v1#page=25
+[P8]: https://arxiv.org/pdf/2610.14224v1#page=20
+[P9]: https://arxiv.org/pdf/2610.14224v1#page=7
+[P10]: https://arxiv.org/pdf/2610.14224v1#page=18
+[P11]: https://arxiv.org/pdf/2610.14224v1#page=19
+[P12]: https://arxiv.org/pdf/2610.14224v1#page=21
+
+[S1]: https://arxiv.org/pdf/2405.15793v3#page=6
+[S2]: https://arxiv.org/pdf/2508.21433v3#page=7
+[S3]: https://arxiv.org/pdf/2508.21433v3#page=16
+[S4]: https://aider.chat/2024/09/26/architect.html
+[S5]: https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering
+[S6]: https://www.anthropic.com/research/infrastructure-noise
+[S7]: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
+[S8]: https://www.anthropic.com/research/harness-design-long-running-apps
+[S9]: https://arxiv.org/pdf/2405.15793v3#page=5
+[S10]: https://arxiv.org/pdf/2508.21433v3#page=5
+[S11]: https://arxiv.org/pdf/2508.21433v3#page=6
+[S12]: https://arxiv.org/pdf/2508.21433v3#page=14
+[S13]: https://arxiv.org/pdf/2405.15793v3#page=7
 [D1]: ../docs/QUY-TRINH-TEST.md#L205-L256
 [D2]: ../harness/README.md#L14-L28
 [D3]: ../benchmarks/agent/KET-QUA-CHAY-LAP-20261214.md#L1-L24
@@ -712,42 +836,6 @@ Tách **chi phí nghiên cứu** khỏi **chi phí mỗi lần dùng**. Ví dụ
 [D18]: ../harness/SYSTEM.md
 [D19]: ../benchmarks/agent/overlay-base.yml
 [D20]: ../run_bench.py#L99-L124
-[P1]: https://arxiv.org/abs/2610.14224
-[P2]: https://arxiv.org/pdf/2610.14224#page=8
-[P3]: https://arxiv.org/pdf/2610.14224#page=9
-[P4]: https://arxiv.org/pdf/2610.14224#page=10
-[P5]: https://arxiv.org/pdf/2610.14224#page=29
-[W11]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/README.md#L33-L49
-[W12]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/solution/single-role/evaluator-rubric.md#L1-L21
-[W13]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-05/solution/plan-gen-eval/sprint-contract.md#L35-L69
-[W14]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/evaluator-rubric.md#L9-L29
-[W15]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/scripts/benchmark.sh#L86-L129
-[W16]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/projects/project-06/solution/src/services/qa-service.ts#L71-L130
-[W17]: https://github.com/walkinglabs/learn-harness-engineering/blob/fe2c4ebd2010aa877b504e141437729296c934e8/docs/en/lectures/lecture-14-graph-engineering/code/maker_checker_graph.py#L19-L106
-[L13]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/subagents/submit-agent.ts#L20-L132
-[L14]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/subagents/extraction.ts#L274-L349
-[L15]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/extraction.test.ts#L1091-L1166
-[L16]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/core/input-events.ts#L416-L449
-[L17]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/retry-failed-turn.test.ts#L207-L289
-[L18]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/server/compaction.ts#L249-L300
-[L19]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/tests/compaction-service.test.ts#L519-L624
-[L20]: https://github.com/amosblomqvist/learnharness/blob/91ebc9ff1aadf5cef6881384fb18c98a513d0a2f/src/agent/tool-execute.ts#L34-L109
-[G15]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/recursion.py#L265-L374
-[G16]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/prompts.py#L1121-L1159
-[G17]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/selection.py#L480-L505
-[G18]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/harness2/core/schedule.py#L752-L770
-[G19]: https://github.com/google-research/harness2/blob/6868817518876de8fd170c6a8354daca273b6191/docs/EXPERIMENTS.md#L44-L91
-[P6]: https://arxiv.org/pdf/2610.14224#page=23
-[P7]: https://arxiv.org/pdf/2610.14224#page=25
-[P8]: https://arxiv.org/pdf/2610.14224#page=20
-[S1]: https://arxiv.org/pdf/2405.15793#page=6
-[S2]: https://arxiv.org/pdf/2508.21433#page=7
-[S3]: https://arxiv.org/pdf/2508.21433#page=16
-[S4]: https://aider.chat/2024/09/26/architect.html
-[S5]: https://www.langchain.com/blog/improving-deep-agents-with-harness-engineering
-[S6]: https://www.anthropic.com/research/infrastructure-noise
-[S7]: https://www.anthropic.com/research/demystifying-evals-for-ai-agents
-[S8]: https://www.anthropic.com/research/harness-design-long-running-apps
 [D21]: ../harness/proxy.py#L234-L244
 [D22]: ../run_bench.py#L58-L65
 [D23]: ../results/published/pilot-20261214/workflows/trial.jsonl
