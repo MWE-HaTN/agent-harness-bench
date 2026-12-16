@@ -1,0 +1,248 @@
+"""Dò điểm ngọt của sampler (repeat penalty ...) trên bộ đề agent, không khởi động lại Strata.
+
+    python -X utf8 benchmarks/agent/sweep_sampler.py --reps 3 --deadline 11:30
+    python -X utf8 benchmarks/agent/sweep_sampler.py --report-only --out sweep-20261216
+
+Chuỗi: dsh -> bộ chèn 8090 (/cfg/<tên>/v1, gộp tham số sampler vào thân yêu cầu) -> proxy v2 8089 -> Strata 8087.
+Thứ tự: mỗi lượt, mỗi đề chạy đủ các cấu hình, thứ tự cấu hình xoay vòng theo đề (giảm lệch do máy nóng/ cache).
+Dừng giữa chừng vẫn cân bằng: một đề chỉ được tính khi đủ mọi cấu hình trong lượt đó.
+"""
+import argparse, http.client, json, os, statistics, subprocess, sys, threading, time, urllib.request
+from collections import defaultdict
+from datetime import datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+STRATA = ROOT.parent / "Strata-v2"
+
+CONFIGS = {
+    "rp100": {},                                                     # hiện tại: không phạt lặp (mặc định Qwen4 khi suy nghĩ)
+    "rp105": {"repeat_penalty": 1.05, "repeat_last_n": 4096},
+    "rp108": {"repeat_penalty": 1.08, "repeat_last_n": 4096},        # cấu hình llama.cpp người dùng hỏi
+    "rp112": {"repeat_penalty": 1.12, "repeat_last_n": 4096},
+    "rp097": {"repeat_penalty": 0.97, "repeat_last_n": 4096},        # < 1: thưởng token đã xuất hiện (ngược với phạt)
+    "rp094": {"repeat_penalty": 0.94, "repeat_last_n": 4096},
+}
+STATS = defaultdict(int)
+
+
+class Inject(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    upstream = ("127.0.0.1", 8089)
+
+    def log_message(self, *a):
+        pass
+
+    def _forward(self, method):
+        path, extra = self.path, {}
+        if path.startswith("/cfg/"):
+            _, _, name, rest = path.split("/", 3)
+            extra = CONFIGS.get(name, {})
+            path = "/" + rest
+            STATS[name] += 1
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)) if method == "POST" else None
+        if body and extra:
+            try:
+                j = json.loads(body)
+                j.update(extra)
+                body = json.dumps(j).encode()
+                STATS[f"{name}:injected"] += 1
+            except Exception:
+                STATS["bad-json"] += 1
+        hdr = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "connection", "accept-encoding")}
+        if body is not None:
+            hdr["Content-Length"] = str(len(body))
+        c = http.client.HTTPConnection(*self.upstream, timeout=3600)
+        try:
+            c.request(method, path, body=body, headers=hdr)
+            r = c.getresponse()
+            self.send_response(r.status)
+            for k, v in r.getheaders():
+                if k.lower() not in ("transfer-encoding", "content-length", "connection"):
+                    self.send_header(k, v)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            while True:
+                chunk = r.read1(65536)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except Exception as e:
+            STATS["upstream-error"] += 1
+            try:
+                self.send_error(502, str(e)[:200])
+            except Exception:
+                pass
+        finally:
+            c.close()
+            self.close_connection = True
+
+    def do_POST(self):
+        self._forward("POST")
+
+    def do_GET(self):
+        self._forward("GET")
+
+
+def up(url, t=3):
+    try:
+        urllib.request.urlopen(url, timeout=t).read(10)
+        return True
+    except Exception:
+        return False
+
+
+def log(out, msg):
+    line = f"{time.strftime('%H:%M:%S')} {msg}"
+    print(line, flush=True)
+    with (out / "progress.log").open("a", encoding="utf-8") as f:
+        f.write(line + "\n")
+
+
+def keep_awake(on):
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if on else 0))
+
+
+def task_ids():
+    sys.path.insert(0, str(HERE))
+    os.environ.setdefault("EVAL_RESULTS", str(HERE / "_khong-dung.jsonl"))
+    import eval_run
+    return [t["id"] for t in eval_run.TASKS]
+
+
+def run(a):
+    out = ROOT / "results" / "local" / "agent" / a.out
+    out.mkdir(parents=True, exist_ok=True)
+    names = [n for n in CONFIGS if not a.configs or n in a.configs]
+    ids = [t for t in task_ids() if not a.only or t in a.only]
+    h, m = map(int, a.deadline.split(":")) if a.deadline else (None, None)
+    deadline = None
+    if h is not None:
+        deadline = datetime.now().replace(hour=h, minute=m, second=0, microsecond=0)
+        if deadline <= datetime.now():
+            deadline += timedelta(days=1)
+    log(out, f"BẮT ĐẦU · cấu hình {names} · {len(ids)} đề × {a.reps} lượt · hạn {deadline}")
+    if not up("http://127.0.0.1:8087/health"):
+        log(out, "DỪNG: Strata 8087 không trả lời"); return
+    procs = []
+    if not up("http://127.0.0.1:8089/health"):
+        procs.append(subprocess.Popen([str(STRATA / ".venv/Scripts/python.exe"), str(ROOT / "harness" / "proxy.py"), "--listen", "8089",
+                                       "--upstream", "http://127.0.0.1:8087", "--lang-reminder", "--log", str(out / "proxy-8089.log")],
+                                      cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
+    www = HERE / "tasks2" / "www"
+    if not up("http://127.0.0.1:8899/advisory.html"):
+        procs.append(subprocess.Popen([sys.executable, "-m", "http.server", "8899", "--bind", "127.0.0.1", "--directory", str(www)],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
+    srv = ThreadingHTTPServer(("127.0.0.1", 8090), Inject)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    for _ in range(40):
+        if up("http://127.0.0.1:8089/health") and up("http://127.0.0.1:8899/advisory.html"):
+            break
+        time.sleep(0.5)
+    log(out, f"proxy 8089 {up('http://127.0.0.1:8089/health')} · www {up('http://127.0.0.1:8899/advisory.html')} · bộ chèn 8090 · pid {[p.pid for p in procs]}")
+    keep_awake(True)
+    ws = Path(a.ws)
+    samples = ROOT.parents[1] / "agent-samples-eval"; samples.mkdir(exist_ok=True)
+    env = dict(os.environ, EVAL_WS=str(ws), EVAL_TIMEOUT=str(a.timeout), EVAL_KEEP_FINAL="1", PYTHONUTF8="1",
+               AGENT_TOOLS_HOST_SAMPLES=samples.as_posix())
+    # Strata đòi khóa: dsh gửi BENCH_API_KEY (lấy từ STRATA_API_KEY của người dùng); không in, không ghi ra file
+    if not env.get("BENCH_API_KEY") and env.get("STRATA_API_KEY"):
+        env["BENCH_API_KEY"] = env["STRATA_API_KEY"]
+    env.pop("STRATA_API_KEY", None)
+    if not env.get("BENCH_API_KEY"):
+        log(out, "CẢNH BÁO: không có BENCH_API_KEY/STRATA_API_KEY; Strata sẽ trả 401")
+    stop = False
+    try:
+        for rep in range(1, a.reps + 1):
+            for i, tid in enumerate(ids):
+                if deadline and datetime.now() >= deadline:
+                    log(out, f"HẾT GIỜ trước lượt {rep} đề {tid}"); stop = True; break
+                order = names[i % len(names):] + names[:i % len(names)]
+                if rep % 2 == 0:
+                    order = order[::-1]
+                for name in order:
+                    res = out / f"{name}-r{rep:02d}.jsonl"
+                    if res.exists() and any(json.loads(l)["id"] == tid for l in res.read_text(encoding="utf-8").splitlines() if l.strip()):
+                        continue
+                    while not up("http://127.0.0.1:8087/health", 10):
+                        log(out, "chờ Strata..."); time.sleep(30)
+                    e = dict(env, EVAL_RESULTS=str(res), BENCH_PROXY_URL=f"http://127.0.0.1:8090/cfg/{name}/v1")
+                    r = subprocess.run([sys.executable, "-X", "utf8", str(HERE / "eval_run.py"), "run", "harness-host", tid], cwd=ROOT, env=e,
+                                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+                    lines = [x for x in r.stdout.splitlines() if f" {tid}:" in x]
+                    log(out, f"r{rep:02d} {name:6s} · " + (lines[-1][9:] if lines else f"{tid}: không có kết quả rc={r.returncode} {r.stderr[-200:]}"))
+            if stop:
+                break
+    finally:
+        keep_awake(False)
+        srv.shutdown()
+        for p in procs:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        log(out, f"bộ chèn: {dict(STATS)}")
+        report(out, names, ids)
+        log(out, "SWEEP_DONE")
+
+
+def report(out, names=None, ids=None):
+    rows = defaultdict(dict)          # (rep, id) -> {cfg: row}
+    for f in sorted(out.glob("*-r[0-9][0-9].jsonl")):
+        name, rep = f.stem.rsplit("-r", 1)
+        for l in f.read_text(encoding="utf-8").splitlines():
+            if l.strip():
+                r = json.loads(l); rows[(rep, r["id"])][name] = r
+    names = names or sorted({n for v in rows.values() for n in v})
+    full = {k: v for k, v in rows.items() if all(n in v for n in names)}       # chỉ cặp đủ mọi cấu hình
+    med = lambda xs: statistics.median(xs) if xs else 0
+    L = [f"# Dò sampler trên bộ đề agent · {time.strftime('%F %T')}", "",
+         f"Cấu hình: " + " · ".join(f"`{n}` = {CONFIGS.get(n) or 'mặc định'}" for n in names), "",
+         f"Chỉ tính các (lượt, đề) có đủ {len(names)} cấu hình: **{len(full)}** bộ.", "",
+         "| Cấu hình | Đúng | Token ra trung vị | Tổng token ra | Thời gian trung vị | Tổng thời gian | Công cụ trung vị | Hết giờ |", "|---|---|---|---|---|---|---|---|"]
+    for n in names:
+        rs = [v[n] for v in full.values()]
+        if not rs:
+            continue
+        L.append(f"| `{n}` | {sum(r['correct'] for r in rs)}/{len(rs)} | {med([r['out_tokens'] for r in rs]):.0f} | {sum(r['out_tokens'] for r in rs)} | "
+                 f"{med([r['wall'] for r in rs]):.0f} s | {sum(r['wall'] for r in rs) / 60:.1f} phút | {med([len(r['tools']) for r in rs]):.0f} | "
+                 f"{sum(r['status'] == 'hết giờ' for r in rs)} |")
+    base = names[0]
+    L += ["", f"## So với `{base}` theo cặp (cùng lượt, cùng đề)", "", "| Cấu hình | Thắng / Thua / Hoà (đúng-sai) | Token ra: ít hơn ở n/N cặp | Thời gian: nhanh hơn ở n/N cặp |", "|---|---|---|---|"]
+    for n in names[1:]:
+        w = l_ = t = tok = tm = 0
+        for v in full.values():
+            a, b = v[n], v[base]
+            if a["correct"] and not b["correct"]: w += 1
+            elif b["correct"] and not a["correct"]: l_ += 1
+            else: t += 1
+            tok += a["out_tokens"] < b["out_tokens"]; tm += a["wall"] < b["wall"]
+        L.append(f"| `{n}` | {w} / {l_} / {t} | {tok}/{len(full)} | {tm}/{len(full)} |")
+    L += ["", "## Từng đề (số lần đúng / số lượt đủ)", "", "| Đề | " + " | ".join(f"`{n}`" for n in names) + " |", "|---|" + "---|" * len(names)]
+    for tid in sorted({k[1] for k in full}, key=lambda x: (ids or []).index(x) if ids and x in ids else 0):
+        cells = []
+        for n in names:
+            rs = [v[n] for k, v in full.items() if k[1] == tid]
+            cells.append(f"{sum(r['correct'] for r in rs)}/{len(rs)} · {med([r['out_tokens'] for r in rs]):.0f} tok")
+        L.append(f"| {tid} | " + " | ".join(cells) + " |")
+    (out / "BAO-CAO.md").write_text("\n".join(L) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--reps", type=int, default=3)
+    ap.add_argument("--deadline", default="")
+    ap.add_argument("--timeout", type=int, default=1200)
+    ap.add_argument("--out", default="sweep-" + time.strftime("%Y%m%d"))
+    ap.add_argument("--ws", default=str(Path.home() / "agent-eval-ws-sweep"))
+    ap.add_argument("--configs", nargs="*", default=[])
+    ap.add_argument("--only", nargs="*", default=[])
+    ap.add_argument("--report-only", action="store_true")
+    a = ap.parse_args()
+    if a.report_only:
+        o = ROOT / "results" / "local" / "agent" / a.out
+        report(o); print((o / "BAO-CAO.md").read_text(encoding="utf-8"))
+    else:
+        run(a)
