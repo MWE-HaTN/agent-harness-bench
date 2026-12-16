@@ -115,7 +115,7 @@ lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"
 ## Cài đặt trên máy chủ web
 
 1. Chuẩn bị Python và thư viện theo [hướng dẫn cài đặt](../docs/TAI-LAP.md). Dùng Python Windows để chạy `harness/agent_tools.py`. Lệnh `run_python` dùng môi trường `harness/.venv-tools`.
-2. Trong `~/.dsh/profiles/web/cordis.patch.yml`, đặt provider Strata dùng `baseURL` là `http://127.0.0.1:8088/v1`, `apiKeyEnv` là `STRATA_API_KEY`. Giữ nguyên các provider khác. Khai báo MCP và guard bằng đường dẫn tuyệt đối trên máy. Dưới đây là phần cấu hình cần ghép vào mục MCP của profile đã có.
+2. Bản mẫu đầy đủ (đã bỏ khóa và đường dẫn máy): [`configs/dsh-web-profile.mau.yml`](../configs/dsh-web-profile.mau.yml). Chép thành `~/.dsh/profiles/web/cordis.patch.yml` rồi điền các chỗ `<...>`; cửa sổ ngữ cảnh 524288 khớp Strata 512K. Trong `~/.dsh/profiles/web/cordis.patch.yml`, đặt provider Strata dùng `baseURL` là `http://127.0.0.1:8088/v1`, `apiKeyEnv` là `STRATA_API_KEY`. Giữ nguyên các provider khác. Khai báo MCP và guard bằng đường dẫn tuyệt đối trên máy. Dưới đây là phần cấu hình cần ghép vào mục MCP của profile đã có.
 
 ```yaml
 - id: session-title-llm

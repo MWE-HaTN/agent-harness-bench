@@ -1,0 +1,94 @@
+# Mẫu profile dsh web (ghi đè cordis) — đã làm sạch: khóa, URL ngoài, đường dẫn máy thay bằng chỗ trống <...>.
+# Dùng: chép thành ~/.dsh/profiles/web/cordis.patch.yml rồi điền <BENCH_ROOT> (thư mục chứa agent-harness-bench), <PYTHON>, <DSH_DIR>, các <THƯ_MỤC_...>;
+# khóa đặt trong biến môi trường (STRATA_API_KEY, REMOTE_API_KEY), AGENT_TOOLS_READER_KEY để trống nếu bộ đọc dùng Strata local. Xem harness/README.md.
+# Your patch layer for this dsh profile, applied after every bundle layer:
+# a top-level YAML array of loader patch entries (id-targeted config
+# overrides, disables, and insert lists; `!!js` expressions allowed).
+- id: ui-settings-general
+  name: "@deepseek-ai/dsh-client-ui-settings-general"
+  config:
+    welcomeNoticeVersion: 2026-09-28.1
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      # (tùy chọn) nhà cung cấp model từ xa thứ hai, dạng OpenAI-compatible
+      remote-api:
+        displayName: <TÊN_HIỂN_THỊ>
+        apiKeyEnv: REMOTE_API_KEY
+        api: openai-completions
+        baseURL: "<URL_NHÀ_CUNG_CẤP>/v1"
+        models:
+          - id: <MODEL_ID>
+            name: <MODEL_ID>
+      strata-local:
+        displayName: Strata local (Mix-33G abliterated)
+        apiKeyEnv: STRATA_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:8088/v1
+        models:
+          - id: qwen4-35b-a3b-orca-abliterated
+            name: Qwen4-35B-A3B abliterated (local, 512K)
+            contextWindow: 524288
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config:
+    provider: strata-local
+    model: qwen4-35b-a3b-orca-abliterated
+
+# == Harness của agent v3 (13/12/2026): máy thật + rào chắn (học từ Claude Code). Sao lưu: cordis.patch.yml.bak-20261213-truoc-harness
+# MCP agent_tools chạy trên máy thật (AGENT_TOOLS_MODE=host): run_python dưới py_policy + audit hook (không mạng/tiến trình/DLL, chỉ đọc
+# kho mẫu, chỉ ghi thư mục tạm), web_fetch chặn mạng nội bộ + chống rò URL + agent đọc hộ, tìm web không cần khóa.
+# agent-guard: chặn đọc/sửa nơi chứa khóa, chặn sửa file luật, HỎI khi ra ngoài thư mục làm việc / chạy shell / code Python cần duyệt,
+# chặn web dựng sẵn của dsh (dùng agent_tools). Luật: ~/.dsh/AGENTS.md · skill: ~/.dsh/skills/.
+- insert:
+    - id: mcp-agent-tools
+      inject: [credentials]
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: agent_tools
+        expandTemplates: true
+        transport: stdio
+        command: <PYTHON>
+        args: ['-X', 'utf8', '<BENCH_ROOT>/agent-harness-bench/harness/agent_tools.py']
+        env:
+          AGENT_TOOLS_MODE: host
+          AGENT_TOOLS_PYTHON_CONTRACT: paths
+          AGENT_TOOLS_READER_KEY: "<ĐIỀN_KHÓA hoặc để trống>"
+          AGENT_TOOLS_HOST_SAMPLES: <THƯ_MỤC_KHO_MẪU>
+          AGENT_TOOLS_SAMPLE_ROOTS: <THƯ_MỤC_ĐƯỢC_ĐỌC_1>;<THƯ_MỤC_ĐƯỢC_ĐỌC_2>
+          AGENT_TOOLS_READER_URL: http://127.0.0.1:8088/v1/chat/completions
+          AGENT_TOOLS_READER_MODEL: qwen4-35b-a3b-orca-abliterated
+          AGENT_TOOLS_TAG: daily
+        toolCallTimeoutMs: 600000
+        startupTimeoutMs: 30000
+    - id: agent-guard-daily-v34
+      name: file:///<BENCH_ROOT>/agent-harness-bench/harness/guard/dsh.mjs?revision=34
+      config:
+        python: <PYTHON>
+        script: <BENCH_ROOT>/agent-harness-bench/harness/guard/fs_guard.py
+        outside: ask
+        shell: ask
+        nativeWeb: deny
+        dshDir: "<DSH_DIR>"
+        selfCheck: true
+        selfCheckMinTools: 3
+        fileFocus: true
+        dailyFocus: legacy
+        listedReads: direct
+        readWorker: true
+        readFirst: true
+        skipFileLinks: false
+        explicitSources: true
+        reviewSources: retry
+        bareJson: true
+        sourceClause: records
+        staticText: json
+        verifyEdits: true
+        wordLimit: true
+        resumeScope: true
+        textInput: paths
+        log: <BENCH_ROOT>/agent-harness-bench/harness/logs/web-guard.jsonl
+
+- id: session-title-llm
+  disabled: true
