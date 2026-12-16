@@ -245,9 +245,18 @@ def prune(out, names, dropped, min_wrong, base="rp100"):
         r = rows(n); common = [t for t in r if t in b]
         wrong = sum(1 for t in r if not r[t]["correct"])
         net = sum(1 for t in common if not r[t]["correct"]) - sum(1 for t in common if not b[t]["correct"])
+        loop = [t for t in r if r[t].get("status") == "hết giờ" and (r[t].get("out_tokens") or 0) >= DEGEN_TOKENS]
         if wrong >= min_wrong:
             new[n] = f"sai {wrong}/{len(r)} đề ({100 * wrong / len(r):.0f}%), hơn mức gốc {net} đề trên {len(common)} đề chung"
+        elif loop:
+            new[n] = (f"lặp thoái hóa: {loop[0]} hết giờ sau {r[loop[0]]['out_tokens']} token ra (mức gốc ~{b[loop[0]]['out_tokens'] if loop[0] in b else '?'}); "
+                      f"mỗi đề như vậy tốn trọn {int(r[loop[0]]['wall'])} s nên bỏ ngay, không chờ tới đề sai thứ {min_wrong}")
     return new
+
+
+# Một lượt hết giờ mà sinh ≥ 100k token ra là model lặp vô tận (thường gặp khi repeat_penalty < 1 thưởng lặp), không phải giải sai.
+# Mức gốc rp100 trên 20 đề sinh ~1–25k token/lượt, nên ngưỡng này không bắt nhầm lượt bình thường.
+DEGEN_TOKENS = 100_000
 
 
 def report(out, names=None, ids=None):

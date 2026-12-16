@@ -27,6 +27,16 @@ chạy bộ đo, rồi báo kết quả so với máy gốc. Bạn **không** ph
    - Không tự sửa kết quả trong `*.jsonl`.
 5. **Không gửi thông tin máy người dùng ra ngoài.** Gồm đường dẫn, IP, khóa, nội dung `configs/bench.env`.
 
+## Khi viết tính năng mới
+
+Với tính năng chưa quen thuộc, đừng viết code từ đầu.
+
+1. Tìm các dự án mã nguồn mở trên GitHub đã làm việc tương tự.
+2. So sánh các cách triển khai khác nhau: cách làm, ưu nhược điểm, độ phức tạp, giấy phép.
+3. Sau đó mới bắt tay vào làm, ghi lại cách đã chọn và lý do.
+
+Khi tìm kiếm vẫn giữ luật 5: không đưa đường dẫn, IP, khóa hay nội dung bộ đề vào truy vấn.
+
 ## Quy trình
 
 Làm lần lượt theo [docs/TAI-LAP.md](docs/TAI-LAP.md). Tóm tắt:
