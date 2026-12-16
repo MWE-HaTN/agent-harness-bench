@@ -32,7 +32,7 @@ const SELF_CHECK = '⟦NHẮC TỪ HARNESS⟧ Trước khi chốt (việc nhiề
   + '1) đối chiếu từng kết luận với bằng chứng đã có từ công cụ (file:dòng, output, phép tính); kết luận nào chưa có bằng chứng thì kiểm '
   + 'bằng công cụ hoặc ghi rõ "chưa kiểm chứng"; 2) đọc lại yêu cầu của người dùng, đếm đủ mọi ý/mọi lỗi/mọi giá trị được hỏi; '
   + '3) nếu đề yêu cầu dòng cuối theo khuôn (ví dụ ĐÁP ÁN:), kiểm đúng thứ tự và dấu phân cách. '
-  + 'Sau đó viết lại CÂU TRẢ LỜI CUỐI HOÀN CHỈNH (không chỉ phần sửa). Không lặp lại bước kiểm này.'
+  + 'Trả lời đầy đủ theo yêu cầu. Giữ nguyên cách diễn đạt và độ dài của phần đã có bằng chứng, trừ khi cần sửa lỗi. Không kể lại quá trình kiểm tra.'
 
 async function makeUserMessage(dshDir) {
   try {

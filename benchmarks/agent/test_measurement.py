@@ -69,6 +69,24 @@ class MeterTests(unittest.TestCase):
             self.assertNotIn("ttft",row)
 
 
+class ScriptPolicyTests(unittest.TestCase):
+    def test_assistant_slip_does_not_allow_han(self):
+        messages = [dict(role="user", content="Tóm tắt."),
+                    dict(role="assistant", content="Kết quả 字"),
+                    dict(role="user", content="Tiếp tục.")]
+        self.assertEqual(proxy.scripts_allowed(messages), set())
+
+    def test_user_and_tool_can_each_allow_han(self):
+        for role in ("user", "tool"):
+            with self.subTest(role=role):
+                self.assertEqual(proxy.scripts_allowed([dict(role=role, content="字")]), {"han", "shared"})
+
+    def test_only_user_text_can_request_translation(self):
+        content = [dict(type="text", text="<system-reminder>字 tiếng Nhật</system-reminder>"),
+                   dict(type="input_text", text="Translate to Korean.")]
+        self.assertEqual(proxy.scripts_allowed([dict(role="user", content=content)]), {"hangul", "shared"})
+
+
 class ProgressTests(unittest.TestCase):
     @staticmethod
     def events(n, distinct=False, error=False, changing_result=False):

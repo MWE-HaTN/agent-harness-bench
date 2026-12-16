@@ -282,7 +282,7 @@ def host_run_python(code, t, files=None):
         LAST["blocked"] = "py_policy: " + "; ".join(why)
         return ("Bị rào chắn chặn (code chạy trên máy thật): " + "; ".join(why) +
                 ". Viết lại chỉ dùng tính toán/giải mã/parse thuần (struct, base64, re, hashlib, zlib, marshal.loads, dis, pefile, "
-                "capstone, lief...), đọc mẫu qua /samples/<sha256>, ghi file tạm bằng đường dẫn tương đối.")
+                "capstone, lief...), đọc mẫu qua /samples/<sha256>, ghi file tạm bằng đường dẫn tương đối. Không đổi tên hay che giấu để lách rào; cách thuần không làm được thì báo giới hạn.")
     import tempfile, shutil
     HOST_SAMPLES.mkdir(parents=True, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="agt-")
@@ -882,7 +882,10 @@ TOOLS = {
                    "Có sẵn: pefile, oletools, dnfile, capstone, lief, cryptography, pycryptodome, PyInstaller (đọc gói). "
                    "Mẫu ở /samples/<sha256> (chỉ đọc). KHÔNG thấy file trong thư mục làm việc: muốn đọc file bằng code thì sample_add trước. "
                    "Dùng để tính toán, kiểm chứng, giải mã/giải rối chuỗi, lọc dữ liệu lớn, chạy test code. "
-                   "TUYỆT ĐỐI không thực thi mẫu (không exec/eval/subprocess nội dung mẫu). In kết quả bằng print().",
+                   "TUYỆT ĐỐI không thực thi mẫu (không exec/eval/subprocess nội dung mẫu). In kết quả bằng print(). "
+                   "Rào chắn từ chối CẢ lần chạy nếu code: lỗi cú pháp; gọi exec/eval/compile/__import__ (kể cả re.compile: dùng thẳng "
+                   "re.search/re.findall/re.sub); dùng types.CodeType hay __code__ (duyệt code object bằng hasattr(x, 'co_code')); "
+                   "import subprocess/socket/ctypes/importlib/pickle/uuid. Viết trọn, đúng cú pháp ngay lần đầu.",
                    {"code": {"type": "string"}, "timeout_s": {"type": "integer", "default": 30}}, ["code"]),
     "sample_add": (sample_add, "Đưa một file từ máy người dùng vào kho mẫu (chỉ thư mục được phép; dùng đường dẫn tuyệt đối). "
                    "Dùng cho mẫu mã độc VÀ cho file dữ liệu lớn cần xử lý bằng run_python (JSON, XML, LDIF, log). Trả về các hash.",

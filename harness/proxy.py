@@ -440,9 +440,10 @@ WANT_HAN_AMBIG = re.compile(r"\btieng han\b")   # "tiếng Hán" / "tiếng Hàn
 def scripts_allowed(msgs: list) -> set:
     allow = set()
     for m in msgs:
-        if not isinstance(m, dict) or m.get("role") in ("system", "developer"):
+        if not isinstance(m, dict) or m.get("role") in ("system", "developer", "assistant"):
             continue
-        t = text_of(m.get("content"))
+        content = m.get("content")
+        t = user_text(content) if m.get("role") == "user" else text_of(content)
         if not t:
             continue
         if RE_HAN.search(t): allow.add("han")
