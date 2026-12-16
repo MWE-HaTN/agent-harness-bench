@@ -556,9 +556,11 @@ def _evidence(response, spans):
     if not isinstance(response,str) or len(response)>32000:
         raise ValueError("Missing reader evidence")
     items = json.loads(response,object_pairs_hook=unique)
+    LAST["reader_result"] = "empty" if items == [] else "invalid_count_or_type"
     if not isinstance(items,list) or not 1<=len(items)<=8:
         raise ValueError("Missing reader evidence")
     out = []
+    LAST["reader_result"] = "invalid_evidence"
     for item in items:
         if not isinstance(item,dict) or set(item)!={"span","claim","quote"}:
             raise ValueError("Malformed evidence")
@@ -568,6 +570,7 @@ def _evidence(response, spans):
                 not isinstance(quote,str) or not quote.strip() or len(quote)>500 or quote not in spans[span-1]):
             raise ValueError("Unverified quote")
         out.append(f"[{span}] {claim}\n“{quote}”")
+    LAST["reader_result"] = "verified_quotes"
     LAST["evidence_spans"] = len(items)
     return "\n".join(out)
 
@@ -605,6 +608,9 @@ def _reader(question, url, text):
     LAST["reader_tokens"] = usage.get("completion_tokens")
     LAST["reader_input"] = usage.get("prompt_tokens")
     LAST["reader_cached"] = (usage.get("prompt_tokens_details") or {}).get("cached_tokens")
+    choice = (d.get("choices") or [{}])[0]
+    LAST["reader_finish"] = "length" if choice.get("finish_reason") == "length" else "other"
+    LAST["reader_result"] = "parse_or_missing"
     verified = _evidence(ans,spans)
     ref = f" artifact={saved[0]}" if saved else ""
     return f"sha256={digest}{ref} · đoạn 1.500 ký tự. Chỉ xác minh trích dẫn, chưa kiểm chứng nhận xét.\n"+verified
@@ -696,7 +702,9 @@ def web_fetch(url, max_chars=20000, find="", question=""):
         if find:   # có cả find: chỉ đưa cho agent đọc hộ các đoạn quanh từ khóa
             spans = _windows(text, find)
             src = "\n[...]\n".join(text[a:b] for a, b in spans) if spans else text
-            head += f"\nAgent đọc hộ chỉ đọc các đoạn quanh '{find}' ({len(spans)} đoạn)." if spans else f"\n(không thấy '{find}'; agent đọc hộ đọc cả trang)"
+            head += f"\nAgent đọc hộ chỉ đọc các đoạn quanh '{find}' ({len(spans)} đoạn)." if spans else f"\n(không thấy '{find}'; dùng văn bản từ đầu trang cho bộ đọc)"
+        if len(src) > 60000:
+            head += f"\n[Đầu vào bộ đọc bị cắt còn 60.000/{len(src)} ký tự trước khi làm sạch. Dùng find để chọn đoạn khác.]"
         clean, *_ = sanitize(src[:60000])
         try:
             ans = _reader(question, url, clean)
@@ -799,6 +807,7 @@ def sample_triage(sha256, strings_max=150):
         rc, so, se = host_script("triage.py", [str(HOST_SAMPLES / sha256), str(int(strings_max))])
     else:
         rc, so, se = vm(f"{DOCKER} timeout 90 python -I /opt/agent-tools/triage.py /samples/{sha256} {int(strings_max)}", timeout=180)
+    _note_rc(rc, {})
     return untrusted(clip(so.strip() + (("\n[stderr]\n" + se[-2000:]) if se.strip() and rc else "")),
                      f"phân tích tĩnh mẫu {sha256[:12]}")
 
@@ -928,7 +937,7 @@ def _log_call(name, args, text, sec, err):
              "sec": sec, "error": err, "out_chars": len(text), "out_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
              "tainted": STATE["tainted"]}
     entry["eval_id"] = ENV("AGENT_EVAL_ID")
-    for k in ("reader_sha256", "evidence_spans", "artifact_limit", "artifact_sha256", "artifact_chars", "inj", "neutralized", "blocked", "reader_sec", "reader_called", "reader_tokens", "reader_input", "reader_cached", "text_inputs"):
+    for k in ("reader_sha256", "evidence_spans", "artifact_limit", "artifact_sha256", "artifact_chars", "inj", "neutralized", "blocked", "reader_sec", "reader_called", "reader_tokens", "reader_input", "reader_cached", "reader_finish", "reader_result", "text_inputs"):
         if LAST.get(k) is not None:
             entry[k] = LAST[k][:5] if k == "inj" else LAST[k]
     if full_saved:
