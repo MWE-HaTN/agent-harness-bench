@@ -11,7 +11,7 @@ try:
     try:
         rules = yara.compile(source=src)
     except yara.Error as e:
-        print("LỖI BIÊN DỊCH:", e); sys.exit(0)
+        print("LỖI BIÊN DỊCH:", e); sys.exit(2)   # mã 2: luật không biên dịch được (agent_tools báo isError)
 
     def scan(f):
         out = []
@@ -24,7 +24,7 @@ except ImportError:
     try:
         rules = yara_x.compile(src)
     except Exception as e:
-        print("LỖI BIÊN DỊCH:", e); sys.exit(0)
+        print("LỖI BIÊN DỊCH:", e); sys.exit(2)   # mã 2: luật không biên dịch được (agent_tools báo isError)
     scanner = yara_x.Scanner(rules)
     scanner.set_timeout(30)
 
@@ -34,11 +34,12 @@ except ImportError:
         return [(r.identifier, [f"{p.identifier}@0x{m.offset:x}" for p in r.patterns for m in p.matches[:3]]) for r in res.matching_rules]
 
 print(f"Biên dịch OK. Quét {len(files)} file.")
-hit = 0
+hit = failed = 0
 for f in files:
     try:
         ms = scan(f)
     except Exception as e:
+        failed += 1
         print(f"{os.path.basename(f)}: lỗi {e}"); continue
     if ms:
         hit += 1
@@ -46,4 +47,6 @@ for f in files:
             print(f"KHỚP {os.path.basename(f)}: {rule}  {' '.join(strs[:12])}")
     else:
         print(f"không khớp {os.path.basename(f)}")
-print(f"Tổng: khớp {hit}/{len(files)}")
+print(f"Tổng: khớp {hit}/{len(files)}" + (f" · LỖI QUÉT {failed} file (kết quả trên chưa đủ)" if failed else ""))
+if failed:
+    sys.exit(3)   # mã 3: một số file không quét được

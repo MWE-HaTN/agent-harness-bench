@@ -803,6 +803,12 @@ def sample_triage(sha256, strings_max=150):
                      f"phân tích tĩnh mẫu {sha256[:12]}")
 
 
+def _note_rc(rc, known):
+    """Mã thoát khác 0 của script công cụ -> MCP báo isError (trước đây lỗi vẫn bị báo là thành công)."""
+    if rc:
+        LAST["tool_failed"] = f"mã thoát {rc}: " + known.get(rc, "lỗi công cụ")
+
+
 def pyi_extract(sha256, entries=None):
     if not SHA.match(sha256 or ""):
         return "sha256 không hợp lệ (cần 64 ký tự hex thường). Dùng sample_list để xem."
@@ -816,6 +822,7 @@ def pyi_extract(sha256, entries=None):
         rc, so, se = host_script("pyi_extract.py", [str(HOST_SAMPLES / sha256)] + names)
     else:
         rc, so, se = vm(f"{DOCKER} timeout 90 python -I /opt/agent-tools/pyi_extract.py /samples/{sha256} {' '.join(names)}", timeout=180)
+    _note_rc(rc, {4: "không phải gói PyInstaller hoặc phiên bản lạ"})
     return untrusted(clip(so.strip() + (("\n[stderr]\n" + se[-2000:]) if se.strip() and rc else ""), 40000),
                      f"bytecode bóc từ mẫu {sha256[:12]}")
 
@@ -832,6 +839,7 @@ def yara_test(rule, sha256s=None):
     else:
         arg = " ".join(f"/samples/{n}" for n in names) or "ALL"
         rc, so, se = vm(f"{DOCKER_BASE} {YARA_IMAGE} timeout 60 python -I /opt/agent-tools/yara_test.py {arg}", stdin=rule, timeout=120)
+    _note_rc(rc, {2: "luật không biên dịch được", 3: "một số file không quét được"})
     return clip(so.strip() + (("\n[stderr]\n" + se[-2000:]) if se.strip() else ""))
 
 
@@ -981,6 +989,9 @@ def handle(m):
             text, err = f"Lỗi {type(e).__name__}: {e}", True
         if name == "run_python" and (LAST.get("blocked") or LAST.get("python_failed")):
             err = True
+        if LAST.get("tool_failed"):
+            err = True
+            text = f"{text}\n[công cụ báo lỗi · {LAST['tool_failed']}]"
         _log_call(name, args, text, round(time.time() - t0, 1), err)
         return {"content": [{"type": "text", "text": text}], "isError": err}
     if mid is None:   # thông báo (notifications/*): không trả lời

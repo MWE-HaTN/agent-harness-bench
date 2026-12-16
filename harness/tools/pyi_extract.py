@@ -8,7 +8,7 @@ print(f"file: {p} · {len(raw)} byte · sha256 {hashlib.sha256(raw).hexdigest()}
 try:
     a = CArchiveReader(p)
 except Exception as e:
-    print(f"Không phải gói PyInstaller (hoặc phiên bản lạ): {type(e).__name__}: {e}"); sys.exit(0)
+    print(f"Không phải gói PyInstaller (hoặc phiên bản lạ): {type(e).__name__}: {e}"); sys.exit(4)   # mã 4: không đọc được gói
 pyver = next((m.group(1) for n in a.toc for m in [re.match(r'python(3\d+)\.dll|libpython(3\.\d+)', n)] if m), None)
 print(f"Python trong gói: {pyver or 'không rõ'} · Python sandbox: {sys.version_info.major}{sys.version_info.minor}")
 print("Mục lục CArchive (type: s=script khởi động, m=module, b=binary, z=PYZ, x=dữ liệu):")
