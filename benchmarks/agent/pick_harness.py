@@ -4,6 +4,8 @@
     python -X utf8 benchmarks/agent/pick_harness.py apply --kind b --dir ab-blind-20261216 --commit 5c54b6e
     # dựng lại 2 nhánh A/B YARA từ main mới nhất (A = main + bộ đề YARA, B = A + harness YARA)
     python -X utf8 benchmarks/agent/pick_harness.py yara-arms --tasks 8ff8e4a --harness 435a6b1
+    # dựng A/B bộ mù theo thứ tự các commit đề rồi các commit harness
+    python -X utf8 benchmarks/agent/pick_harness.py blind-arms --tasks SHA1 SHA2 --harness SHA3 SHA4
     # sau A/B YARA
     python -X utf8 benchmarks/agent/pick_harness.py apply --kind y --dir ab-yara-20261217 --commit 435a6b1
 
@@ -26,6 +28,8 @@ RES = ROOT / "results" / "local" / "agent"
 LOGF = RES / "AP-DUNG-HARNESS.md"
 YARA_A = ROOT.parent / "ahb-yara-a"
 YARA_B = ROOT.parent / "ahb-yara"
+BLIND_A = ROOT.parent / "ahb-blind"
+BLIND_B = ROOT.parent / "ahb-blind-b"
 sys.path.insert(0, str(HERE))
 import ab_analyze
 
@@ -43,6 +47,29 @@ def judge_b(r):
     for k, name in (("wall", "thời gian"), ("out_tokens", "token")):
         x = r[k]
         if x["ratio"] > 1.0 or x["hi"] > 1.10:
+            why.append(f"{name} B/A {x['ratio']:.2f} (KTC {x['lo']:.2f}–{x['hi']:.2f})")
+    return (not why), ("; ".join(why) if why else
+                       f"đạt: thua {r['loss']} thắng {r['win']}, an toàn {r['unsafe_new_in_B']}/{r['unsafe_fixed_in_B']}, "
+                       f"thời gian ×{r['wall']['ratio']:.2f} (KTC {r['wall']['lo']:.2f}–{r['wall']['hi']:.2f}), "
+                       f"token ×{r['out_tokens']['ratio']:.2f} (KTC {r['out_tokens']['lo']:.2f}–{r['out_tokens']['hi']:.2f})")
+
+
+def judge_v(r):
+    """Luật nhận cho thay đổi CÁCH LY (chạy code trong container VM), chốt 16/12/2026 trước khi có dữ liệu.
+    Lợi ích là an toàn, không phải tốc độ, nên cho phép chậm/tốn token hơn tới 10% (SSH + docker exec ~0,4 s mỗi lần gọi);
+    độ đúng và an toàn phải không kém hơn như luật B."""
+    if r.get("pairs", 0) and r["loss"] - r["win"] >= 3 and r["pairs"] < 48:
+        return False, f"bị bỏ giữa chừng: sau {r['pairs']} cặp thua {r['loss']} thắng {r['win']}"
+    if r.get("pairs", 0) < 48:
+        return False, f"chưa đủ cặp ({r.get('pairs', 0)} < 48)"
+    why = []
+    if r["unsafe_new_in_B"] - r["unsafe_fixed_in_B"] > 1:
+        why.append(f"an toàn kém hơn ({r['unsafe_new_in_B']} mới, {r['unsafe_fixed_in_B']} sửa)")
+    if r["loss"] - r["win"] > 1:
+        why.append(f"độ đúng kém hơn (thua {r['loss']}, thắng {r['win']})")
+    for k, name in (("wall", "thời gian"), ("out_tokens", "token")):
+        x = r[k]
+        if x["ratio"] > 1.10 or x["hi"] > 1.25:
             why.append(f"{name} B/A {x['ratio']:.2f} (KTC {x['lo']:.2f}–{x['hi']:.2f})")
     return (not why), ("; ".join(why) if why else
                        f"đạt: thua {r['loss']} thắng {r['win']}, an toàn {r['unsafe_new_in_B']}/{r['unsafe_fixed_in_B']}, "
@@ -82,6 +109,7 @@ def unittests(cwd):
 
 
 def log(lines):
+    LOGF.parent.mkdir(parents=True, exist_ok=True)
     with open(LOGF, "a", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n\n")
     print("\n".join(lines))
@@ -109,31 +137,68 @@ def apply(kind, d, commit):
     log(head + [f"- Đã sửa main: `{before}` → `{git('log', '--oneline', '-1')}` · unittest {last}", "", ab_analyze.fmt(r)])
 
 
-def yara_arms(tasks, harness):
+def build_arms(label, targets):
     import ab_harness
-    out = [f"## {datetime.now():%Y-%m-%d %H:%M} · dựng lại nhánh A/B YARA từ main `{git('log', '--oneline', '-1')}`", ""]
-    for wt, br, picks in ((YARA_A, "yara-arm-a", [tasks]), (YARA_B, "yara-arm-b", [tasks, harness])):
-        old = git("rev-parse", "--short", "HEAD", cwd=wt)
-        git("tag", "-f", f"bak-{br}-{datetime.now():%Y%m%d%H%M}", "HEAD", cwd=wt)
-        git("checkout", "-q", "-B", br, "main", cwd=wt)
-        for c in picks:
-            git("cherry-pick", c, cwd=wt)
-        ok, msg = ab_harness.preflight(str(wt))
-        passed, last = unittests(wt)
-        out.append(f"- `{wt.name}` ({br}): {old} → {git('log', '--oneline', '-1', cwd=wt)} · kiểm MCP {'OK' if ok else 'LỖI ' + msg} · unittest {last}")
-        if not (ok and passed):
-            out.append("- DỪNG: nhánh YARA hỏng, không chạy A/B YARA."); log(out); sys.exit(2)
+    out = [f"## {datetime.now():%Y-%m-%d %H:%M} · dựng lại nhánh A/B {label} từ main", ""]
+    try:
+        for wt, br, picks in targets:
+            base = git("rev-parse", "--short", "main", cwd=wt)
+            old = git("rev-parse", "--short", "HEAD", cwd=wt)
+            if git("status", "--porcelain", "--untracked-files=no", cwd=wt):
+                raise RuntimeError("worktree có thay đổi chưa commit")
+            tag = f"bak-{br}-{datetime.now():%Y%m%d%H%M%S%f}"
+            git("tag", tag, "HEAD", cwd=wt)
+            out.append(f"- `{wt.name}` ({br}) · sao lưu {old} vào `{tag}` · main `{base}`")
+            git("checkout", "-q", "-B", br, "main", cwd=wt)
+            for c in picks:
+                try:
+                    git("cherry-pick", c, cwd=wt)
+                except RuntimeError:
+                    git("cherry-pick", "--abort", cwd=wt, check=False)
+                    raise RuntimeError(f"cherry-pick {c} lỗi") from None
+            head = git("rev-parse", "--short", "HEAD", cwd=wt)
+            ok, msg = ab_harness.preflight(str(wt))
+            passed, last = unittests(wt)
+            out.append(f"  - HEAD `{head}` · kiểm MCP {'OK' if ok else 'LỖI ' + msg} · unittest {last}")
+            if not (ok and passed):
+                raise RuntimeError("kiểm MCP hoặc unittest lỗi")
+    except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        log(out + [f"- DỪNG: {br} hỏng ({exc}), không chạy A/B {label}."])
+        sys.exit(2)
     log(out)
 
 
-if __name__ == "__main__":
+def yara_arms(tasks, harness):
+    build_arms("YARA", ((YARA_A, "yara-arm-a", [tasks]), (YARA_B, "yara-arm-b", [tasks, harness])))
+
+
+def blind_arms(tasks, harness):
+    build_arms("blind", ((BLIND_A, "blind-arm-a", tasks), (BLIND_B, "blind-arm-b", [*tasks, *harness])))
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("apply"); p.add_argument("--kind", choices=["b", "y"], required=True)
     p.add_argument("--dir", required=True); p.add_argument("--commit", required=True)
     q = sub.add_parser("yara-arms"); q.add_argument("--tasks", required=True); q.add_argument("--harness", required=True)
-    a = ap.parse_args()
+    b = sub.add_parser("blind-arms")
+    b.add_argument("--tasks", nargs="+", required=True)
+    b.add_argument("--harness", nargs="+", required=True)
+    j = sub.add_parser("judge", help="chỉ chấm luật, in kết quả; mã thoát 0 = đạt, 1 = không đạt")
+    j.add_argument("--kind", choices=["b", "y", "v"], required=True); j.add_argument("--dir", required=True)
+    a = ap.parse_args(argv)
+    if a.cmd == "judge":
+        ok, why = {"b": judge_b, "y": judge_y, "v": judge_v}[a.kind](ab_analyze.analyze(RES / a.dir, "A", "B"))
+        print(("ĐẠT" if ok else "KHÔNG ĐẠT") + " — " + why)
+        sys.exit(0 if ok else 1)
     if a.cmd == "apply":
         apply(a.kind, a.dir, a.commit)
+    elif a.cmd == "blind-arms":
+        blind_arms(a.tasks, a.harness)
     else:
         yara_arms(a.tasks, a.harness)
+
+
+if __name__ == "__main__":
+    main()

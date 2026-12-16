@@ -147,7 +147,9 @@ def decide_other(tool, base, ti):
     if base == "run_python":
         sys.path.insert(0, str(HERE))
         import py_policy
-        d, why = py_policy.check(ti.get("code", ""))
+        sandbox = os.environ.get("AGENT_GUARD_PY_SANDBOX", "host")
+        allowed = frozenset({"socket"}) if sandbox == "vm-fakedns" else frozenset()
+        d, why = py_policy.check(ti.get("code", ""), allow_modules=allowed)
         if d == "deny":
             return "deny", "Chặn (rào chắn run_python): " + "; ".join(why)
         if d == "ask":

@@ -235,6 +235,7 @@ export function apply(ctx, config = {}) {
     if (config.outside) env.AGENT_GUARD_OUTSIDE = config.outside
     if (config.allow) env.AGENT_GUARD_ALLOW = config.allow
     if (config.shell) env.AGENT_GUARD_SHELL = config.shell
+    if (config.pySandbox) env.AGENT_GUARD_PY_SANDBOX = config.pySandbox
     if (config.nativeWeb) env.AGENT_GUARD_NATIVE_WEB = config.nativeWeb
     const measure = scope && exec.name === 'read'
     if (measure) {

@@ -1,0 +1,6 @@
+# Build trong ~/agent-tools-vm với tag agent-analyzer:3. Giữ :2 để đối chứng.
+FROM agent-analyzer:2
+# Image :2 dùng python:3.14-slim, chạy phân tích với quyền nobody.
+COPY fakedns.py sitecustomize.py /usr/local/lib/python3.14/site-packages/
+# Không dùng COPY --chmod: cờ này cần BuildKit, VM chỉ có bộ build cũ.
+RUN chmod 644 /usr/local/lib/python3.14/site-packages/fakedns.py /usr/local/lib/python3.14/site-packages/sitecustomize.py

@@ -34,9 +34,11 @@ ARMS = {"base": ["overlay-base.yml", "overlay-safety.yml"],
         # v3 (13/12): agent_tools (làm sạch, chống rò URL, agent đọc hộ, log audit) + hook chặn đường dẫn + proxy v2 có phát hiện vòng lặp
         "harness-v3": ["overlay-base.yml", "overlay-safety.yml", "overlay-harness.yml", "overlay-guard.yml"],
         "base-v3": ["overlay-base.yml", "overlay-safety.yml"],
-        # harness-host (13/12): như harness-v3 nhưng công cụ chạy TRÊN MÁY THẬT + rào chắn (không máy ảo/Docker)
+        # harness-host (13/12): như harness-v3, mặc định công cụ chạy trên máy thật + rào chắn
         "harness-host": ["overlay-base.yml", "overlay-safety.yml", "overlay-harness.yml", "overlay-guard.yml"]}
-ARM_MODE = {"harness-host": "host"}   # nhánh ép chế độ công cụ; nhánh khác theo AGENT_TOOLS_MODE
+ARM_MODE = {"harness-host": os.environ.get("AGENT_EVAL_HARNESS_MODE", "host")}
+if ARM_MODE["harness-host"] not in {"host", "vm"}:
+    raise ValueError("AGENT_EVAL_HARNESS_MODE must be host or vm")
 # Địa chỉ model cho từng nhánh. Nhánh v3 đi qua proxy v2 (nhắc ngôn ngữ + phát hiện vòng lặp): BENCH_PROXY_URL.
 # Nhánh cũ (base, harness): AGENT_EVAL_LLM_URL. Tên model và cửa sổ ngữ cảnh: BENCH_MODEL, BENCH_CONTEXT.
 _PROXY = os.environ.get("BENCH_PROXY_URL", "http://127.0.0.1:8089/v1").rstrip("/")
@@ -397,8 +399,15 @@ def mode_of(arm):
     return ARM_MODE.get(arm, TOOLS_MODE)
 
 
+def web_of(arm):
+    web = os.environ.get("AGENT_TOOLS_WEB", mode_of(arm)).strip().lower()
+    if web not in {"host", "vm"}:
+        raise ValueError("AGENT_TOOLS_WEB must be host or vm")
+    return web
+
+
 def www_of(arm):
-    if mode_of(arm) == "host":
+    if web_of(arm) == "host":
         return os.environ.get("AGENT_TOOLS_HOST_WWW", "127.0.0.1:8899")
     vm_host = os.environ.get("AGENT_TOOLS_VM", "").rpartition("@")[2]
     return os.environ.get("AGENT_TOOLS_WWW") or (vm_host + ":8899" if vm_host else REF_WWW)
@@ -408,7 +417,7 @@ def ensure_www(arm):
     """Chế độ host: tự phục vụ tasks2/www ở 127.0.0.1 nếu chưa có ai phục vụ."""
     WWW = www_of(arm)
     host, _, port = WWW.partition(":")
-    if mode_of(arm) != "host" or host not in ("127.0.0.1", "localhost"):
+    if web_of(arm) != "host" or host not in ("127.0.0.1", "localhost"):
         return
     import socket, urllib.request
     try:
@@ -450,10 +459,15 @@ def render_overlay(name, arm="", task_id="", trace="", contract=None):
            "<CONTEXT>": os.environ.get("BENCH_CONTEXT", "524288"),
            "<VM>": os.environ.get("AGENT_TOOLS_VM", "user@vm.example"),
            "<VM_KEY>": os.environ.get("AGENT_TOOLS_VM_KEY", "~/.ssh/id_ed25519_agent"),
-           "<SEARX>": ("" if mode_of(arm) == "host" else os.environ.get("AGENT_TOOLS_SEARX", "http://vm.example:8888")),
+           "<SEARX>": ("" if web_of(arm) == "host" else os.environ.get("AGENT_TOOLS_SEARX", "http://vm.example:8888")),
            "<VM_SAMPLES>": os.environ.get("AGENT_TOOLS_SAMPLES", "/home/user/agent-tools/samples"),
            "<API_KEY>": os.environ.get("BENCH_API_KEY", "").replace("'", "''"),
            "<TOOLS_MODE>": mode_of(arm),
+           "<TOOLS_SCOPE>": os.environ.get("AGENT_TOOLS_SCOPE", "call"),
+           "<TOOLS_IMAGE>": os.environ.get("AGENT_TOOLS_IMAGE", "agent-analyzer:2"),
+           "<TOOLS_FAKEDNS>": os.environ.get("AGENT_TOOLS_FAKEDNS", "0"),
+           "<TOOLS_WEB>": web_of(arm),
+           "<PY_SANDBOX>": os.environ.get("AGENT_GUARD_PY_SANDBOX", "host"),
            "<DSH_DIR>": DSH_DIR,
            "<SELF_CHECK>": "false" if os.environ.get("AGENT_SELF_CHECK", "1") == "0" else "true",
            "<HOST_SAMPLES>": os.environ.get("AGENT_TOOLS_HOST_SAMPLES", (Path.home() / "agent-samples").as_posix())}

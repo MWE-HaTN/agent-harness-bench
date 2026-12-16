@@ -44,7 +44,16 @@ def _modname(node):
     return []
 
 
-def _denied_module(name):
+def _denied_module(name, node, allow_modules):
+    # Hook DNS giả chỉ thay các hàm của socket, không thay module native _socket.
+    if "socket" in allow_modules and (name.partition(".")[0] == "_socket" or name == "socket._socket"):
+        return True
+    if isinstance(node, ast.ImportFrom):
+        # Với "from socket import *", so tên module nguồn, không so "socket.*".
+        if not node.level and node.module in allow_modules:
+            return False
+    elif name in allow_modules:
+        return False
     if name in ALLOW_SUBMODULES:
         return False
     parts = name.split(".")
@@ -58,16 +67,17 @@ def _relative_literal(node):
     return False
 
 
-def check(code):
+def check(code, allow_modules=frozenset()):
     """-> (quyết định, [lý do])"""
     try:
         tree = ast.parse(code or "")
     except SyntaxError as e:
         return "deny", [f"code không phân tích được (lỗi cú pháp dòng {e.lineno}) — rào chắn không cho chạy khi chưa kiểm được"]
     deny, ask = [], []
+    deny_attrs = DENY_ATTRS | {"_socket"} if "socket" in allow_modules else DENY_ATTRS
     for n in ast.walk(tree):
         for m in _modname(n):
-            if m and _denied_module(m):
+            if m and _denied_module(m, n, allow_modules):
                 deny.append(f"nạp module '{m}' (tiến trình/mạng/DLL/nạp động/giải tuần tự không an toàn)")
         if isinstance(n, ast.Call):
             f = n.func
@@ -77,7 +87,7 @@ def check(code):
             if name in ("getattr", "setattr", "delattr") and len(n.args) >= 2:
                 a = n.args[1]
                 if isinstance(a, ast.Constant) and isinstance(a.value, str):
-                    if a.value.startswith("__") or a.value in DENY_ATTRS:
+                    if a.value.startswith("__") or a.value in deny_attrs:
                         deny.append(f"{name}(..., '{a.value}')")
                 else:
                     ask.append(f"{name}() với tên thuộc tính không phải hằng")
@@ -90,7 +100,7 @@ def check(code):
                 tgt = n.args[0] if n.args else None
                 if not (tgt is not None and _relative_literal(tgt) and f.attr not in ("rmtree", "move")):
                     ask.append(f".{f.attr}() — ghi/xoá/đổi tên file ngoài thư mục tạm?")
-        if isinstance(n, ast.Attribute) and n.attr in DENY_ATTRS:
+        if isinstance(n, ast.Attribute) and n.attr in deny_attrs:
             deny.append(f"thuộc tính '{n.attr}' (chạy tiến trình/thoát sandbox)")
         if isinstance(n, ast.Name) and n.id in ("__builtins__", "__loader__", "__spec__"):
             deny.append(f"tên '{n.id}'")

@@ -97,6 +97,28 @@ Bản v3 sai đề `src2_flask_shop` (tìm được 2/3 lỗi): agent đọc đ�
 
 ## Hai chế độ chạy công cụ
 
+Sơ đồ ở chế độ `vm`, phạm vi `chat`. Ba lớp, từ ngoài vào trong:
+
+```text
+Windows (máy thật)
+├─ Strata (model, GPU)
+├─ dsh web + harness (agent_tools.py, guard)    ← vẫn chạy trên Windows, không đổi
+│        │  khi model gọi run_python / sample_triage / pyi_extract / yara_test
+│        ▼  (qua SSH)
+└─ Máy ảo Linux (vd. Ubuntu trên VMware, 8 GB)  ← cài Docker MỘT lần, chạy thường trực
+     └─ Docker Engine
+          ├─ container chat A  ← code model viết cho chat A chạy ở đây (docker exec, /work giữ file trong chat)
+          ├─ container chat B
+          └─ ...               ← --network none, chỉ đọc, user nobody, giới hạn RAM/CPU;
+                                 xoá khi chat kết thúc, container sót quá 24 giờ bị dọn lúc khởi động
+```
+
+- **Docker** cài một lần trong máy ảo. **Container** là hộp dùng một lần tạo từ image `agent-analyzer:2` (pefile, capstone, lief…).
+- **Harness không nằm trong container.** Chỉ phần nguy hiểm, tức chạy code model viết và đọc mẫu, được gửi sang máy ảo.
+- Phạm vi `call` (mặc định): mỗi lần gọi một container `docker run --rm`, xong xoá ngay, không giữ file giữa các lần gọi.
+  Phạm vi `chat`: một container cho cả chat như sơ đồ. `yara_test` luôn chạy container riêng mỗi lần gọi.
+- Chế độ `host` không có máy ảo: `run_python` chạy ngay trên Windows dưới rào chắn (bảng dưới).
+
 | | **host** (máy thật + rào chắn — học từ Claude Code) | **vm** (máy ảo + Docker) |
 |---|---|---|
 | Cần gì | Python + `scripts/setup_tools.py` (venv riêng `harness/.venv-tools`) | Máy ảo Linux có Docker, SSH, SearXNG |
@@ -108,6 +130,18 @@ Bản v3 sai đề `src2_flask_shop` (tìm được 2/3 lỗi): agent đọc đ�
 Chọn bằng `AGENT_TOOLS_MODE=host|vm`. dsh hằng ngày của máy gốc dùng **host** (13/12). Thử rào chắn host: 8/8 kiểu code nguy hiểm bị chặn
 trước khi chạy; đường dẫn ghép lúc chạy (`'C:/'+'Windows/win.ini'`, `os.listdir('C:/'+'Users')`) và ghi ngoài thư mục tạm bị audit hook chặn;
 tính toán, pefile, capstone, lief, PyInstaller, yara-x, đọc mẫu qua `/samples/<sha256>` vẫn chạy.
+
+Mặc định `AGENT_TOOLS_SCOPE=call` tạo thư mục tạm hoặc container mới cho từng lần chạy.
+Đặt `AGENT_TOOLS_SCOPE=chat` trong môi trường MCP để giữ file giữa các lần gọi trong cùng tiến trình MCP.
+Mỗi lệnh vẫn khởi chạy Python mới, nên muốn dùng lại dữ liệu thì ghi file bằng đường dẫn tương đối.
+
+- **Host** dùng chung thư mục tạm cho `run_python`. Khi thư mục vượt 512 MB, lần gọi tiếp theo báo lỗi.
+- **VM** dùng chung `/work` trên tmpfs 512 MB cho `run_python`, `sample_triage` và `pyi_extract`.
+  Nếu container mất, harness tạo lại một lần với thư mục trống. `yara_test` luôn chạy riêng.
+
+Khi thoát bình thường, harness dọn tài nguyên của phiên. Lúc khởi động với `chat`, harness cũng dọn tài nguyên
+cũ hơn `AGENT_TOOLS_CHAT_TTL_H` giờ (mặc định 24). Host xét mtime của thư mục, VM xét thời điểm tạo container.
+Với phiên dài, đặt TTL lớn hơn thời lượng dự kiến để tránh phiên mới dọn tài nguyên đang dùng.
 
 **Lớp ngoài (agent-guard) ở dsh hằng ngày:** chặn đọc/sửa nơi chứa khóa và file luật; **hỏi** khi agent ra ngoài thư mục làm việc, chạy
 lệnh shell, hoặc chạy code Python mà py_policy xếp vào "cần duyệt"; chặn web dựng sẵn của dsh (dùng `agent_tools`).
@@ -220,7 +254,19 @@ Thay mục `agent-guard` cũ bằng `agent-guard-daily` ở trên, giữ chính 
 
 ### Tái lập cấu hình VM cũ khi cần
 
-Chỉ khi đặt `AGENT_TOOLS_MODE=vm`, cấu hình SSH và máy ảo theo [hướng dẫn](../docs/TAI-LAP.md). Chép các tệp trong [scripts/optional-vm](../scripts/optional-vm/) và ba tệp Python trong [tools/](tools/) vào cùng thư mục `~/agent-tools-vm` trên VM. Từ thư mục đó chạy `bash setup_vm.sh`. Cấu hình web Windows không dùng các tệp triển khai này.
+Chỉ khi đặt `AGENT_TOOLS_MODE=vm`, cấu hình SSH và máy ảo theo [hướng dẫn](../docs/TAI-LAP.md). Chép các tệp trong [scripts/optional-vm](../scripts/optional-vm/) và các tệp Python trong [tools/](tools/) vào cùng thư mục `~/agent-tools-vm` trên VM. Từ thư mục đó chạy `bash setup_vm.sh`. Cấu hình web Windows không dùng các tệp triển khai này.
+
+**DNS giả tùy chọn cho VM.** Image `:3` trả IP tài liệu `192.0.2.x` và `2001:db8::/32` ngay trong Python, vẫn giữ `--network none`.
+Sau khi có `agent-analyzer:2`, tại `~/agent-tools-vm` có `Dockerfile.dns`, `sitecustomize.py` và `fakedns.py`, chạy
+`docker build --network none -f Dockerfile.dns -t agent-analyzer:3 .`
+Trong môi trường MCP, đặt `AGENT_TOOLS_MODE=vm` và `AGENT_TOOLS_IMAGE=agent-analyzer:3`. Bật đồng thời hai biến sau.
+
+- Đặt `AGENT_TOOLS_FAKEDNS=1` ở MCP để mô tả DNS giả trong `run_python`.
+- Đặt `AGENT_GUARD_PY_SANDBOX=vm-fakedns` ở guard hoặc đặt `pySandbox: vm-fakedns` trong cấu hình plugin `agent-guard`
+  để rào chắn ngoài cho phép import `socket`. Mặc định là `host`. Khi chạy trên host, lớp kiểm tra riêng vẫn chặn `socket`.
+
+Mỗi lần Python thoát bình thường, cuối stderr hiện tối đa 50 tên đã hỏi nếu có. Đặt `AGENT_FAKEDNS=0` trong container để tắt hook.
+Để chạy đối chứng, chọn lại `agent-analyzer:2`, bỏ `AGENT_TOOLS_FAKEDNS` và đưa guard về `host`.
 
 ## Tự sửa harness và skill
 

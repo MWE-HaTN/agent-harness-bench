@@ -1117,6 +1117,21 @@ test('Guard rechecks file aliases and directory targets on every read', async t 
   } finally {unlinkSync(alias)}
 })
 
+test('Guard forwards pySandbox to the Python policy before run_python', async () => {
+  const previous = process.env.AGENT_GUARD_PY_SANDBOX
+  try {
+    process.env.AGENT_GUARD_PY_SANDBOX = 'host'
+    const {agent, hooks} = rig({pySandbox:'vm-fakedns'})
+    const result = await hooks['tools/pre-execute']({
+      agent, name:'mcp__agent_tools__run_python', arguments:{code:"import socket; socket.gethostbyname('a.example')"}
+    }, async () => 'forwarded')
+    assert.equal(result, 'forwarded')
+  } finally {
+    if (previous === undefined) delete process.env.AGENT_GUARD_PY_SANDBOX
+    else process.env.AGENT_GUARD_PY_SANDBOX = previous
+  }
+})
+
 test('Guard ignores Python startup customizations in both protocols', async t => {
   const dir=mkdtempSync(join(tmpdir(),'guard-isolated-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))

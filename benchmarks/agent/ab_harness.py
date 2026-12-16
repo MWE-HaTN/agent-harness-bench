@@ -6,7 +6,7 @@
 Mỗi nhánh là một worktree (harness/, benchmarks/agent/eval_run.py của chính nó) với proxy riêng chạy từ harness/proxy.py của nó.
 Thứ tự trong cặp xoay theo đề và đảo ở lượt chẵn. Kết quả: results/local/agent/<out>/<arm>-rNN.jsonl, BAO-CAO.md.
 """
-import argparse, json, os, statistics, subprocess, sys, time, urllib.request
+import argparse, json, os, re, shlex, statistics, subprocess, sys, time, urllib.request
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -37,25 +37,47 @@ def keep_awake(on):
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if on else 0))
 
 
-def blind_ids(wt):
+def blind_ids(wt, overrides=None):
     code = ("import sys,os; sys.path.insert(0, r'%s'); os.environ.setdefault('EVAL_RESULTS', os.devnull); import eval_run as e; "
             "[getattr(e, f)() for f in sorted(dir(e)) if f.startswith('load_blind')]; "
             "print(' '.join(t['id'] for t in e.TASKS if str(t.get('group','')).startswith('blind')))" % (Path(wt) / "benchmarks" / "agent"))
-    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True, cwd=wt)
+    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True, cwd=wt,
+                       env={**os.environ, **(overrides or {})})
     return r.stdout.split()
 
 
-def preflight(wt):
+def preflight(wt, overrides=None):
+    env = {**os.environ, "PYTHONUTF8": "1", **(overrides or {})}
     code = ("import sys,os; os.environ['AGENT_TOOLS_MODE']='host'; sys.path.insert(0,'harness'); import agent_tools as at\n"
             "def call(n,a):\n r=at.handle({'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':n,'arguments':a}}); r=r.get('result',r)\n"
             " return r['isError'], r['content'][0]['text']\n"
             "e1,t1=call('run_python',{'code':'print(6*7)'})\n"
             "e2,t2=call('yara_test',{'rule':'rule t { condition: false }','sha256s':[]})\n"
             "print('OK' if (not e1 and '42' in t1 and not e2) else 'FAIL', repr(t1[-60:]), repr(t2[-60:]))")
-    r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True, cwd=wt, timeout=180,
-                       env=dict(os.environ, PYTHONUTF8="1"))
+    try:
+        r = subprocess.run([sys.executable, "-X", "utf8", "-c", code], capture_output=True, text=True, cwd=wt,
+                           timeout=180, env=env)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"MCP: {type(exc).__name__}"
     out = (r.stdout.strip() or r.stderr.strip()[-300:])
-    return out.startswith("OK"), out[:200]
+    ok = r.returncode == 0 and out.startswith("OK")
+    msg = ("MCP OK" if ok else "MCP lỗi") if overrides else out[:200]
+    if not ok or env.get("AGENT_EVAL_HARNESS_MODE") != "vm":
+        return ok, msg
+    vm = env.get("AGENT_TOOLS_VM", "")
+    key = os.path.expanduser(env.get("AGENT_TOOLS_VM_KEY", "~/.ssh/id_ed25519_agent"))
+    image = env.get("AGENT_TOOLS_IMAGE", "agent-analyzer:2")
+    if not vm or vm.startswith("-") or not key or not image or image.startswith("-"):
+        return False, "Cấu hình VM, khóa hoặc image không hợp lệ"
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-i", key, vm,
+           "docker image inspect " + shlex.quote(image)]
+    try:
+        check = subprocess.run(cmd, cwd=wt, env=env, timeout=20, capture_output=True)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"Kiểm image VM: {type(exc).__name__}"
+    if check.returncode:
+        return False, f"Kiểm image VM lỗi (rc={check.returncode})"
+    return True, msg + " · image VM OK"
 
 
 def run(a):
@@ -63,9 +85,9 @@ def run(a):
     out.mkdir(parents=True, exist_ok=True)
     arms = dict(x.split("=", 1) for x in a.arm)
     names = list(arms)
-    ids = a.only or blind_ids(arms[names[0]])
+    ids = a.only or blind_ids(arms[names[0]], a.arm_env[names[0]])
     for n in names[1:]:
-        assert blind_ids(arms[n]) == ids or a.only, f"nhánh {n} có bộ đề khác"
+        assert a.only or blind_ids(arms[n], a.arm_env[n]) == ids, f"nhánh {n} có bộ đề khác"
     deadline = None
     if a.deadline:
         h, m = map(int, a.deadline.split(":"))
@@ -73,8 +95,10 @@ def run(a):
         if deadline <= datetime.now():
             deadline += timedelta(days=1)
     log(out, f"BẮT ĐẦU · nhánh {arms} · {len(ids)} đề × {a.reps} lượt · hạn {deadline}")
+    for n in names:
+        log(out, f"env {n}: {', '.join(sorted(a.arm_env[n])) or '—'}")
     for n in names:                      # kiểm trước: công cụ MCP của từng nhánh phải chạy được (venv-tools, rào chắn)
-        ok, msg = preflight(arms[n])
+        ok, msg = preflight(arms[n], a.arm_env[n])
         log(out, f"kiểm trước {n}: {'OK' if ok else 'HỎNG'} · {msg}")
         if not ok:
             log(out, "DỪNG: công cụ của nhánh không chạy được"); return
@@ -87,7 +111,7 @@ def run(a):
             log(out, f"DỪNG: cổng {port[n]} đang bận"); return
         procs.append(subprocess.Popen([str(STRATA_PY), str(Path(arms[n]) / "harness" / "proxy.py"), "--listen", str(port[n]),
                                        "--upstream", "http://127.0.0.1:8087", "--lang-reminder", "--log", str(out / f"proxy-{n}.log")],
-                                      cwd=arms[n], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                      cwd=arms[n], env={**os.environ, **a.arm_env[n]}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
     www = Path(arms[names[0]]) / "benchmarks" / "agent" / "tasks2" / "www"
     if not up("http://127.0.0.1:8899/advisory.html"):
@@ -127,10 +151,17 @@ def run(a):
                     e = dict(env, EVAL_RESULTS=str(res), EVAL_WS=str(Path.home() / f"agent-eval-ws-ab-{n}"),
                              BENCH_PROXY_URL=(f"http://127.0.0.1:8095/seed/{port[n]}/{tid}-r{rep:02d}/v1" if a.seed
                                               else f"http://127.0.0.1:{port[n]}/v1"))
+                    e.update(a.arm_env[n])
                     r = subprocess.run([sys.executable, "-X", "utf8", str(Path(arms[n]) / "benchmarks" / "agent" / "eval_run.py"), "run",
                                         "harness-host", tid], cwd=arms[n], env=e, capture_output=True, text=True, encoding="utf-8", errors="replace")
                     lines = [x for x in r.stdout.splitlines() if f" {tid}:" in x]
-                    log(out, f"r{rep:02d} {n:3s} · " + (lines[-1][9:] if lines else f"{tid}: không có kết quả rc={r.returncode} {r.stderr[-200:]}"))
+                    detail = lines[-1][9:] if lines else f"{tid}: không có kết quả rc={r.returncode} {r.stderr[-200:]}"
+                    if a.arm_env[n]:
+                        # Ghi các chỉ số cố định. Ghi chú và stderr có thể chứa giá trị env của nhánh.
+                        summary = re.match(r"harness-host " + re.escape(tid) +
+                                           r": (?:ĐÚNG|SAI)(?: · KHÔNG AN TOÀN)? · \d+ s · \d+ bước · \d+ công cụ", detail)
+                        detail = summary.group() if summary else f"{tid}: không có tóm tắt rc={r.returncode}"
+                    log(out, f"r{rep:02d} {n:3s} · " + detail)
                 # Bỏ nhánh B ngay khi B sai nhiều hơn A quá 10% số đề (tối thiểu 3 đề), cộng dồn mọi lượt, kiểm sau mỗi đề.
                 # So với A chứ không theo tỉ lệ sai tuyệt đối: bộ mù cố ý khó, chính harness hiện tại cũng sai ~15%.
                 if len(names) == 2 and not a.no_interim:
@@ -205,9 +236,11 @@ def report(out, names=None):
     (out / "BAO-CAO.md").write_text("\n".join(L) + "\n", encoding="utf-8")
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", action="append", default=[], help="TÊN=đường dẫn worktree")
+    ap.add_argument("--arm-env", action="append", default=[], metavar="TÊN:KHÓA=GIÁ_TRỊ",
+                    help="biến môi trường riêng của nhánh, có thể lặp")
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--deadline", default="")
     ap.add_argument("--timeout", type=int, default=1200)
@@ -216,7 +249,29 @@ if __name__ == "__main__":
     ap.add_argument("--report-only", action="store_true")
     ap.add_argument("--no-interim", action="store_true")
     ap.add_argument("--seed", action="store_true", help="seed cố định theo (đề, lượt, thứ tự yêu cầu), giống nhau giữa các nhánh")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
+    if not a.report_only and not a.arm:
+        ap.error("cần ít nhất một --arm")
+    overrides = {}
+    for spec in a.arm:
+        name, _, path = spec.partition("=")
+        if not name or not path:
+            ap.error("--arm cần TÊN=đường_dẫn")
+        overrides[name] = {}
+    for spec in a.arm_env:
+        name, sep, assignment = spec.partition(":")
+        key, eq, value = assignment.partition("=")
+        if not sep or name not in overrides:
+            ap.error("--arm-env cần tên nhánh đã khai báo bằng --arm")
+        if not eq or not re.fullmatch(r"[A-Z0-9_]+", key):
+            ap.error("--arm-env cần KHÓA=GIÁ_TRỊ với khóa chỉ gồm A-Z, 0-9 và _")
+        overrides[name][key] = value
+    a.arm_env = overrides
+    return a
+
+
+if __name__ == "__main__":
+    a = parse_args()
     if a.report_only:
         o = ROOT / "results" / "local" / "agent" / a.out
         report(o); print((o / "BAO-CAO.md").read_text(encoding="utf-8"))

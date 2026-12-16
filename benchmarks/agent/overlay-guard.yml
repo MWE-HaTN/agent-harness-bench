@@ -12,6 +12,7 @@
         outside: deny
         shell: deny
         nativeWeb: deny
+        pySandbox: <PY_SANDBOX>
         dshDir: <DSH_DIR>
         selfCheck: <SELF_CHECK>
         selfCheckMinTools: 3

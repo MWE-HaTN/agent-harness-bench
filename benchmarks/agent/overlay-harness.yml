@@ -16,6 +16,10 @@
         args: ['-X', 'utf8', '<KIT>/harness/agent_tools.py']
         env:
           AGENT_TOOLS_MODE: <TOOLS_MODE>
+          AGENT_TOOLS_SCOPE: '<TOOLS_SCOPE>'
+          AGENT_TOOLS_IMAGE: '<TOOLS_IMAGE>'
+          AGENT_TOOLS_FAKEDNS: '<TOOLS_FAKEDNS>'
+          AGENT_TOOLS_WEB: '<TOOLS_WEB>'
           AGENT_TOOLS_HOST_SAMPLES: <HOST_SAMPLES>
           AGENT_TOOLS_FETCH_ALLOW: <VM_WWW>
           AGENT_TOOLS_SAMPLE_ROOTS: <SAMPLES>;<EVAL_WS>
