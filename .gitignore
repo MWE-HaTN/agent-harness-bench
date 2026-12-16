@@ -29,3 +29,6 @@ benchmarks/agent/lap-lai-*/
 benchmarks/text/results/
 benchmarks/api/queue-logs/
 benchmarks/auto_thinking.log
+
+# cấu hình Strata dựng từ mẫu (có đường dẫn máy)
+configs/strata-qwen4.local.json

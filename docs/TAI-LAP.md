@@ -14,7 +14,7 @@
 
 1. Bật server model của bạn: llama.cpp `llama-server`, Strata, vLLM, Ollama, LM Studio…
    - Ghi lại: engine, phiên bản, file model, quant, độ dài ngữ cảnh, có MTP/speculative không. Các thông tin này cần cho báo cáo.
-   - **Muốn giống hệt máy gốc:** dùng Strata 0.2.32 / engine 0.1.81 với cấu hình `configs/strata-qwen4.json` (đọc `docs/CAU-HINH.md`). Đối chiếu file bằng:
+   - **Muốn giống hệt máy gốc:** dùng Strata 0.2.32 / engine 0.1.81 với cấu hình `configs/strata-qwen4.json` (đọc `docs/CAU-HINH.md`). Mẫu này ghi đường dẫn dạng `<BENCH_ROOT>`: `configs/run-strata-mau.bat` tự dựng bản chạy được bằng `scripts/render_strata_config.py --root <thư mục chứa Strata-v2 và text\models>` (ra `configs/strata-qwen4.local.json`, không lên git), thêm `--check <cấu hình đang chạy>` để xem có lệch mẫu không. Đối chiếu file bằng:
 
      ```
      python -X utf8 scripts/verify_runtime.py <thư mục Strata>
