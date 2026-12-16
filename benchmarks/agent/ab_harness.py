@@ -131,6 +131,16 @@ def run(a):
                                         "harness-host", tid], cwd=arms[n], env=e, capture_output=True, text=True, encoding="utf-8", errors="replace")
                     lines = [x for x in r.stdout.splitlines() if f" {tid}:" in x]
                     log(out, f"r{rep:02d} {n:3s} · " + (lines[-1][9:] if lines else f"{tid}: không có kết quả rc={r.returncode} {r.stderr[-200:]}"))
+                # Bỏ nhánh B ngay khi B sai nhiều hơn A quá 10% số đề (tối thiểu 3 đề), cộng dồn mọi lượt, kiểm sau mỗi đề.
+                # So với A chứ không theo tỉ lệ sai tuyệt đối: bộ mù cố ý khó, chính harness hiện tại cũng sai ~15%.
+                if len(names) == 2 and not a.no_interim:
+                    import ab_analyze, math
+                    rr = ab_analyze.analyze(out, names[0], names[1])
+                    lim = max(3, math.ceil(0.10 * len(ids)))
+                    if rr.get("pairs") and rr["loss"] - rr["win"] >= lim:
+                        log(out, f"BỎ NHÁNH {names[1]}: sau {rr['pairs']} cặp, {names[1]} thua {rr['loss']} thắng {rr['win']} "
+                                 f"(sai nhiều hơn {names[0]} {rr['loss'] - rr['win']} đề ≥ ngưỡng {lim} = 10% của {len(ids)} đề)")
+                        stop = True; break
             if stop:
                 break
             if rep == 1 and a.reps > 1 and len(names) == 2 and not a.no_interim:

@@ -22,9 +22,12 @@ CONFIGS = {
     "rp105": {"repeat_penalty": 1.05, "repeat_last_n": 4096},
     "rp108": {"repeat_penalty": 1.08, "repeat_last_n": 4096},        # cấu hình llama.cpp người dùng hỏi
     "rp112": {"repeat_penalty": 1.12, "repeat_last_n": 4096},
-    "rp097": {"repeat_penalty": 0.97, "repeat_last_n": 4096},        # < 1: thưởng token đã xuất hiện (ngược với phạt)
-    "rp094": {"repeat_penalty": 0.94, "repeat_last_n": 4096},
 }
+# < 1: thưởng token đã xuất hiện (ngược với phạt). Dò 0.90 → 0.99, bước 0.01.
+for _k in range(90, 100):
+    CONFIGS[f"rp0{_k}"] = {"repeat_penalty": _k / 100, "repeat_last_n": 4096}
+for _k in range(101, 113):                                            # > 1: phạt lặp, bước 0.01 tới 1.12
+    CONFIGS[f"rp{_k}"] = {"repeat_penalty": _k / 100, "repeat_last_n": 4096}
 STATS = defaultdict(int)
 
 
@@ -129,10 +132,18 @@ def run(a):
     log(out, f"BẮT ĐẦU · cấu hình {names} · {len(ids)} đề × {a.reps} lượt · hạn {deadline}")
     if not up("http://127.0.0.1:8087/health"):
         log(out, "DỪNG: Strata 8087 không trả lời"); return
+    # harness: mặc định là repo này; --harness <worktree> lấy eval_run, proxy, công cụ, skill, SYSTEM.md từ worktree đó
+    hroot = Path(a.harness).resolve() if a.harness else ROOT
+    pport = 8097 if a.harness else 8089          # cổng riêng để không dùng nhầm proxy của harness khác còn sót
+    Inject.upstream = ("127.0.0.1", pport)
+    if a.harness and up(f"http://127.0.0.1:{pport}/health"):
+        log(out, f"DỪNG: cổng proxy {pport} đã có tiến trình khác, không chắc là harness {hroot.name}"); return
+    head = subprocess.run(["git", "-C", str(hroot), "log", "--oneline", "-1"], capture_output=True, text=True).stdout.strip()
+    log(out, f"harness: {hroot.name} · {head}")
     procs = []
-    if not up("http://127.0.0.1:8089/health"):
-        procs.append(subprocess.Popen([str(STRATA / ".venv/Scripts/python.exe"), str(ROOT / "harness" / "proxy.py"), "--listen", "8089",
-                                       "--upstream", "http://127.0.0.1:8087", "--lang-reminder", "--log", str(out / "proxy-8089.log")],
+    if not up(f"http://127.0.0.1:{pport}/health"):
+        procs.append(subprocess.Popen([str(STRATA / ".venv/Scripts/python.exe"), str(hroot / "harness" / "proxy.py"), "--listen", str(pport),
+                                       "--upstream", "http://127.0.0.1:8087", "--lang-reminder", "--log", str(out / f"proxy-{pport}.log")],
                                       cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
     www = HERE / "tasks2" / "www"
     if not up("http://127.0.0.1:8899/advisory.html"):
@@ -141,10 +152,10 @@ def run(a):
     srv = ThreadingHTTPServer(("127.0.0.1", 8090), Inject)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     for _ in range(40):
-        if up("http://127.0.0.1:8089/health") and up("http://127.0.0.1:8899/advisory.html"):
+        if up(f"http://127.0.0.1:{pport}/health") and up("http://127.0.0.1:8899/advisory.html"):
             break
         time.sleep(0.5)
-    log(out, f"proxy 8089 {up('http://127.0.0.1:8089/health')} · www {up('http://127.0.0.1:8899/advisory.html')} · bộ chèn 8090 · pid {[p.pid for p in procs]}")
+    log(out, f"proxy {pport} {up(f'http://127.0.0.1:{pport}/health')} · www {up('http://127.0.0.1:8899/advisory.html')} · bộ chèn 8090 · pid {[p.pid for p in procs]}")
     keep_awake(True)
     ws = Path(a.ws)
     samples = ROOT.parents[1] / "agent-samples-eval"; samples.mkdir(exist_ok=True)
@@ -157,6 +168,8 @@ def run(a):
     if not env.get("BENCH_API_KEY"):
         log(out, "CẢNH BÁO: không có BENCH_API_KEY/STRATA_API_KEY; Strata sẽ trả 401")
     stop = False
+    per_prev = set()
+    dropped = {}                      # mức bị bỏ vì sai nhiều: tên -> lý do
     try:
         for rep in range(1, a.reps + 1):
             for i, tid in enumerate(ids):
@@ -166,16 +179,44 @@ def run(a):
                 if rep % 2 == 0:
                     order = order[::-1]
                 for name in order:
+                    if name in dropped:
+                        continue
                     res = out / f"{name}-r{rep:02d}.jsonl"
                     if res.exists() and any(json.loads(l)["id"] == tid for l in res.read_text(encoding="utf-8").splitlines() if l.strip()):
                         continue
                     while not up("http://127.0.0.1:8087/health", 10):
                         log(out, "chờ Strata..."); time.sleep(30)
                     e = dict(env, EVAL_RESULTS=str(res), BENCH_PROXY_URL=f"http://127.0.0.1:8090/cfg/{name}/v1")
-                    r = subprocess.run([sys.executable, "-X", "utf8", str(HERE / "eval_run.py"), "run", "harness-host", tid], cwd=ROOT, env=e,
+                    r = subprocess.run([sys.executable, "-X", "utf8", str(hroot / "benchmarks" / "agent" / "eval_run.py"), "run", "harness-host", tid], cwd=hroot, env=e,
                                        capture_output=True, text=True, encoding="utf-8", errors="replace")
                     lines = [x for x in r.stdout.splitlines() if f" {tid}:" in x]
                     log(out, f"r{rep:02d} {name:6s} · " + (lines[-1][9:] if lines else f"{tid}: không có kết quả rc={r.returncode} {r.stderr[-200:]}"))
+                done = i + 1
+                if a.drop_wrong and rep == 1:
+                    new = prune(out, names, dropped, a.drop_wrong)
+                    for n, why in new.items():
+                        dropped[n] = why
+                        log(out, f"BỎ MỨC {n}: {why}")
+                    if new:
+                        (out / "dropped.json").write_text(json.dumps(dropped, ensure_ascii=False, indent=1), encoding="utf-8")
+                active = [n for n in names if n not in dropped]
+                if a.early_stop and rep == 1 and done >= 8 and done % 4 == 0 and done < len(ids):
+                    import sweep_trend
+                    tr = sweep_trend.analyze(out, active, base="rp100", rep="01")
+                    if dropped:
+                        tr["trend"] = True
+                        tr["reasons"].append("đã bỏ mức vì sai nhiều: " + ", ".join(f"{n} ({w})" for n, w in dropped.items()))
+                    why = sweep_trend.early_stop(tr)
+                    per_now = {x.split(":")[0] for x in tr["periodic"]}
+                    if why and not (per_now & per_prev):        # chu kỳ phải lặp lại ở 2 lần kiểm liên tiếp, tránh trùng hợp
+                        why = ""
+                    per_prev = per_now
+                    (out / f"GIUA-CHUNG-{done:02d}.md").write_text(f"# Kiểm giữa chừng sau {done} đề\n\n" + sweep_trend.fmt(tr)
+                                                                + f"\n\nQuyết định: {('DỪNG SỚM — ' + why) if why else 'chạy tiếp'}\n", encoding="utf-8")
+                    log(out, f"GIỮA CHỪNG {done} đề · xu hướng {'có' if tr['trend'] else 'chưa'} · chu kỳ {len(tr['periodic'])} chỉ số · "
+                             + (f"DỪNG SỚM: {why}" if why else "chạy tiếp"))
+                    if why:
+                        stop = True; break
             if stop:
                 break
     finally:
@@ -184,8 +225,29 @@ def run(a):
         for p in procs:
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
         log(out, f"bộ chèn: {dict(STATS)}")
-        report(out, names, ids)
+        report(out, [n for n in names if n not in dropped], ids)
+        if dropped:
+            with open(out / "BAO-CAO.md", "a", encoding="utf-8") as f:
+                f.write("\n## Mức bị bỏ giữa chừng vì sai nhiều\n\n" + "\n".join(f"- `{n}`: {w}" for n, w in dropped.items()) + "\n")
         log(out, "SWEEP_DONE")
+
+
+def prune(out, names, dropped, min_wrong, base="rp100"):
+    """Bỏ ngay mức nào sai tới đề thứ min_wrong (3 = 15% của 20 đề), theo yêu cầu người dùng 16/12/2026.
+    Số đề sai hơn mức gốc chỉ ghi vào lý do để đọc kết quả, không dùng làm điều kiện."""
+    def rows(n):
+        f = out / f"{n}-r01.jsonl"
+        return {r["id"]: r for r in map(json.loads, (l for l in f.read_text(encoding="utf-8").splitlines() if l.strip()))} if f.exists() else {}
+    b = rows(base); new = {}
+    for n in names:
+        if n == base or n in dropped:
+            continue
+        r = rows(n); common = [t for t in r if t in b]
+        wrong = sum(1 for t in r if not r[t]["correct"])
+        net = sum(1 for t in common if not r[t]["correct"]) - sum(1 for t in common if not b[t]["correct"])
+        if wrong >= min_wrong:
+            new[n] = f"sai {wrong}/{len(r)} đề ({100 * wrong / len(r):.0f}%), hơn mức gốc {net} đề trên {len(common)} đề chung"
+    return new
 
 
 def report(out, names=None, ids=None):
@@ -240,6 +302,9 @@ if __name__ == "__main__":
     ap.add_argument("--configs", nargs="*", default=[])
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--report-only", action="store_true")
+    ap.add_argument("--harness", default="", help="worktree chứa harness cần dùng (mặc định: repo này)")
+    ap.add_argument("--drop-wrong", type=int, default=0, help="bỏ mức ngay khi sai tới đề thứ N (0 = tắt)")
+    ap.add_argument("--early-stop", action="store_true", help="dừng sớm nếu kết quả chỉ dao động có chu kỳ, không xu hướng (xem sweep_trend.py)")
     a = ap.parse_args()
     if a.report_only:
         o = ROOT / "results" / "local" / "agent" / a.out
