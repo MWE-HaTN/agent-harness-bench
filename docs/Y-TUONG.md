@@ -60,3 +60,14 @@ VM Linux → container của phiên: dsh + harness + VS Code server + mọi côn
    - độ trễ đọc file qua thư mục gắn vào;
    - RAM mỗi phiên;
    - thời gian mở một phiên mới.
+
+## 2. Thị giác cho đề có dữ liệu nằm trong ảnh (để sau)
+
+**Bối cảnh (18/12/2026):** ở lượt mốc Flare-On, có đề giấu dữ liệu trong ảnh (ảnh mồi trong PDF, ảnh giấu tin). Model chỉ đọc được ảnh bằng cách tự vẽ lại thành ký tự ASCII qua `run_python`, mất 20+ lần gọi mà không ra kết quả.
+
+**Quyết định:** chưa làm. Khi phân loại lỗi, đề cần nhìn ảnh được ghi riêng là "cần thị giác" và không tính là lỗi harness.
+
+**Hướng khai thác sau này:**
+- Công cụ giấu tin tĩnh (kiểu zsteg: LSB, bit-plane, dữ liệu sau IEND) cho phần không cần nhìn.
+- Một công cụ "mô tả ảnh" gọi model có thị giác (local hoặc qua API) cho phần cần nhìn, ví dụ chữ vẽ trong ảnh. Cân nhắc an toàn: ảnh từ mẫu là dữ liệu không tin cậy.
+- Kiểm bằng các đề Flare-On có ảnh trong tập phát triển, đo theo vòng như các thay đổi harness khác.
