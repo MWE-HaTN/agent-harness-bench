@@ -9,6 +9,12 @@
 
 Mỗi đề chạy 1 lượt, trừ khi ghi khác. Các chênh lệch nhỏ phần lớn không có ý nghĩa thống kê, xem p-value trong từng báo cáo.
 
+## Thử nghiệm bổ sung · 17/12/2026
+
+- [Dò repeat penalty](sweep-repeat-penalty-20261217.md) · 660 lượt qua hai đợt. Giữ 1,00. Chưa thấy lợi thế rõ khi tăng đến 1,04 hoặc chỉ phạt ở phiên dài.
+- [A/B cách ly công cụ trong máy ảo](ab-vm-isolation-20261217.md) · Cùng đúng 83/96, thời gian ×1,00, token ra ×0,99 theo cặp. Đạt luật v, đã đưa vào `main` ở `c912036`.
+- [CTF dịch ngược Flare-On](ctf-re-flareon.md) · Image tự kiểm tra đạt 18/18. Lượt mốc mùa 1–6 đang chạy, sẽ cập nhật.
+
 ## 1. Bộ 20 đề qua agent dsh: việc thật
 
 Chi tiết: [agent/REPORT.md](agent/REPORT.md) (kết quả thô: [agent/results.jsonl](agent/results.jsonl)).
