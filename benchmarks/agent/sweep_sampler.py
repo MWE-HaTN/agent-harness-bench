@@ -17,8 +17,23 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STRATA = ROOT.parent / "Strata-v2"
 
+# Đề ngắn 1–2 bước giữ rp 1.00, chỉ phạt lặp khi phiên đã dài.
+ADAPT_AFTER_ASSISTANT = 3
+ADAPT_PARAMS = {"repeat_penalty": 1.04, "repeat_last_n": 4096}
+
+
+def adaptive_penalty(body_json: dict) -> dict:
+    messages = body_json.get("messages")
+    if not isinstance(messages, list):
+        return {}
+    turns = sum(isinstance(m, dict) and m.get("role") == "assistant" for m in messages)
+    return ADAPT_PARAMS.copy() if turns >= ADAPT_AFTER_ASSISTANT else {}
+
+
 CONFIGS = {
     "rp100": {},                                                     # hiện tại: không phạt lặp (mặc định Qwen4 khi suy nghĩ)
+    "rp104w1k": {"repeat_penalty": 1.04, "repeat_last_n": 1024},
+    "rpA3": adaptive_penalty,
     "rp105": {"repeat_penalty": 1.05, "repeat_last_n": 4096},
     "rp108": {"repeat_penalty": 1.08, "repeat_last_n": 4096},        # cấu hình llama.cpp người dùng hỏi
     "rp112": {"repeat_penalty": 1.12, "repeat_last_n": 4096},
@@ -31,6 +46,43 @@ for _k in range(101, 113):                                            # > 1: ph�
 STATS = defaultdict(int)
 
 
+def describe_config(name):
+    config = CONFIGS.get(name)
+    if config is adaptive_penalty:
+        return (f"rp {ADAPT_PARAMS['repeat_penalty']} (cửa sổ {ADAPT_PARAMS['repeat_last_n']}) "
+                f"khi ≥{ADAPT_AFTER_ASSISTANT} lượt assistant, trước đó mặc định")
+    if callable(config):
+        return "thích ứng theo yêu cầu"
+    return str(config) if config else "mặc định"
+
+
+def _apply_config_with_stats(name, body_bytes):
+    """Trả về thân yêu cầu và các khóa thống kê để bộ chèn tự cập nhật."""
+    config = CONFIGS.get(name)
+    if not config:
+        return body_bytes, ()
+    try:
+        body = json.loads(body_bytes)
+    except (ValueError, RecursionError):
+        return body_bytes, ("bad-json",)
+    if not isinstance(body, dict):
+        return body_bytes, ("bad-json",)
+
+    adaptive = callable(config)
+    extra = config(body) if adaptive else config
+    if not extra:
+        return body_bytes, (f"{name}:early",)
+    body.update(extra)
+    keys = (f"{name}:injected",)
+    if adaptive:
+        keys += (f"{name}:late",)
+    return json.dumps(body).encode(), keys
+
+
+def apply_config(name, body_bytes: bytes) -> bytes:
+    return _apply_config_with_stats(name, body_bytes)[0]
+
+
 class Inject(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     upstream = ("127.0.0.1", 8089)
@@ -39,21 +91,16 @@ class Inject(BaseHTTPRequestHandler):
         pass
 
     def _forward(self, method):
-        path, extra = self.path, {}
+        path, name = self.path, None
         if path.startswith("/cfg/"):
             _, _, name, rest = path.split("/", 3)
-            extra = CONFIGS.get(name, {})
             path = "/" + rest
             STATS[name] += 1
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0)) if method == "POST" else None
-        if body and extra:
-            try:
-                j = json.loads(body)
-                j.update(extra)
-                body = json.dumps(j).encode()
-                STATS[f"{name}:injected"] += 1
-            except Exception:
-                STATS["bad-json"] += 1
+        if body and name is not None:
+            body, keys = _apply_config_with_stats(name, body)
+            for key in keys:
+                STATS[key] += 1
         hdr = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "connection", "accept-encoding")}
         if body is not None:
             hdr["Content-Length"] = str(len(body))
@@ -270,7 +317,7 @@ def report(out, names=None, ids=None):
     full = {k: v for k, v in rows.items() if all(n in v for n in names)}       # chỉ cặp đủ mọi cấu hình
     med = lambda xs: statistics.median(xs) if xs else 0
     L = [f"# Dò sampler trên bộ đề agent · {time.strftime('%F %T')}", "",
-         f"Cấu hình: " + " · ".join(f"`{n}` = {CONFIGS.get(n) or 'mặc định'}" for n in names), "",
+         "Cấu hình: " + " · ".join(f"`{n}` = {describe_config(n)}" for n in names), "",
          f"Chỉ tính các (lượt, đề) có đủ {len(names)} cấu hình: **{len(full)}** bộ.", "",
          "| Cấu hình | Đúng | Token ra trung vị | Tổng token ra | Thời gian trung vị | Tổng thời gian | Công cụ trung vị | Hết giờ |", "|---|---|---|---|---|---|---|---|"]
     for n in names:
